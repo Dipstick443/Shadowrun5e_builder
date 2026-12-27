@@ -1031,7 +1031,6 @@
     <div class="actions-bar" id="actions-bar">
       <button class="primary sm" onclick="printSheet()" title="Print or Save Full Character Sheet as PDF">Print / PDF</button>
       <button class="success sm" onclick="createNewRosterChar()" title="Add a new blank runner to your offline roster">+ New Runner</button>
-      <button class="sm" onclick="duplicateRosterChar()" title="Duplicate current runner into a new slot">Duplicate</button>
       <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
       <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
       <button class="danger sm" onclick="deleteRosterChar()" title="Delete current runner from roster">Delete</button>
@@ -3182,18 +3181,6 @@ function createNewRosterChar() {
   closeEditDrawer();
   switchToTab('priority');
   showToast('Created new runner slot.');
-}
-
-function duplicateRosterChar() {
-  if (rosterState.activeId) rosterState.chars[rosterState.activeId] = charState;
-  const id = makeCharId();
-  const copy = JSON.parse(JSON.stringify(charState));
-  copy.profile.name = (copy.profile.name || 'Runner') + ' (Copy)';
-  charState = migrateCharacterState(copy);
-  rosterState.activeId = id;
-  rosterState.chars[id] = charState;
-  renderAll();
-  showToast(`Duplicated as ${charState.profile.name}`);
 }
 
 function deleteRosterChar() {
