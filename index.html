@@ -452,8 +452,25 @@
   /* Mobile Quick Priority Selector (hidden on wide screens, shown on phones) */
   .mobile-prio-quick { display: none; }
 
-  /* Mobile Actions Toggle */
-  .mobile-menu-btn { display: none; }
+  /* Top-Right Menu Toggle & Collapsible Actions Bar */
+  .mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 4px 10px;
+    font-weight: 600;
+  }
+  .actions-bar {
+    display: none;
+    width: 100%;
+    padding-top: 8px;
+    margin-top: 6px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .actions-bar.open { display: flex; }
 
   /* Modal for Copy/Paste JSON fallback */
   .modal-backdrop {
@@ -842,14 +859,20 @@
   }
 
 
-  /* v19 Unified Sheet, Edit Drawer, Roster Switcher, Edge Pips & Scene Filter */
+  /* v19/v20 Unified Sheet, Edit Drawer, Roster Switcher & Square Edge Tracker */
   .roster-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+  }
+  .header-top-right {
     display: flex;
     align-items: center;
     gap: 6px;
   }
   #roster-select {
-    max-width: 195px;
+    max-width: 205px;
     min-height: 32px;
     padding: 4px 8px;
     font-size: 12px;
@@ -903,52 +926,44 @@
 
   .edge-row {
     display: flex;
-    align-items: center;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: 6px;
-    margin-top: 8px;
+    margin-top: 10px;
     padding-top: 8px;
     border-top: 1px solid var(--border);
   }
-  .edge-pips { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .edge-row-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .edge-pips { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .edge-pip {
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    border: 1.5px solid var(--cyan);
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 4px;
+    border: 1px solid var(--border-bright);
     background: var(--bg-input);
-    color: var(--cyan);
+    color: var(--text-dim);
     font-family: var(--mono);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     user-select: none;
-    transition: background 0.12s, color 0.12s;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
   }
+  .edge-pip:hover { border-color: var(--cyan); }
   .edge-pip.filled {
     background: var(--cyan);
+    border-color: #a5f3fc;
     color: #0b0f14;
+    font-weight: 700;
   }
-
-  .scene-bar {
-    display: flex;
-    align-items: center;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    gap: 6px;
-    margin-bottom: 12px;
-    padding: 6px 8px;
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-  }
-  .scene-bar::-webkit-scrollbar { display: none; }
-  .scene-bar button { flex-shrink: 0; white-space: nowrap; }
 
   .sustain-btn {
     padding: 2px 7px !important;
@@ -975,12 +990,16 @@
     .drawer-backdrop { padding: 6px; }
     .drawer-shell { max-height: 95vh; border-radius: 8px; }
     .drawer-body { padding: 8px; }
-    .edge-pip { width: 30px; height: 30px; font-size: 12px; }
-    #roster-select { max-width: 145px; font-size: 12px; }
+    .edge-pip { width: 38px; height: 38px; font-size: 13px; }
+    .brand { flex: 1; min-width: 0; }
+    .header-top-right { order: 2; margin-left: auto; }
+    .roster-wrap { order: 3; width: 100%; margin-left: 0; }
+    #roster-select { flex: 1; max-width: none; font-size: 13px; }
+    .actions-bar { order: 4; }
   }
   @media print {
     .drawer-backdrop { display: none !important; }
-    .edge-pip { width: 16px !important; height: 16px !important; font-size: 8px !important; border-color: #333 !important; color: #333 !important; background: #fff !important; }
+    .edge-pip { width: 20px !important; height: 20px !important; font-size: 9px !important; border-radius: 4px !important; border: 1px solid #333 !important; color: #333 !important; background: #fff !important; }
     .edge-pip.filled { background: #333 !important; color: #fff !important; }
     .notes-area { display: none !important; }
     .notes-print { display: block !important; }
@@ -1003,13 +1022,17 @@
     <div class="roster-wrap">
       <select id="roster-select" title="Switch saved character" onchange="switchRosterChar(this.value)"></select>
       <button class="valid-pill-btn ok" id="hud-valid-btn" onclick="openValidationModal()" title="View Character Validation Checklist">✓ Valid</button>
+    </div>
+
+    <div class="header-top-right">
       <button class="mobile-menu-btn" id="mobile-menu-btn" onclick="toggleMobileMenu()">Menu ▾</button>
     </div>
 
     <div class="actions-bar" id="actions-bar">
+      <button class="primary sm" onclick="printSheet()" title="Print or Save Full Character Sheet as PDF">Print / PDF</button>
       <button class="success sm" onclick="createNewRosterChar()" title="Add a new blank runner to your offline roster">+ New Runner</button>
       <button class="sm" onclick="duplicateRosterChar()" title="Duplicate current runner into a new slot">Duplicate</button>
-      <button class="primary sm" onclick="exportCharacter()" title="Download JSON character file">Save JSON</button>
+      <button class="sm" onclick="exportCharacter()" title="Download JSON character file">Save JSON</button>
       <button class="sm" onclick="document.getElementById('import-file').click()" title="Import a JSON sheet into your roster">Import JSON</button>
       <button class="sm" onclick="openJsonModal()" title="Copy or paste character JSON text">Copy / Paste</button>
       <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
@@ -2015,7 +2038,6 @@ let uiFilters = {
   gearPriceMode: '100',
   gearCustomPct: 100,
   confirmGearPrice: false,
-  sheetScene: 'All',
   showPriorityInCareer: false
 };
 let pendingBuyGear = null;
@@ -3724,7 +3746,7 @@ function renderPriorityTab() {
         <div class="form-row" style="margin:0">
           <div class="field">
             <label>Play Mode</label>
-            <select onchange="charState.mode=this.value; clampStatsToLimits(); if(this.value==='career'){ showToast('Career Mode active — switched to Live Sheet'); switchToTab('sheet'); } else { renderAll(); }">
+            <select onchange="charState.mode=this.value; clampStatsToLimits(); renderAll();">
               <option value="chargen" ${charState.mode!=='career'?'selected':''}>CharGen (Caps Active)</option>
               <option value="career" ${charState.mode==='career'?'selected':''}>In Play / Career</option>
             </select>
@@ -3779,10 +3801,11 @@ function renderPriorityTab() {
           <label>Public Awareness</label>
           <input type="number" min="0" value="${charState.profile.publicAwareness||0}" onchange="charState.profile.publicAwareness=Math.max(0,parseInt(this.value)||0); renderAll()">
         </div>
+        ${charState.mode !== 'career' ? `
         <div class="field" style="justify-content:flex-end;">
           <label>Starting Cash (${getLifestyleCost().dice}D6×${getLifestyleCost().mult}¥)</label>
           <button class="success sm" onclick="rollStartingCash()">Roll Starting Cash</button>
-        </div>
+        </div>` : ''}
       </div>
     </div>
 
@@ -6253,11 +6276,6 @@ function renderContactsTab() {
   `;
 }
 
-function setSheetScene(scene) {
-  uiFilters.sheetScene = scene;
-  renderFullSheetTab();
-}
-
 function renderFullSheetTab() {
   const d = calcDerivedStats();
   const k = calcKarmaSummary();
@@ -6267,7 +6285,6 @@ function renderFullSheetTab() {
   const sustain = getSustainedInfo();
   const drainAttr = charState.profile.tradition.includes('CHA') ? 'CHA' : 'LOG';
   const drainPool = getAttrTotal('WIL') + getAttrTotal(drainAttr);
-  const scene = uiFilters.sheetScene || 'All';
 
   // Condition Monitor boxes
   const cmStep = d.woundStep || 3;
@@ -6297,24 +6314,12 @@ function renderFullSheetTab() {
 
   const useWound = !!charState.applyWoundModToSheet;
 
-  // Scene-based skill filtering
-  const sceneSkillFilter = (s) => {
-    if (scene === 'All') return true;
-    if (scene === 'Combat') return s.cat === 'Combat' || ['Perception', 'Gymnastics', 'Running', 'First Aid', 'Medicine'].includes(s.name);
-    if (scene === 'Stealth') return ['Sneaking', 'Palming', 'Disguise', 'Locksmith', 'Perception', 'Gymnastics', 'Escape Artist', 'Tracking'].includes(s.name);
-    if (scene === 'Magic') return s.cat === 'Magic' || s.name === 'Perception';
-    if (scene === 'Matrix') return s.cat === 'Resonance' || ['Hacking', 'Cybercombat', 'Electronic Warfare', 'Computer', 'Hardware', 'Software'].includes(s.name);
-    if (scene === 'Social') return s.cat === 'Social' || s.name === 'Perception';
-    return true;
-  };
-
-  const allOwnedSkills = ACTIVE_SKILLS.map(s => {
+  const ownedSkills = ACTIVE_SKILLS.map(s => {
     const eff = getEffectiveSkillRating(s.name);
     if (eff.rating <= 0) return null;
     const pool = getSkillDicePool(s.name, useWound, true);
     return { ...s, ...eff, poolText: pool.text };
   }).filter(Boolean).sort((a,b) => b.rating - a.rating);
-  const ownedSkills = allOwnedSkills.filter(sceneSkillFilter);
 
   const weapons = charState.gear.filter(g => g.cat === 'Firearms' || g.cat === 'Melee');
   const ownedAmmo = charState.gear.filter(isAmmoItem);
@@ -6322,11 +6327,11 @@ function renderFullSheetTab() {
   const otherGearCount = charState.gear.filter(g => g.cat !== 'Firearms' && g.cat !== 'Melee' && g.cat !== 'Vehicles').length;
   const hasMagicContent = (charState.spells.length > 0 || charState.adeptPowers.length > 0 || charState.complexForms.length > 0 || mOpt.id !== 'mundane');
 
-  const showWeapons  = (scene === 'All' || scene === 'Combat' || scene === 'Stealth') && (weapons.length > 0 || scene === 'Combat');
-  const showMagic    = (scene === 'All' || scene === 'Magic' || scene === 'Combat' || (scene === 'Matrix' && mOpt.id === 'technomancer')) && hasMagicContent;
-  const showGear     = (scene === 'All' || scene === 'Combat' || scene === 'Stealth' || scene === 'Matrix');
-  const showContacts = (scene === 'All' || scene === 'Social');
-  const showNotes    = (scene === 'All');
+  const showWeapons  = weapons.length > 0;
+  const showMagic    = hasMagicContent;
+  const showGear     = true;
+  const showContacts = true;
+  const showNotes    = true;
 
   const breakSkills   = (ownedSkills.length > 22 || (charState.qualities.length + charState.knowledgeSkills.length) > 22) ? 'print-allow-break' : '';
   const breakWeapons  = (weapons.length > 10) ? 'print-allow-break' : '';
@@ -6334,20 +6339,9 @@ function renderFullSheetTab() {
   const breakGear     = (otherGearCount > 22) ? 'print-allow-break' : '';
   const breakContacts = (charState.contacts.length > 15 || vehicles.length > 10) ? 'print-allow-break' : '';
 
-  const scenes = ['All', 'Combat', 'Stealth', 'Magic', 'Matrix', 'Social'];
   const aliasPart = (charState.profile.alias && charState.profile.alias.trim()) ? ` <span style="color:var(--text-muted);font-size:14px;font-weight:500;">"${esc(charState.profile.alias.trim())}"</span>` : '';
 
   document.getElementById('tab-sheet').innerHTML = `
-    <div class="scene-bar no-print">
-      <span style="font-size:11px;color:var(--text-muted);text-transform:uppercase;font-weight:700;padding:0 4px;">Scene:</span>
-      ${scenes.map(sc => `<button class="sm ${scene===sc?'primary':''}" onclick="setSheetScene('${sc}')">${sc}</button>`).join('')}
-      <div style="margin-left:auto;display:flex;gap:4px;">
-        <button class="sm" onclick="openEditDrawer('attributes')" title="Edit Attributes">+ Attrs</button>
-        <button class="sm" onclick="openEditDrawer('skills')" title="Edit Skills">+ Skills</button>
-        <button class="sm" onclick="openEditDrawer('gear')" title="Edit Gear &amp; Weapons">+ Gear</button>
-      </div>
-    </div>
-
     <div class="card sheet-sec" id="sheet-sec-stats">
       <div class="card-header">
         <div>
@@ -6363,7 +6357,6 @@ function renderFullSheetTab() {
         </div>
         <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="sm" onclick="openEditDrawer('attributes')">Edit Attrs</button>
-          <button class="primary sm" onclick="window.print()">Print / PDF</button>
         </div>
       </div>
 
@@ -6429,9 +6422,11 @@ function renderFullSheetTab() {
             </div>
           </div>
           <div class="edge-row">
-            <span style="font-size:11px;color:var(--cyan);font-weight:700;text-transform:uppercase;">Edge (${curEdge}/${maxEdge}):</span>
+            <div class="edge-row-hdr">
+              <span style="font-size:11px;color:var(--text-muted);">Edge (${curEdge}/${maxEdge})</span>
+              <button type="button" class="sm no-print" title="Refresh Edge to full" ${curEdge >= maxEdge ? 'disabled' : ''} onclick="refreshEdge()">↻ Refresh</button>
+            </div>
             <div class="edge-pips">${edgePipsHtml}</div>
-            <button type="button" class="sm no-print" title="Refresh Edge to full" ${curEdge >= maxEdge ? 'disabled' : ''} onclick="refreshEdge()">↻</button>
           </div>
         </div>
       </div>
@@ -6440,13 +6435,13 @@ function renderFullSheetTab() {
     <div class="grid-2 sheet-sec ${breakSkills}" id="sheet-sec-skills">
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Active Skills${scene !== 'All' ? ` (${scene})` : ''}</span>
+          <span class="card-title">Active Skills</span>
           <button class="sm no-print" onclick="openEditDrawer('skills')">Edit Skills</button>
         </div>
         <table>
           <thead><tr><th>Skill</th><th class="center">Rating</th><th class="center">Dice Pool</th><th>Notes</th></tr></thead>
           <tbody>
-            ${ownedSkills.length===0 ? `<tr><td colspan="4" class="center" style="color:var(--text-dim)">${allOwnedSkills.length===0 ? 'No active skills ranked.' : `No ${scene} skills ranked.`}</td></tr>` :
+            ${ownedSkills.length===0 ? '<tr><td colspan="4" class="center" style="color:var(--text-dim)">No active skills ranked.</td></tr>' :
               ownedSkills.map(s => `<tr>
                 <td><strong>${s.name}</strong></td>
                 <td class="center mono">${s.rating}</td>
@@ -6763,6 +6758,24 @@ function toggleMobileMenu() {
   const btn = document.getElementById('mobile-menu-btn');
   const isOpen = bar.classList.toggle('open');
   btn.textContent = isOpen ? 'Menu ▴' : 'Menu ▾';
+}
+
+function closeMobileMenu() {
+  const bar = document.getElementById('actions-bar');
+  const btn = document.getElementById('mobile-menu-btn');
+  if (bar) bar.classList.remove('open');
+  if (btn) btn.textContent = 'Menu ▾';
+}
+
+function printSheet() {
+  closeMobileMenu();
+  closeEditDrawer();
+  if (activeTab !== 'sheet') {
+    activeTab = 'sheet';
+    syncMainTabClasses();
+    renderFullSheetTab();
+  }
+  window.print();
 }
 
 function openJsonModal() {
