@@ -1,10 +1,10 @@
-Shadowrun 5E Character Builder — Offline PWA Bundle (v23)
-=========================================================
+Shadowrun 5E Character Builder — Offline PWA Bundle
+===================================================
 
 Files included:
-- index.html      : The full Shadowrun 5E Character Builder (v23)
+- index.html      : The full Shadowrun 5E Character Builder
 - manifest.json   : Android / Chrome standalone app configuration
-- sw.js           : Offline Service Worker (Network-First + Cache Fallback)
+- sw.js           : Offline Service Worker (Cache-First + Background Update)
 - icon-192.png    : Home screen app icon (192x192)
 - icon-512.png    : Splash screen / high-res app icon (512x512)
 
@@ -19,5 +19,5 @@ FIRST-TIME INSTALL ON ANDROID (via GitHub Pages or Cloudflare Pages):
 HOW TO UPDATE LATER (NO UNINSTALL NEEDED):
 1. Replace index.html on your host with the new version.
 2. Open the installed app once while online — sw.js automatically fetches
-   the updated index.html and refreshes the offline cache in the background.
+   the updated index.html in the background so it is ready on next launch.
 3. Your saved character in localStorage stays intact across updates.

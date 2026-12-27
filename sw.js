@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sr5-builder-v24';
+const CACHE_NAME = 'sr5-builder-cache';
 const ASSETS = [
   './',
   './index.html',
@@ -24,7 +24,7 @@ self.addEventListener('activate', (event) => {
 });
 
 // Cache-First with background update (Stale-While-Revalidate):
-// - Serves the cached app IMMEDIATELY (zero network wait / no stuck splash screen offline).
+// - Serves the cached app immediately (zero network wait / works in Airplane Mode).
 // - When online, silently fetches the latest version in the background for next launch.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;

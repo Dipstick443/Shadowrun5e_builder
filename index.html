@@ -931,6 +931,82 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="buy-gear-modal" onclick="if(event.target===this) closeBuyGearModal()">
+  <div class="modal-box" style="max-width:440px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="color:var(--cyan);font-size:15px;">Confirm In-Play Gear Purchase</strong>
+      <button class="sm" onclick="closeBuyGearModal()">Close</button>
+    </div>
+    <div id="buy-gear-title" style="font-size:13px;font-weight:700;"></div>
+    <div id="buy-gear-sub" style="font-size:12px;color:var(--text-muted);"></div>
+    <div class="form-row" style="margin-bottom:4px;">
+      <div class="field" style="flex:1;">
+        <label>Negotiated Unit Price (¥)</label>
+        <input type="number" id="buy-gear-price" min="0" value="0">
+      </div>
+      <div class="field" style="flex:0 0 90px;">
+        <label>Qty</label>
+        <input type="number" id="buy-gear-qty" min="1" value="1">
+      </div>
+    </div>
+    <div class="field">
+      <label>Ledger / Item Note (Optional)</label>
+      <input type="text" id="buy-gear-note" placeholder="e.g., Black market +25%, looted, street discount...">
+    </div>
+    <div style="display:flex;gap:8px;margin-top:4px;">
+      <button class="primary" style="flex:1" onclick="confirmBuyGear()">Add to Inventory</button>
+      <button class="sm" onclick="closeBuyGearModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="sell-gear-modal" onclick="if(event.target===this) closeSellGearModal()">
+  <div class="modal-box" style="max-width:460px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="color:var(--amber);font-size:15px;">Sell / Fence Gear (Career Mode)</strong>
+      <button class="sm" onclick="closeSellGearModal()">Close</button>
+    </div>
+    <div id="sell-gear-title" style="font-size:13px;font-weight:700;"></div>
+    <div id="sell-gear-sub" style="font-size:12px;color:var(--text-muted);"></div>
+    <div style="display:flex;flex-direction:column;gap:8px;padding:8px;background:var(--bg-elev);border:1px solid var(--border);border-radius:6px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:12px;"><strong>Contact Fence</strong> (5% × Loyalty)</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <select id="sell-fence-loy" style="padding:3px 6px;font-size:12px;min-height:30px;" onchange="applySellPreset('fence')">
+            <option value="1">Loy 1 (5%)</option>
+            <option value="2">Loy 2 (10%)</option>
+            <option value="3" selected>Loy 3 (15%)</option>
+            <option value="4">Loy 4 (20%)</option>
+            <option value="5">Loy 5 (25%)</option>
+            <option value="6">Loy 6 (30%)</option>
+          </select>
+          <button class="sm" onclick="applySellPreset('fence')">Apply</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:12px;"><strong>Street Sale</strong> (25% ± 5% / net hit)</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:11px;color:var(--text-muted);">Hits</span>
+          <input type="number" id="sell-street-hits" min="-4" max="15" value="0" style="width:58px;padding:3px 6px;font-size:12px;min-height:30px;text-align:center;" oninput="applySellPreset('street')">
+          <button class="sm" onclick="applySellPreset('street')">Apply</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <span style="font-size:12px;"><strong>Accidental Add?</strong></span>
+        <button class="amber sm" onclick="applySellPreset('refund')">100% Full Refund</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Final Sale Payout to Ledger (¥)</label>
+      <input type="number" id="sell-gear-amount" min="0" value="0">
+    </div>
+    <div style="display:flex;gap:8px;margin-top:4px;">
+      <button class="success" style="flex:1" onclick="confirmSellGear()">Confirm Sale &amp; Remove</button>
+      <button class="sm" onclick="closeSellGearModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1624,7 +1700,8 @@ function createBlankCharacter() {
     adeptPowers: [],  // [{ name, cost, level, desc }]
     complexForms: [], // [{ name, target, dur, fv, desc }]
     mysticPP: 0,      // Purchased PP for Mystic Adept
-    qualities: [],    // [{ name, type, cost, rating, note, desc }]
+    qualities: [],    // [{ name, type, cost, rating, note, desc, inCareer, gmAwarded }]
+    boughtOffQualities: [], // [{ name, cost, rating, origBonus, buyOffCost, date }]
     gear: [],         // [{ id, cat, sub, name, qty, cost, equipped, ess, armor, acc, dv, ap, mode, rc, ammo, reach, skill, stats, ... }]
     contacts: [],     // [{ name, role, conn, loy }]
     ledger: [],       // [{ id, desc, amount, date }]
@@ -1648,8 +1725,14 @@ let uiFilters = {
   skillOwnedOnly: false,
   groupsCollapsed: false,
   collapsedGearGroups: {},
-  catalogRatings: {}
+  catalogRatings: {},
+  gmAwardedQuality: false,
+  gearPriceMode: '100',
+  gearCustomPct: 100,
+  confirmGearPrice: false
 };
+let pendingBuyGear = null;
+let pendingSellGearId = null;
 
 /* ============================================================================
    CORE RULES & KARMA CALCULATION ENGINE
@@ -2129,6 +2212,7 @@ function migrateCharacterState(c) {
     merged.version = 2;
   }
 
+  if (!Array.isArray(merged.boughtOffQualities)) merged.boughtOffQualities = [];
   return merged;
 }
 
@@ -2249,15 +2333,38 @@ function calcFocusKarma() {
   }, 0);
 }
 
+function getQualityEffectiveKarma(q) {
+  if (!q || q.gmAwarded) return 0;
+  const cost = Number(q.cost) || 0;
+  const rating = Number(q.rating) || 1;
+  if (q.type === 'Positive') {
+    if (q.inCareer) return cost * rating * 2;
+    if (q.chargenRating !== undefined && rating > q.chargenRating) {
+      return (cost * q.chargenRating) + (cost * (rating - q.chargenRating) * 2);
+    }
+    return cost * rating;
+  } else {
+    // Negative qualities acquired in play do not grant bonus Karma
+    if (q.inCareer) return 0;
+    return cost * rating;
+  }
+}
+
 function calcQualityCosts() {
   let posKarma = 0;
   let negKarma = 0;
   charState.qualities.forEach(q => {
-    const val = (Number(q.cost) || 0) * (Number(q.rating) || 1);
+    const val = getQualityEffectiveKarma(q);
     if (q.type === 'Positive') posKarma += val;
     else negKarma += val;
   });
-  return { posKarma, negKarma, netKarma: posKarma - negKarma };
+  const boughtOff = Array.isArray(charState.boughtOffQualities) ? charState.boughtOffQualities : [];
+  let boughtOffKarma = 0;
+  boughtOff.forEach(bo => {
+    negKarma += Number(bo.origBonus) || 0;
+    boughtOffKarma += Number(bo.buyOffCost) || 0;
+  });
+  return { posKarma, negKarma, boughtOffKarma, netKarma: posKarma + boughtOffKarma - negKarma };
 }
 
 function calcContactCosts() {
@@ -2281,7 +2388,7 @@ function calcKarmaSummary() {
   const nuyenKarma = Number(charState.karmaToNuyen) || 0;
 
   const totalEarned = camp.startKarma + qualC.negKarma + (Number(charState.extraKarma) || 0);
-  const totalSpent = attrC.karmaSpent + specC.karmaSpent + skillC.totalKarma + magicC.totalKarma + qualC.posKarma + contC.karmaSpent + focusKarma + nuyenKarma;
+  const totalSpent = attrC.karmaSpent + specC.karmaSpent + skillC.totalKarma + magicC.totalKarma + qualC.posKarma + qualC.boughtOffKarma + contC.karmaSpent + focusKarma + nuyenKarma;
   const available = totalEarned - totalSpent;
 
   return {
@@ -2294,6 +2401,7 @@ function calcKarmaSummary() {
     skillKarma: skillC.totalKarma,
     magicKarma: magicC.totalKarma,
     posQualKarma: qualC.posKarma,
+    boughtOffKarma: qualC.boughtOffKarma,
     contactKarma: contC.karmaSpent,
     focusKarma,
     nuyenKarma,
@@ -2773,6 +2881,7 @@ function openKarmaModal() {
     <div class="kv-row"><span>Skills &amp; Knowledge Overflow</span><span class="mono" style="color:${k.skillKarma>0?'var(--rose)':'var(--text-dim)'}">-${k.skillKarma}</span></div>
     <div class="kv-row"><span>Magic (Extra Spells / Forms / Mystic PP)</span><span class="mono" style="color:${k.magicKarma>0?'var(--rose)':'var(--text-dim)'}">-${k.magicKarma}</span></div>
     <div class="kv-row"><span>Positive Qualities</span><span class="mono" style="color:${k.posQualKarma>0?'var(--rose)':'var(--text-dim)'}">-${k.posQualKarma}</span></div>
+    ${k.boughtOffKarma > 0 ? `<div class="kv-row"><span>Bought-Off Negative Qualities</span><span class="mono" style="color:var(--rose)">-${k.boughtOffKarma}</span></div>` : ''}
     <div class="kv-row"><span>Contacts Overflow</span><span class="mono" style="color:${k.contactKarma>0?'var(--rose)':'var(--text-dim)'}">-${k.contactKarma}</span></div>
     <div class="kv-row"><span>Bonded Foci</span><span class="mono" style="color:${k.focusKarma>0?'var(--rose)':'var(--text-dim)'}">-${k.focusKarma}</span></div>
     <div class="kv-row"><span>Karma → Nuyen Conversion</span><span class="mono" style="color:${k.nuyenKarma>0?'var(--rose)':'var(--text-dim)'}">-${k.nuyenKarma}</span></div>
@@ -2976,6 +3085,7 @@ function renderPriorityTab() {
         </div>
       </div>
       ${charState.mode!=='career' && calcKarmaSummary().available > 7 ? `<div class="banner-warn">Unspent Karma is <strong>${calcKarmaSummary().available}</strong>. SR5 caps leftover Karma carryover after Character Creation at <strong>7 Karma</strong> (p. 98).</div>` : ''}
+      ${charState.mode==='career' ? `<div class="banner-info"><strong>In Play / Career Mode Active:</strong> CharGen caps are lifted. New Positive Qualities cost <strong>2× Karma</strong>, Negative Qualities can be <strong>Bought Off (2× Karma)</strong> on Tab 5, and variable Black Market gear pricing &amp; <strong>Sell / Fence</strong> tools are enabled on Tab 6.</div>` : ''}
       <div class="grid-4" style="margin-bottom:10px;">
         <div class="field">
           <label>Character Name / Alias</label>
@@ -3909,17 +4019,30 @@ function renderMagicTab() {
 function addQuality(name) {
   const q = QUALITIES_CATALOG.find(x => x.name === name);
   if (!q) return;
+  const isCareer = charState.mode === 'career';
+  const isGM = isCareer && !!uiFilters.gmAwardedQuality;
   const existing = charState.qualities.find(x => x.name === name);
   if (existing) {
-    if (q.perLevel && existing.rating < q.maxR) existing.rating++;
-    else { showToast('Quality already taken at max rating.'); return; }
+    if (q.perLevel && existing.rating < q.maxR) {
+      if (isCareer && !existing.inCareer && existing.type === 'Positive' && existing.chargenRating === undefined) {
+        existing.chargenRating = existing.rating || 1;
+      }
+      existing.rating++;
+    } else { showToast('Quality already taken at max rating.'); return; }
   } else {
     let defTarget = '';
     if (name === 'Exceptional Attribute') defTarget = 'AGI';
     else if (name === 'Aptitude') defTarget = 'Pistols';
     else if (name === 'Indomitable') defTarget = 'Physical';
     else if (name === 'Incompetent') defTarget = 'Outdoors';
-    charState.qualities.push({ ...q, rating: 1, note: '', target: defTarget });
+    charState.qualities.push({
+      ...q,
+      rating: 1,
+      note: '',
+      target: defTarget,
+      inCareer: isCareer,
+      gmAwarded: isGM
+    });
   }
   renderAll();
 }
@@ -3939,7 +4062,44 @@ function removeQuality(idx) {
 function stepQuality(idx, delta) {
   const q = charState.qualities[idx];
   if (!q) return;
+  if (delta > 0 && charState.mode === 'career' && q.type === 'Positive' && !q.inCareer && q.chargenRating === undefined) {
+    q.chargenRating = q.rating || 1;
+  }
   q.rating = Math.max(1, Math.min(q.maxR || 1, (q.rating || 1) + delta));
+  if (q.chargenRating !== undefined && q.rating <= q.chargenRating) {
+    delete q.chargenRating;
+  }
+  renderAll();
+}
+
+function buyOffQuality(idx) {
+  const q = charState.qualities[idx];
+  if (!q || q.type !== 'Negative') return;
+  const buyOffCost = (Number(q.cost) || 0) * (Number(q.rating) || 1) * 2;
+  if (!confirm(`Buy off "${q.name}" for ${buyOffCost} Karma (2× listed cost)?`)) return;
+  const origBonus = getQualityEffectiveKarma(q);
+  if (!Array.isArray(charState.boughtOffQualities)) charState.boughtOffQualities = [];
+  charState.boughtOffQualities.push({
+    ...q,
+    origBonus,
+    buyOffCost,
+    date: new Date().toLocaleDateString()
+  });
+  charState.qualities.splice(idx, 1);
+  clampStatsToLimits();
+  showToast(`Bought off ${q.name} (-${buyOffCost} Karma)`);
+  renderAll();
+}
+
+function undoBuyOffQuality(bIdx) {
+  if (!Array.isArray(charState.boughtOffQualities) || !charState.boughtOffQualities[bIdx]) return;
+  const bo = charState.boughtOffQualities.splice(bIdx, 1)[0];
+  const restored = { ...bo };
+  delete restored.origBonus;
+  delete restored.buyOffCost;
+  delete restored.date;
+  charState.qualities.push(restored);
+  showToast(`Restored ${restored.name}`);
   renderAll();
 }
 
@@ -3952,13 +4112,27 @@ function buildQualityCatalogRows() {
   if (filtered.length === 0) {
     return '<tr><td colspan="5" class="center" style="color:var(--text-dim)">No matching qualities.</td></tr>';
   }
-  return filtered.map(q => `<tr>
-    <td><strong>${esc(q.name)}</strong></td>
-    <td><span class="badge ${q.type==='Positive'?'cyan':'amber'}">${q.type}</span></td>
-    <td class="center mono">${q.type==='Positive'?'-':'+'}${q.cost}${q.perLevel?'/lvl':''}</td>
-    <td style="font-size:12px;color:var(--text-muted)">${esc(q.desc)}</td>
-    <td class="right"><button class="primary sm" onclick="addQuality('${q.name.replace(/'/g,"\\'")}')">Add</button></td>
-  </tr>`).join('');
+  const isCareer = charState.mode === 'career';
+  const isGM = isCareer && !!uiFilters.gmAwardedQuality;
+  return filtered.map(q => {
+    let costDisp = '';
+    if (isGM) {
+      costDisp = '0 (GM)';
+    } else if (isCareer) {
+      costDisp = q.type === 'Positive'
+        ? `-${q.cost * 2}${q.perLevel?'/lvl':''}`
+        : '0 (In Play)';
+    } else {
+      costDisp = `${q.type==='Positive'?'-':'+'}${q.cost}${q.perLevel?'/lvl':''}`;
+    }
+    return `<tr>
+      <td><strong>${esc(q.name)}</strong></td>
+      <td><span class="badge ${q.type==='Positive'?'cyan':'amber'}">${q.type}</span></td>
+      <td class="center mono">${costDisp}</td>
+      <td style="font-size:12px;color:var(--text-muted)">${esc(q.desc)}</td>
+      <td class="right"><button class="primary sm" onclick="addQuality('${q.name.replace(/'/g,"\\'")}')">Add</button></td>
+    </tr>`;
+  }).join('');
 }
 
 function updateQualitiesTable() {
@@ -3968,17 +4142,21 @@ function updateQualitiesTable() {
 
 function renderQualitiesTab() {
   const qc = calcQualityCosts();
+  const isCareer = charState.mode === 'career';
+  const boughtOff = Array.isArray(charState.boughtOffQualities) ? charState.boughtOffQualities : [];
 
   document.getElementById('tab-qualities').innerHTML = `
     <div class="card">
       <div class="card-header">
         <span class="card-title">Selected Qualities</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <span class="badge ${qc.posKarma>25?'rose':'cyan'}">Positive: -${qc.posKarma} / 25 Max</span>
-          <span class="badge ${qc.negKarma>25?'rose':'emerald'}">Negative: +${qc.negKarma} / 25 Max</span>
+          <span class="badge ${!isCareer && qc.posKarma>25?'rose':'cyan'}">Positive: -${qc.posKarma}${isCareer?'':' / 25 Max'}</span>
+          <span class="badge ${!isCareer && qc.negKarma>25?'rose':'emerald'}">Negative: +${qc.negKarma}${isCareer?'':' / 25 Max'}</span>
+          ${qc.boughtOffKarma > 0 ? `<span class="badge rose">Bought Off: -${qc.boughtOffKarma}</span>` : ''}
         </div>
       </div>
-      ${qc.posKarma>25 || qc.negKarma>25 ? '<div class="banner-warn">SR5 Core Rulebook caps Positive Qualities at 25 Karma and Negative Qualities at 25 Karma during character creation.</div>' : ''}
+      ${isCareer ? '<div class="banner-info"><strong>Career Mode Qualities:</strong> New Positive Qualities cost <strong>2× Karma</strong> (existing CharGen qualities keep 1×). Use <strong>Buy Off</strong> to remove a Negative Quality for 2× its listed Karma, or check <strong>GM Awarded</strong> below for 0-Karma story qualities.</div>' : ''}
+      ${!isCareer && (qc.posKarma>25 || qc.negKarma>25) ? '<div class="banner-warn">SR5 Core Rulebook caps Positive Qualities at 25 Karma and Negative Qualities at 25 Karma during character creation.</div>' : ''}
       ${getQualityWarnings().map(w => `<div class="banner-warn">${esc(w)}</div>`).join('')}
       <div class="table-wrap">
         <table>
@@ -3986,10 +4164,15 @@ function renderQualitiesTab() {
           <tbody>
             ${charState.qualities.length===0 ? '<tr><td colspan="6" class="center" style="color:var(--text-dim)">No qualities selected.</td></tr>' :
               charState.qualities.map((q, i) => {
-                const tot = q.cost * (q.rating || 1);
+                const effK = getQualityEffectiveKarma(q);
+                const buyOffK = (Number(q.cost) || 0) * (Number(q.rating) || 1) * 2;
+                const originBadge = q.gmAwarded
+                  ? ' <span class="badge violet">GM Awarded</span>'
+                  : (q.inCareer ? ' <span class="badge amber">Career 2×</span>' : (q.chargenRating !== undefined && (q.rating||1) > q.chargenRating ? ' <span class="badge amber">Upgraded 2×</span>' : ''));
+                const karmaText = effK === 0 ? '0' : `${q.type==='Positive'?'-':'+'}${effK}`;
                 return `<tr>
                   <td>
-                    <strong>${esc(q.name)}</strong>
+                    <strong>${esc(q.name)}</strong>${originBadge}
                     ${q.name === 'Exceptional Attribute' ? `
                       <select style="margin-left:6px;padding:2px 6px;font-size:12px;" onchange="setQualityTarget(${i}, this.value)">
                         ${['BOD','AGI','REA','STR','WIL','LOG','INT','CHA','MAG','RES'].map(k => `<option value="${k}" ${q.target===k?'selected':''}>${k}</option>`).join('')}
@@ -4012,19 +4195,45 @@ function renderQualitiesTab() {
                   <td class="center">
                     ${q.perLevel ? `<div class="stepper"><button onclick="stepQuality(${i},-1)">-</button><span class="num">${q.rating}</span><button onclick="stepQuality(${i},1)">+</button></div>` : '—'}
                   </td>
-                  <td class="center mono" style="font-weight:700; color:${q.type==='Positive'?'var(--rose)':'var(--emerald)'}">${q.type==='Positive'?'-':'+'}${tot}</td>
+                  <td class="center mono" style="font-weight:700; color:${effK===0?'var(--text-dim)':(q.type==='Positive'?'var(--rose)':'var(--emerald)')}">${karmaText}</td>
                   <td><input type="text" placeholder="Specifics..." style="width:150px" value="${esc(q.note||'')}" onchange="charState.qualities[${i}].note=this.value; saveToLocal()"></td>
-                  <td class="right" style="white-space:nowrap;">${renderReorderBtns('qualities', i, charState.qualities.length)}<button class="danger sm" onclick="removeQuality(${i})">Remove</button></td>
+                  <td class="right" style="white-space:nowrap;">
+                    ${renderReorderBtns('qualities', i, charState.qualities.length)}
+                    ${isCareer && q.type === 'Negative' ? `<button class="amber sm" title="Buy off Negative Quality in play for 2× Karma" onclick="buyOffQuality(${i})">Buy Off (-${buyOffK}K)</button>` : ''}
+                    <button class="danger sm" onclick="removeQuality(${i})">Remove</button>
+                  </td>
                 </tr>`;
               }).join('')}
           </tbody>
         </table>
       </div>
+      ${boughtOff.length > 0 ? `
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;font-weight:700;margin-bottom:6px;">Bought-Off Negative Qualities</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Quality</th><th class="center">Orig. Bonus</th><th class="center">Buy-Off Paid</th><th class="right">Action</th></tr></thead>
+            <tbody>
+              ${boughtOff.map((bo, bi) => `<tr>
+                <td><strong>${esc(bo.name)}</strong>${bo.note ? ` (${esc(bo.note)})` : ''}</td>
+                <td class="center mono" style="color:var(--emerald)">+${bo.origBonus||0}</td>
+                <td class="center mono" style="color:var(--rose)">-${bo.buyOffCost||0}</td>
+                <td class="right"><button class="sm" onclick="undoBuyOffQuality(${bi})">Undo</button></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>` : ''}
     </div>
 
     <div class="card">
       <div class="card-header">
         <span class="card-title">Core Rulebook Qualities Catalogue</span>
+        ${isCareer ? `
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--violet);cursor:pointer;">
+            <input type="checkbox" ${uiFilters.gmAwardedQuality?'checked':''} onchange="uiFilters.gmAwardedQuality=this.checked; updateQualitiesTable()">
+            GM Awarded (0 Karma)
+          </label>` : ''}
       </div>
       <div class="filter-bar">
         <input type="search" placeholder="Search qualities..." value="${esc(uiFilters.qualitySearch)}"
@@ -4403,37 +4612,146 @@ function renderCatalogRatingSelect(item, idx) {
   return ` <select style="padding:2px 5px;font-size:11px;min-height:26px;margin-left:4px;" onchange="setCatalogRating(${idx}, this.value)">${opts.join('')}</select>`;
 }
 
+function getGearPriceMult() {
+  if (charState.mode !== 'career') return 1.0;
+  if (uiFilters.gearPriceMode === 'custom') {
+    return Math.max(0, Number(uiFilters.gearCustomPct) || 0) / 100;
+  }
+  return Math.max(0, Number(uiFilters.gearPriceMode) || 100) / 100;
+}
+
+function finalizeAddGear(item, isAug, grade, unitCost, qty, note) {
+  const cleanQty = Math.max(1, parseInt(qty, 10) || 1);
+  const cleanUnit = Math.max(0, Math.round(Number(unitCost) || 0));
+  const totalCost = cleanUnit * cleanQty;
+  const ledgerId = (uiFilters.deductOnAdd && totalCost > 0) ? (Date.now() + Math.random()) : null;
+  const entry = {
+    ...item,
+    id: Date.now() + Math.random(),
+    cost: cleanUnit,
+    grade: isAug ? grade : undefined,
+    bonded: false,
+    ledgerId,
+    qty: cleanQty,
+    equipped: item.cat === 'Armor',
+    notes: note || '',
+    attachedTo: ''
+  };
+  charState.gear.push(entry);
+  if (ledgerId) {
+    const qtyPrefix = cleanQty > 1 ? `${cleanQty}x ` : '';
+    const gradeTag = isAug && grade !== 'Standard' ? ` (${grade})` : '';
+    const noteTag = note ? ` — ${note}` : '';
+    charState.ledger.push({
+      id: ledgerId,
+      desc: `Purchased ${qtyPrefix}${item.name}${gradeTag}${noteTag}`,
+      amount: -totalCost,
+      date: new Date().toLocaleDateString()
+    });
+  }
+  showToast(`Added ${cleanQty > 1 ? cleanQty + 'x ' : ''}${item.name}${isAug && grade !== 'Standard' ? ` (${grade})` : ''}${ledgerId ? ` (-${fmtNum(totalCost)}¥)` : ''}`);
+  renderAll();
+}
+
 function addGearFromCatalog(idx) {
   const item = getResolvedCatalogItem(idx);
   if (!item) return;
   const isAug = item.cat === 'Augmentations';
   const grade = isAug ? (uiFilters.augGrade || 'Standard') : 'Standard';
   const gInfo = AUG_GRADES[grade] || AUG_GRADES.Standard;
-  const finalCost = isAug ? Math.round((item.cost || 0) * gInfo.costMult) : (item.cost || 0);
-  const ledgerId = (uiFilters.deductOnAdd && finalCost > 0) ? (Date.now() + Math.random()) : null;
+  const listCost = isAug ? Math.round((item.cost || 0) * gInfo.costMult) : (item.cost || 0);
+  const mult = getGearPriceMult();
+  const adjCost = Math.round(listCost * mult);
 
-  const entry = {
-    ...item,
-    id: Date.now() + Math.random(),
-    cost: finalCost,
-    grade: isAug ? grade : undefined,
-    bonded: false,
-    ledgerId,
-    qty: 1,
-    equipped: item.cat === 'Armor',
-    notes: '',
-    attachedTo: ''
-  };
-  charState.gear.push(entry);
-  if (ledgerId) {
+  if (charState.mode === 'career' && uiFilters.confirmGearPrice) {
+    pendingBuyGear = { item, isAug, grade, listCost };
+    document.getElementById('buy-gear-title').textContent = item.name + (isAug && grade !== 'Standard' ? ` (${grade})` : '');
+    document.getElementById('buy-gear-sub').textContent = `List Price: ${fmtNum(listCost)}¥ • Modifier: ${Math.round(mult * 100)}%`;
+    document.getElementById('buy-gear-price').value = adjCost;
+    document.getElementById('buy-gear-qty').value = 1;
+    document.getElementById('buy-gear-note').value = mult !== 1 ? `${Math.round(mult * 100)}% street price` : '';
+    document.getElementById('buy-gear-modal').classList.add('open');
+    return;
+  }
+
+  const autoNote = (charState.mode === 'career' && mult !== 1)
+    ? (mult === 0 ? 'Looted / Free' : `${Math.round(mult * 100)}% price`)
+    : '';
+  finalizeAddGear(item, isAug, grade, adjCost, 1, autoNote);
+}
+
+function closeBuyGearModal() {
+  document.getElementById('buy-gear-modal').classList.remove('open');
+  pendingBuyGear = null;
+}
+
+function confirmBuyGear() {
+  if (!pendingBuyGear) return;
+  const { item, isAug, grade } = pendingBuyGear;
+  const price = parseInt(document.getElementById('buy-gear-price').value, 10) || 0;
+  const qty = parseInt(document.getElementById('buy-gear-qty').value, 10) || 1;
+  const note = document.getElementById('buy-gear-note').value.trim();
+  closeBuyGearModal();
+  finalizeAddGear(item, isAug, grade, price, qty, note);
+}
+
+function openSellGearModal(id) {
+  const g = charState.gear.find(x => String(x.id) === String(id));
+  if (!g) return;
+  pendingSellGearId = id;
+  const baseVal = (Number(g.cost) || 0) * (Number(g.qty) || 1);
+  document.getElementById('sell-gear-title').textContent = `${g.qty > 1 ? g.qty + 'x ' : ''}${g.name}`;
+  document.getElementById('sell-gear-sub').textContent = `Recorded Value: ${fmtNum(baseVal)}¥ • Avail: ${g.avail || '—'}`;
+  const maxLoy = charState.contacts.reduce((m, c) => Math.max(m, Number(c.loy) || 1), 0) || 3;
+  document.getElementById('sell-fence-loy').value = String(Math.min(6, Math.max(1, maxLoy)));
+  document.getElementById('sell-street-hits').value = 0;
+  applySellPreset('fence');
+  document.getElementById('sell-gear-modal').classList.add('open');
+}
+
+function closeSellGearModal() {
+  document.getElementById('sell-gear-modal').classList.remove('open');
+  pendingSellGearId = null;
+}
+
+function applySellPreset(kind) {
+  const g = charState.gear.find(x => String(x.id) === String(pendingSellGearId));
+  if (!g) return;
+  const baseVal = (Number(g.cost) || 0) * (Number(g.qty) || 1);
+  let pct = 1.0;
+  if (kind === 'fence') {
+    const loy = parseInt(document.getElementById('sell-fence-loy').value, 10) || 3;
+    pct = 0.05 * loy;
+  } else if (kind === 'street') {
+    const hits = parseInt(document.getElementById('sell-street-hits').value, 10) || 0;
+    pct = Math.max(0.05, Math.min(1.0, 0.25 + hits * 0.05));
+  } else if (kind === 'refund') {
+    pct = 1.0;
+  }
+  document.getElementById('sell-gear-amount').value = Math.round(baseVal * pct);
+}
+
+function confirmSellGear() {
+  const g = charState.gear.find(x => String(x.id) === String(pendingSellGearId));
+  if (!g) { closeSellGearModal(); return; }
+  const amt = Math.max(0, parseInt(document.getElementById('sell-gear-amount').value, 10) || 0);
+  const itemName = `${g.qty > 1 ? g.qty + 'x ' : ''}${g.name}`;
+  const itemId = g.id;
+  closeSellGearModal();
+
+  charState.gear.forEach(x => {
+    if (x.attachedTo && String(x.attachedTo) === String(itemId)) x.attachedTo = '';
+  });
+  charState.gear = charState.gear.filter(x => String(x.id) !== String(itemId));
+  if (amt > 0) {
     charState.ledger.push({
-      id: ledgerId,
-      desc: `Purchased ${item.name}${isAug && grade !== 'Standard' ? ` (${grade})` : ''}`,
-      amount: -finalCost,
+      id: Date.now() + Math.random(),
+      desc: `Sold / Fenced ${itemName}`,
+      amount: amt,
       date: new Date().toLocaleDateString()
     });
   }
-  showToast(`Added ${item.name}${isAug && grade !== 'Standard' ? ` (${grade})` : ''}${ledgerId ? ` (-${fmtNum(finalCost)}¥)` : ''}`);
+  showToast(`Sold ${itemName}${amt > 0 ? ` (+${fmtNum(amt)}¥)` : ''}`);
   renderAll();
 }
 
@@ -4537,6 +4855,9 @@ function buildGearCatalogParts() {
     return true;
   });
 
+  const pMult = getGearPriceMult();
+  const adjPrice = (c) => Math.round((Number(c) || 0) * pMult);
+
   let catHead = '';
   let catRows = '';
   let colCount = 6;
@@ -4546,7 +4867,7 @@ function buildGearCatalogParts() {
     catRows = filtered.map(({item, idx}) => `<tr>
       <td><strong>${esc(item.name)}</strong>${item.stdMods && item.stdMods.length ? `<div style="margin-top:2px;display:flex;flex-wrap:wrap;gap:3px;">${item.stdMods.map(m => `<span class="badge muted" title="Included as standard">Std: ${esc(m)}</span>`).join('')}</div>` : ''}</td><td>${item.sub}</td><td class="mono">${item.acc}</td><td class="mono">${item.dv}</td>
       <td class="mono">${item.ap}</td><td class="mono">${item.mode}</td><td class="mono">${item.rc}</td><td class="mono">${item.ammo}</td>
-      <td class="mono">${item.avail}</td><td class="right mono">${fmtNum(item.cost)}¥</td>
+      <td class="mono">${item.avail}</td><td class="right mono">${fmtNum(adjPrice(item.cost))}¥</td>
       <td class="right"><button class="primary sm" onclick="addGearFromCatalog(${idx})">Add</button></td>
     </tr>`).join('');
   } else if (uiFilters.gearCat === 'Melee') {
@@ -4557,7 +4878,7 @@ function buildGearCatalogParts() {
       return `<tr>
         <td><strong>${esc(item.name)}</strong>${renderCatalogRatingSelect(item, idx)}</td><td>${res.sub}</td><td class="mono">${res.acc}</td><td class="mono">${res.reach}</td>
         <td class="mono">${res.dv}</td><td class="mono">${res.ap}</td><td class="mono">${res.avail}</td>
-        <td class="right mono">${fmtNum(res.cost)}¥</td>
+        <td class="right mono">${fmtNum(adjPrice(res.cost))}¥</td>
         <td class="right"><button class="primary sm" onclick="addGearFromCatalog(${idx})">Add</button></td>
       </tr>`;
     }).join('');
@@ -4566,7 +4887,7 @@ function buildGearCatalogParts() {
     catHead = '<tr><th>Armor</th><th>Type</th><th class="center">Armor Rating</th><th class="center">Capacity</th><th>Avail</th><th class="right">Cost</th><th class="right">Add</th></tr>';
     catRows = filtered.map(({item, idx}) => `<tr>
       <td><strong>${esc(item.name)}</strong></td><td>${item.sub}</td><td class="center mono">${item.armor}</td><td class="center mono">${item.cap}</td>
-      <td class="mono">${item.avail}</td><td class="right mono">${fmtNum(item.cost)}¥</td>
+      <td class="mono">${item.avail}</td><td class="right mono">${fmtNum(adjPrice(item.cost))}¥</td>
       <td class="right"><button class="primary sm" onclick="addGearFromCatalog(${idx})">Add</button></td>
     </tr>`).join('');
   } else if (uiFilters.gearCat === 'Vehicles') {
@@ -4575,7 +4896,7 @@ function buildGearCatalogParts() {
     catRows = filtered.map(({item, idx}) => `<tr>
       <td><strong>${esc(item.name)}</strong></td><td>${item.sub}</td><td class="mono">${item.handl}</td><td class="mono">${item.spd}</td>
       <td class="mono">${item.acc}</td><td class="mono">${item.bod}</td><td class="mono">${item.arm}</td><td class="mono">${item.pilot}</td>
-      <td class="mono">${item.sens}</td><td class="mono">${item.seats}</td><td class="right mono">${fmtNum(item.cost)}¥</td>
+      <td class="mono">${item.sens}</td><td class="mono">${item.seats}</td><td class="right mono">${fmtNum(adjPrice(item.cost))}¥</td>
       <td class="right"><button class="primary sm" onclick="addGearFromCatalog(${idx})">Add</button></td>
     </tr>`).join('');
   } else if (uiFilters.gearCat === 'Augmentations') {
@@ -4585,7 +4906,7 @@ function buildGearCatalogParts() {
     catRows = filtered.map(({item, idx}) => {
       const res = getResolvedCatalogItem(idx);
       const gEss = +((Number(res.ess) || 0) * gr.essMult).toFixed(2);
-      const gCost = Math.round((res.cost || 0) * gr.costMult);
+      const gCost = adjPrice(Math.round((res.cost || 0) * gr.costMult));
       return `<tr>
         <td><strong>${esc(item.name)}</strong>${renderCatalogRatingSelect(item, idx)}</td><td>${res.sub}</td><td class="center mono" style="color:var(--amber)">-${gEss}</td>
         <td style="font-size:12px;color:var(--text-muted)">${esc(res.stats)}</td><td class="mono">${res.avail}</td>
@@ -4601,7 +4922,7 @@ function buildGearCatalogParts() {
       return `<tr>
         <td><strong>${esc(item.name)}</strong>${renderCatalogRatingSelect(item, idx)}</td><td><span class="badge muted">${res.sub||res.cat}</span></td>
         <td style="font-size:12px;color:var(--text-muted)">${esc(res.stats || (res.dv ? `DV ${res.dv}, AP ${res.ap}` : (res.armor ? `Armor ${res.armor}` : '')))}</td>
-        <td class="mono">${res.avail||'—'}</td><td class="right mono">${fmtNum(res.cost)}¥</td>
+        <td class="mono">${res.avail||'—'}</td><td class="right mono">${fmtNum(adjPrice(res.cost))}¥</td>
         <td class="right"><button class="primary sm" onclick="addGearFromCatalog(${idx})">Add</button></td>
       </tr>`;
     }).join('');
@@ -4735,7 +5056,9 @@ function renderGearTab() {
             <td class="center">${assignHtml}</td>
             <td class="right" style="white-space:nowrap;">
               <span class="reorder-grp"><button class="sm reorder-btn" title="Move Up" ${pos <= 0 ? 'disabled' : ''} onclick="moveGearItem('${g.id}',-1)">↑</button><button class="sm reorder-btn" title="Move Down" ${pos >= list.length - 1 ? 'disabled' : ''} onclick="moveGearItem('${g.id}',1)">↓</button></span>
-              <button class="amber sm" title="Remove item and refund nuyen" onclick="removeGear('${g.id}', true)">Refund</button>
+              ${charState.mode === 'career'
+                ? `<button class="amber sm" title="Sell or Fence item for negotiated nuyen" onclick="openSellGearModal('${g.id}')">Sell / Fence</button>`
+                : `<button class="amber sm" title="Remove item and refund nuyen" onclick="removeGear('${g.id}', true)">Refund</button>`}
               <button class="danger sm" onclick="removeGear('${g.id}', false)">Del</button>
             </td>
           </tr>`).join('');
@@ -4756,7 +5079,9 @@ function renderGearTab() {
                 </div>
                 <div class="inv-card-controls-right">
                   <span class="reorder-grp"><button class="sm reorder-btn" title="Move Up" ${pos <= 0 ? 'disabled' : ''} onclick="moveGearItem('${g.id}',-1)">↑</button><button class="sm reorder-btn" title="Move Down" ${pos >= list.length - 1 ? 'disabled' : ''} onclick="moveGearItem('${g.id}',1)">↓</button></span>
-                  <button class="amber sm" onclick="removeGear('${g.id}', true)">Refund</button>
+                  ${charState.mode === 'career'
+                    ? `<button class="amber sm" onclick="openSellGearModal('${g.id}')">Sell / Fence</button>`
+                    : `<button class="amber sm" onclick="removeGear('${g.id}', true)">Refund</button>`}
                   <button class="danger sm" onclick="removeGear('${g.id}', false)">Del</button>
                 </div>
               </div>
@@ -4819,6 +5144,22 @@ function renderGearTab() {
           <select onchange="uiFilters.augGrade=this.value; updateGearTable()" title="Cyberware / Bioware Grade">
             ${Object.entries(AUG_GRADES).map(([k, v]) => `<option value="${k}" ${uiFilters.augGrade===k?'selected':''}>${v.label}</option>`).join('')}
           </select>` : ''}
+        ${charState.mode === 'career' ? `
+          <select onchange="uiFilters.gearPriceMode=this.value; renderGearTab()" title="In-Play Black Market / Street Price Modifier">
+            <option value="100" ${uiFilters.gearPriceMode==='100'?'selected':''}>Price: 100% (List)</option>
+            <option value="125" ${uiFilters.gearPriceMode==='125'?'selected':''}>125% (+1 BM Die)</option>
+            <option value="150" ${uiFilters.gearPriceMode==='150'?'selected':''}>150% (+2 BM Dice)</option>
+            <option value="200" ${uiFilters.gearPriceMode==='200'?'selected':''}>200% (+4 BM Dice)</option>
+            <option value="300" ${uiFilters.gearPriceMode==='300'?'selected':''}>300% (+8 BM Dice)</option>
+            <option value="400" ${uiFilters.gearPriceMode==='400'?'selected':''}>400% (+12 BM Dice)</option>
+            <option value="0" ${uiFilters.gearPriceMode==='0'?'selected':''}>0% (Loot / Free)</option>
+            <option value="custom" ${uiFilters.gearPriceMode==='custom'?'selected':''}>Custom %</option>
+          </select>
+          ${uiFilters.gearPriceMode === 'custom' ? `<input type="number" min="0" max="1000" style="width:78px;text-align:center;" value="${uiFilters.gearCustomPct}" title="Custom Price %" oninput="uiFilters.gearCustomPct=parseInt(this.value)||0; updateGearTable()">` : ''}
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--amber);cursor:pointer;white-space:nowrap;">
+            <input type="checkbox" ${uiFilters.confirmGearPrice?'checked':''} onchange="uiFilters.confirmGearPrice=this.checked">
+            Confirm Price
+          </label>` : ''}
       </div>
       <div class="table-wrap scroll-list">
         <table>
@@ -5224,7 +5565,7 @@ function renderFullSheetTab() {
             ${charState.qualities.length===0 ? '<tr><td style="color:var(--text-dim)">None</td></tr>' :
               charState.qualities.map(q => `<tr>
                 <td><strong>${esc(q.name)}${q.perLevel?' '+q.rating:''}${q.target?` [${esc(q.target)}]`:''}</strong>${q.note?` (${esc(q.note)})`:''}</td>
-                <td class="mono right">${q.type==='Positive'?'-':'+'}${q.cost*(q.rating||1)}</td>
+                <td class="mono right">${(() => { const ek = getQualityEffectiveKarma(q); return ek === 0 ? '0' : (q.type==='Positive'?'-':'+') + ek; })()}</td>
               </tr>`).join('')}
           </tbody>
         </table>
