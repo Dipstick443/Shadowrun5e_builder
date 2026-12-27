@@ -1007,6 +1007,20 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="app-dialog-modal" onclick="if(event.target===this) closeAppDialog()">
+  <div class="modal-box" style="max-width:420px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong id="app-dialog-title" style="color:var(--cyan);font-size:15px;">Confirm</strong>
+      <button class="sm" onclick="closeAppDialog()">Close</button>
+    </div>
+    <p id="app-dialog-msg" style="font-size:13px;color:var(--text);line-height:1.5;"></p>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
+      <button id="app-dialog-cancel" class="sm" onclick="closeAppDialog()">Cancel</button>
+      <button id="app-dialog-ok" class="primary sm" onclick="confirmAppDialog()">OK</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -2672,6 +2686,29 @@ function showToast(msg) {
   window._toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
 }
 
+let _appDialogCb = null;
+function openAppDialog({ title = 'Confirm', message = '', okLabel = 'OK', okClass = 'primary', showCancel = true, onConfirm = null }) {
+  document.getElementById('app-dialog-title').textContent = title;
+  document.getElementById('app-dialog-msg').textContent = message;
+  const okBtn = document.getElementById('app-dialog-ok');
+  okBtn.textContent = okLabel;
+  okBtn.className = `${okClass} sm`;
+  document.getElementById('app-dialog-cancel').style.display = showCancel ? '' : 'none';
+  _appDialogCb = onConfirm;
+  document.getElementById('app-dialog-modal').classList.add('open');
+}
+
+function closeAppDialog() {
+  document.getElementById('app-dialog-modal').classList.remove('open');
+  _appDialogCb = null;
+}
+
+function confirmAppDialog() {
+  const cb = _appDialogCb;
+  closeAppDialog();
+  if (typeof cb === 'function') cb();
+}
+
 function saveToLocal() {
   try { localStorage.setItem('sr5_offline_char_v1', JSON.stringify(charState)); } catch(e) {}
 }
@@ -4076,19 +4113,29 @@ function buyOffQuality(idx) {
   const q = charState.qualities[idx];
   if (!q || q.type !== 'Negative') return;
   const buyOffCost = (Number(q.cost) || 0) * (Number(q.rating) || 1) * 2;
-  if (!confirm(`Buy off "${q.name}" for ${buyOffCost} Karma (2× listed cost)?`)) return;
-  const origBonus = getQualityEffectiveKarma(q);
-  if (!Array.isArray(charState.boughtOffQualities)) charState.boughtOffQualities = [];
-  charState.boughtOffQualities.push({
-    ...q,
-    origBonus,
-    buyOffCost,
-    date: new Date().toLocaleDateString()
+  openAppDialog({
+    title: 'Buy Off Negative Quality',
+    message: `Buy off "${q.name}" for ${buyOffCost} Karma (2× listed cost)?`,
+    okLabel: `Buy Off (-${buyOffCost}K)`,
+    okClass: 'amber',
+    showCancel: true,
+    onConfirm: () => {
+      const targetQ = charState.qualities[idx];
+      if (!targetQ || targetQ.type !== 'Negative') return;
+      const origBonus = getQualityEffectiveKarma(targetQ);
+      if (!Array.isArray(charState.boughtOffQualities)) charState.boughtOffQualities = [];
+      charState.boughtOffQualities.push({
+        ...targetQ,
+        origBonus,
+        buyOffCost,
+        date: new Date().toLocaleDateString()
+      });
+      charState.qualities.splice(idx, 1);
+      clampStatsToLimits();
+      showToast(`Bought off ${targetQ.name} (-${buyOffCost} Karma)`);
+      renderAll();
+    }
   });
-  charState.qualities.splice(idx, 1);
-  clampStatsToLimits();
-  showToast(`Bought off ${q.name} (-${buyOffCost} Karma)`);
-  renderAll();
 }
 
 function undoBuyOffQuality(bIdx) {
@@ -5776,7 +5823,7 @@ function importCharacter(event) {
       renderAll();
       showToast(`Imported ${charState.profile.name || file.name}`);
     } catch (err) {
-      alert('Failed to import JSON: ' + err.message);
+      openAppDialog({ title: 'Import Error', message: 'Failed to import JSON: ' + err.message, okLabel: 'OK', okClass: 'primary', showCancel: false });
     }
     event.target.value = '';
   };
@@ -5784,10 +5831,18 @@ function importCharacter(event) {
 }
 
 function resetCharacter() {
-  if (!confirm('Reset the character sheet to a blank runner?')) return;
-  charState = createBlankCharacter();
-  renderAll();
-  showToast('Created new blank character sheet.');
+  openAppDialog({
+    title: 'New Character Sheet',
+    message: 'Reset the current character sheet to a blank runner? Unsaved changes will be lost.',
+    okLabel: 'Reset Sheet',
+    okClass: 'danger',
+    showCancel: true,
+    onConfirm: () => {
+      charState = createBlankCharacter();
+      renderAll();
+      showToast('Created new blank character sheet.');
+    }
+  });
 }
 
 
@@ -5834,7 +5889,7 @@ function loadJsonText() {
     renderAll();
     showToast('Loaded character from JSON!');
   } catch (err) {
-    alert('Could not parse JSON: ' + err.message);
+    openAppDialog({ title: 'JSON Parse Error', message: 'Could not parse JSON: ' + err.message, okLabel: 'OK', okClass: 'primary', showCancel: false });
   }
 }
 
