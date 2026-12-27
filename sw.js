@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sr5-builder-v23';
+const CACHE_NAME = 'sr5-builder-v24';
 const ASSETS = [
   './',
   './index.html',
@@ -23,25 +23,33 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Network-first with cache fallback:
-// - Online: fetches the latest index.html & refreshes the offline cache automatically.
-// - Offline: serves the cached copy immediately.
+// Cache-First with background update (Stale-While-Revalidate):
+// - Serves the cached app IMMEDIATELY (zero network wait / no stuck splash screen offline).
+// - When online, silently fetches the latest version in the background for next launch.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    fetch(event.request)
-      .then((response) => {
-        if (response && response.status === 200) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+    caches.open(CACHE_NAME).then((cache) => {
+      const matchReq = event.request.mode === 'navigate' ? './index.html' : event.request;
+      return cache.match(matchReq, { ignoreSearch: true }).then((cached) => {
+        const networkFetch = fetch(event.request)
+          .then((response) => {
+            if (response && response.status === 200) {
+              cache.put(matchReq, response.clone());
+            }
+            return response;
+          })
+          .catch(() => null);
+
+        if (cached) {
+          event.waitUntil(networkFetch);
+          return cached;
         }
-        return response;
-      })
-      .catch(() =>
-        caches.match(event.request).then((cached) => cached || caches.match('./index.html'))
-      )
+        return networkFetch.then((res) => res || cache.match('./index.html'));
+      });
+    })
   );
 });
