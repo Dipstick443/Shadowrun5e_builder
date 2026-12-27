@@ -841,6 +841,151 @@
     .reorder-btn { min-width: 30px; min-height: 30px !important; font-size: 13px !important; padding: 3px 6px !important; }
   }
 
+
+  /* v19 Unified Sheet, Edit Drawer, Roster Switcher, Edge Pips & Scene Filter */
+  .roster-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  #roster-select {
+    max-width: 195px;
+    min-height: 32px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--bg-elev);
+    border-color: var(--border-bright);
+    color: var(--cyan);
+  }
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 8, 13, 0.8);
+    backdrop-filter: blur(4px);
+    z-index: 450;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .drawer-backdrop.open { display: flex; }
+  .drawer-shell {
+    background: var(--bg);
+    border: 1px solid var(--border-bright);
+    border-radius: 10px;
+    width: 100%;
+    max-width: 1140px;
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+  }
+  .drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 16px;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .drawer-body {
+    padding: 14px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    flex: 1;
+  }
+  .drawer-pane { display: none; }
+  .drawer-pane.active { display: block; }
+
+  .edge-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+  .edge-pips { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .edge-pip {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1.5px solid var(--cyan);
+    background: var(--bg-input);
+    color: var(--cyan);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.12s, color 0.12s;
+  }
+  .edge-pip.filled {
+    background: var(--cyan);
+    color: #0b0f14;
+  }
+
+  .scene-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    margin-bottom: 12px;
+    padding: 6px 8px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .scene-bar::-webkit-scrollbar { display: none; }
+  .scene-bar button { flex-shrink: 0; white-space: nowrap; }
+
+  .sustain-btn {
+    padding: 2px 7px !important;
+    min-height: 24px !important;
+    font-size: 11px !important;
+  }
+  .sustain-btn.active {
+    background: var(--violet-dim);
+    border-color: var(--violet);
+    color: #ddd6fe;
+    font-weight: 700;
+  }
+
+  .notes-area {
+    width: 100%;
+    min-height: 92px;
+    resize: vertical;
+    line-height: 1.45;
+    font-size: 13px;
+  }
+  .notes-print { display: none; white-space: pre-wrap; font-size: 10px; }
+
+  @media screen and (max-width: 720px) {
+    .drawer-backdrop { padding: 6px; }
+    .drawer-shell { max-height: 95vh; border-radius: 8px; }
+    .drawer-body { padding: 8px; }
+    .edge-pip { width: 30px; height: 30px; font-size: 12px; }
+    #roster-select { max-width: 145px; font-size: 12px; }
+  }
+  @media print {
+    .drawer-backdrop { display: none !important; }
+    .edge-pip { width: 16px !important; height: 16px !important; font-size: 8px !important; border-color: #333 !important; color: #333 !important; background: #fff !important; }
+    .edge-pip.filled { background: #333 !important; color: #fff !important; }
+    .notes-area { display: none !important; }
+    .notes-print { display: block !important; }
+  }
+
 </style>
 </head>
 <body>
@@ -855,17 +1000,20 @@
       </div>
     </div>
 
-    <div style="display:flex;align-items:center;gap:6px;">
+    <div class="roster-wrap">
+      <select id="roster-select" title="Switch saved character" onchange="switchRosterChar(this.value)"></select>
       <button class="valid-pill-btn ok" id="hud-valid-btn" onclick="openValidationModal()" title="View Character Validation Checklist">✓ Valid</button>
       <button class="mobile-menu-btn" id="mobile-menu-btn" onclick="toggleMobileMenu()">Menu ▾</button>
     </div>
 
     <div class="actions-bar" id="actions-bar">
+      <button class="success sm" onclick="createNewRosterChar()" title="Add a new blank runner to your offline roster">+ New Runner</button>
+      <button class="sm" onclick="duplicateRosterChar()" title="Duplicate current runner into a new slot">Duplicate</button>
       <button class="primary sm" onclick="exportCharacter()" title="Download JSON character file">Save JSON</button>
-      <button class="sm" onclick="document.getElementById('import-file').click()" title="Load a previously saved JSON sheet">Import JSON</button>
-      <button class="sm" onclick="openJsonModal()" title="Copy or paste character JSON text">Copy / Paste JSON</button>
+      <button class="sm" onclick="document.getElementById('import-file').click()" title="Import a JSON sheet into your roster">Import JSON</button>
+      <button class="sm" onclick="openJsonModal()" title="Copy or paste character JSON text">Copy / Paste</button>
       <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
-      <button class="danger sm" onclick="resetCharacter()">New Sheet</button>
+      <button class="danger sm" onclick="deleteRosterChar()" title="Delete current runner from roster">Delete</button>
     </div>
   </div>
 </header>
@@ -877,62 +1025,66 @@
         <span class="lbl">Karma ⓘ</span>
         <span class="val" id="hud-karma">25 / 25</span>
       </div>
-      <div class="pill emerald">
-        <span class="lbl">Nuyen</span>
+      <div class="pill emerald clickable" id="pill-nuyen" onclick="openQuickNuyenModal()" title="Tap for Quick Nuyen Transaction">
+        <span class="lbl">Nuyen ⓘ</span>
         <span class="val" id="hud-nuyen">6,000¥</span>
       </div>
-      <div class="pill amber">
-        <span class="lbl">Essence</span>
+      <div class="pill amber clickable" id="pill-ess" onclick="openEssenceModal()" title="Tap for Essence &amp; Augmentations Summary">
+        <span class="lbl">Essence ⓘ</span>
         <span class="val" id="hud-ess">6.00</span>
       </div>
-      <div class="pill">
-        <span class="lbl">Init</span>
+      <div class="pill clickable" id="pill-init" onclick="openInitModal()" title="Tap for Initiative Breakdown">
+        <span class="lbl">Init ⓘ</span>
         <span class="val" id="hud-init">2 + 1D6</span>
       </div>
     </div>
 
     <nav class="nav-tabs" id="nav-tabs">
-      <button class="tab-btn active" data-tab="priority">1. Priority</button>
-      <button class="tab-btn" data-tab="attributes">2. Attrs</button>
-      <button class="tab-btn" data-tab="skills">3. Skills</button>
-      <button class="tab-btn" data-tab="magic">4. Magic</button>
-      <button class="tab-btn" data-tab="qualities">5. Qualities</button>
-      <button class="tab-btn" data-tab="gear">6. Gear</button>
-      <button class="tab-btn" data-tab="nuyen">7. Nuyen</button>
-      <button class="tab-btn" data-tab="contacts">8. Contacts</button>
-      <button class="tab-btn" data-tab="sheet">9. Sheet</button>
+      <button class="tab-btn active" data-tab="sheet">1. Sheet</button>
+      <button class="tab-btn" data-tab="nuyen">2. Nuyen Ledger</button>
+      <button class="tab-btn" data-tab="priority">3. Setup &amp; Priority</button>
     </nav>
   </div>
 </div>
 
 <main class="container">
-  <!-- TAB 1: PRIORITY TABLE -->
-  <section id="tab-priority" class="tab-panel active"></section>
+  <!-- TAB 1: UNIFIED LIVE CHARACTER SHEET -->
+  <section id="tab-sheet" class="tab-panel active"></section>
 
-  <!-- TAB 2: ATTRIBUTES -->
-  <section id="tab-attributes" class="tab-panel"></section>
-
-  <!-- TAB 3: SKILLS -->
-  <section id="tab-skills" class="tab-panel"></section>
-
-  <!-- TAB 4: MAGIC & SPELLS -->
-  <section id="tab-magic" class="tab-panel"></section>
-
-  <!-- TAB 5: QUALITIES -->
-  <section id="tab-qualities" class="tab-panel"></section>
-
-  <!-- TAB 6: GEAR CATALOGUE -->
-  <section id="tab-gear" class="tab-panel"></section>
-
-  <!-- TAB 7: NUYEN LEDGER -->
+  <!-- TAB 2: NUYEN LEDGER -->
   <section id="tab-nuyen" class="tab-panel"></section>
 
-  <!-- TAB 8: CONTACTS -->
-  <section id="tab-contacts" class="tab-panel"></section>
-
-  <!-- TAB 9: FULL CHARACTER SHEET -->
-  <section id="tab-sheet" class="tab-panel"></section>
+  <!-- TAB 3: SETUP & PRIORITY TABLE -->
+  <section id="tab-priority" class="tab-panel"></section>
 </main>
+
+<!-- UNIFIED EDIT DRAWER OVERLAY (Hosts Attributes, Skills, Magic, Qualities, Gear, Contacts) -->
+<div class="drawer-backdrop no-print" id="edit-drawer-modal" onclick="if(event.target===this) closeEditDrawer()">
+  <div class="drawer-shell">
+    <div class="drawer-header">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <strong id="edit-drawer-title" style="color:var(--cyan);font-size:15px;">Edit</strong>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;" id="drawer-quick-nav">
+          <button class="sm" data-drawer="attributes" onclick="openEditDrawer('attributes')">Attrs</button>
+          <button class="sm" data-drawer="skills" onclick="openEditDrawer('skills')">Skills</button>
+          <button class="sm" data-drawer="magic" onclick="openEditDrawer('magic')">Magic</button>
+          <button class="sm" data-drawer="qualities" onclick="openEditDrawer('qualities')">Qualities</button>
+          <button class="sm" data-drawer="gear" onclick="openEditDrawer('gear')">Gear</button>
+          <button class="sm" data-drawer="contacts" onclick="openEditDrawer('contacts')">Contacts</button>
+        </div>
+      </div>
+      <button class="primary sm" onclick="closeEditDrawer()">Done ✓</button>
+    </div>
+    <div class="drawer-body" id="edit-drawer-body">
+      <div id="tab-attributes" class="drawer-pane"></div>
+      <div id="tab-skills" class="drawer-pane"></div>
+      <div id="tab-magic" class="drawer-pane"></div>
+      <div id="tab-qualities" class="drawer-pane"></div>
+      <div id="tab-gear" class="drawer-pane"></div>
+      <div id="tab-contacts" class="drawer-pane"></div>
+    </div>
+  </div>
+</div>
 
 <div class="modal-backdrop" id="json-modal" onclick="if(event.target===this) closeJsonModal()">
   <div class="modal-box">
@@ -1075,6 +1227,50 @@
       <button class="primary" style="flex:1" onclick="saveEditLedgerEntry()">Save Changes</button>
       <button class="sm" onclick="closeEditLedgerModal()">Cancel</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="quick-nuyen-modal" onclick="if(event.target===this) closeQuickNuyenModal()">
+  <div class="modal-box" style="max-width:440px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="color:var(--emerald);font-size:15px;">Quick Nuyen Transaction</strong>
+      <button class="sm" onclick="closeQuickNuyenModal()">Close</button>
+    </div>
+    <div id="quick-nuyen-bal" class="kv-row total" style="margin:0;"></div>
+    <div class="field">
+      <label>Description</label>
+      <input type="text" id="qn-desc" placeholder="e.g., Bribe, Cab Fare, Job Payout">
+    </div>
+    <div class="field">
+      <label>Amount (¥)</label>
+      <input type="number" id="qn-amt" min="1" step="any" placeholder="500">
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="success" style="flex:1" onclick="submitQuickNuyen(1)">+ Income</button>
+      <button class="danger" style="flex:1" onclick="submitQuickNuyen(-1)">- Expense</button>
+    </div>
+    <button class="sm" onclick="closeQuickNuyenModal(); switchToTab('nuyen')">Open Full Nuyen Ledger →</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="essence-modal" onclick="if(event.target===this) closeEssenceModal()">
+  <div class="modal-box" style="max-width:500px;max-height:85vh;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="color:var(--amber);font-size:15px;">Essence &amp; Installed Augmentations</strong>
+      <button class="sm" onclick="closeEssenceModal()">Close</button>
+    </div>
+    <div id="essence-modal-body" class="kv-list"></div>
+    <button class="primary sm" onclick="closeEssenceModal(); openEditDrawer('gear', 'Augmentations')">Edit Augmentations →</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="init-modal" onclick="if(event.target===this) closeInitModal()">
+  <div class="modal-box" style="max-width:440px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="color:var(--cyan);font-size:15px;">Initiative Breakdown</strong>
+      <button class="sm" onclick="closeInitModal()">Close</button>
+    </div>
+    <div id="init-modal-body" class="kv-list"></div>
   </div>
 </div>
 
@@ -1790,12 +1986,16 @@ function createBlankCharacter() {
     gear: [],         // [{ id, cat, sub, name, qty, cost, equipped, ess, armor, acc, dv, ap, mode, rc, ammo, reach, skill, stats, ... }]
     contacts: [],     // [{ name, role, conn, loy }]
     ledger: [],       // [{ id, desc, amount, date }]
-    condition: { phys: 0, stun: 0 }
+    condition: { phys: 0, stun: 0 },
+    currentEdge: null,
+    sustainedSpells: []
   };
 }
 
 let charState = createBlankCharacter();
-let activeTab = 'priority';
+let activeTab = 'sheet';
+let activeDrawer = null;
+let rosterState = { activeId: null, chars: {} };
 let uiFilters = {
   skillSearch: '',
   skillCat: 'All',
@@ -1814,7 +2014,9 @@ let uiFilters = {
   gmAwardedQuality: false,
   gearPriceMode: '100',
   gearCustomPct: 100,
-  confirmGearPrice: false
+  confirmGearPrice: false,
+  sheetScene: 'All',
+  showPriorityInCareer: false
 };
 let pendingBuyGear = null;
 let pendingSellGearId = null;
@@ -2298,6 +2500,11 @@ function migrateCharacterState(c) {
   }
 
   if (!Array.isArray(merged.boughtOffQualities)) merged.boughtOffQualities = [];
+  if (!Array.isArray(merged.sustainedSpells)) merged.sustainedSpells = [];
+  if (merged.currentEdge !== null && merged.currentEdge !== undefined) {
+    const maxE = Number(merged.attributes && merged.attributes.EDG) || 1;
+    merged.currentEdge = Math.max(0, Math.min(maxE, Number(merged.currentEdge) || 0));
+  }
   // Migrate legacy (10x) ammo batches to individual rounds with fractional per-round cost
   if (Array.isArray(merged.gear)) {
     merged.gear.forEach(g => {
@@ -2721,7 +2928,45 @@ function getSkillBonusDice(skillName) {
   return { bonus, notes };
 }
 
-function getSkillDicePool(skillName, applyWound = false) {
+function getCurrentEdge() {
+  const maxE = Number(charState.attributes.EDG) || 1;
+  if (charState.currentEdge === null || charState.currentEdge === undefined || isNaN(Number(charState.currentEdge))) {
+    return maxE;
+  }
+  return Math.max(0, Math.min(maxE, Number(charState.currentEdge)));
+}
+
+function toggleEdgePip(n) {
+  const cur = getCurrentEdge();
+  charState.currentEdge = (cur === n) ? (n - 1) : n;
+  renderAll();
+}
+
+function refreshEdge() {
+  charState.currentEdge = Number(charState.attributes.EDG) || 1;
+  showToast(`Edge refreshed (${charState.currentEdge}/${charState.currentEdge})`);
+  renderAll();
+}
+
+function getSustainedInfo() {
+  const raw = Array.isArray(charState.sustainedSpells) ? charState.sustainedSpells : [];
+  const valid = raw.filter(name => charState.spells.some(s => s.name === name && s.dur === 'S'));
+  const fcQ = charState.qualities.find(q => q.name === 'Focused Concentration');
+  const fcRating = fcQ ? (Number(fcQ.rating) || 1) : 0;
+  const freeSlots = fcRating > 0 ? 1 : 0;
+  const penalized = Math.max(0, valid.length - freeSlots);
+  return { list: valid, count: valid.length, fcRating, freeSlots, penalized, penalty: penalized * -2 };
+}
+
+function toggleSustainedSpell(spellName) {
+  if (!Array.isArray(charState.sustainedSpells)) charState.sustainedSpells = [];
+  const idx = charState.sustainedSpells.indexOf(spellName);
+  if (idx >= 0) charState.sustainedSpells.splice(idx, 1);
+  else charState.sustainedSpells.push(spellName);
+  renderAll();
+}
+
+function getSkillDicePool(skillName, applyWound = false, applySustain = false) {
   const sDef = ACTIVE_SKILLS.find(s => s.name === skillName);
   if (!sDef) return { pool: 0, text: '—', bonusNotes: [] };
 
@@ -2733,7 +2978,7 @@ function getSkillDicePool(skillName, applyWound = false) {
     ? getEffectiveMagicOrRes(sDef.attr)
     : getAttrTotal(sDef.attr);
   const bInfo = getSkillBonusDice(skillName);
-  const wound = applyWound ? calcDerivedStats().woundMod : 0;
+  const wound = (applyWound ? calcDerivedStats().woundMod : 0) + (applySustain ? getSustainedInfo().penalty : 0);
 
   // Uncouth blocks defaulting on Social; Uneducated blocks defaulting on Technical
   const isUncouth = charState.qualities.some(q => q.name === 'Uncouth');
@@ -2816,8 +3061,146 @@ function confirmAppDialog() {
   if (typeof cb === 'function') cb();
 }
 
+const ROSTER_STORAGE_KEY = 'sr5_offline_roster_v1';
+
+function makeCharId() {
+  return 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+}
+
 function saveToLocal() {
-  try { localStorage.setItem('sr5_offline_char_v1', JSON.stringify(charState)); } catch(e) {}
+  try {
+    if (!rosterState.activeId) rosterState.activeId = makeCharId();
+    rosterState.chars[rosterState.activeId] = charState;
+    localStorage.setItem(ROSTER_STORAGE_KEY, JSON.stringify(rosterState));
+    localStorage.setItem('sr5_offline_char_v1', JSON.stringify(charState));
+  } catch(e) {}
+  renderRosterSelect();
+}
+
+function loadRosterFromLocal() {
+  try {
+    const raw = localStorage.getItem(ROSTER_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.chars && Object.keys(parsed.chars).length > 0) {
+        rosterState = parsed;
+        if (!rosterState.activeId || !rosterState.chars[rosterState.activeId]) {
+          rosterState.activeId = Object.keys(rosterState.chars)[0];
+        }
+        charState = migrateCharacterState(rosterState.chars[rosterState.activeId]);
+        rosterState.chars[rosterState.activeId] = charState;
+        return;
+      }
+    }
+    const legacy = localStorage.getItem('sr5_offline_char_v1');
+    const id = makeCharId();
+    charState = legacy ? migrateCharacterState(JSON.parse(legacy)) : createBlankCharacter();
+    rosterState = { activeId: id, chars: { [id]: charState } };
+  } catch(e) {
+    const id = makeCharId();
+    charState = createBlankCharacter();
+    rosterState = { activeId: id, chars: { [id]: charState } };
+  }
+}
+
+function renderRosterSelect() {
+  const sel = document.getElementById('roster-select');
+  if (!sel) return;
+  const ids = Object.keys(rosterState.chars || {});
+  sel.innerHTML = ids.map(id => {
+    const c = rosterState.chars[id];
+    const nm = (c && c.profile && c.profile.name) ? c.profile.name : 'Unnamed';
+    const meta = (c && c.metatype) ? c.metatype : '';
+    return `<option value="${esc(id)}" ${id === rosterState.activeId ? 'selected' : ''}>${esc(nm)}${meta ? ' (' + esc(meta) + ')' : ''}</option>`;
+  }).join('');
+}
+
+function switchRosterChar(id) {
+  if (!id || !rosterState.chars[id]) return;
+  if (rosterState.activeId) rosterState.chars[rosterState.activeId] = charState;
+  rosterState.activeId = id;
+  charState = migrateCharacterState(rosterState.chars[id]);
+  rosterState.chars[id] = charState;
+  closeEditDrawer();
+  activeTab = (charState.mode === 'career') ? 'sheet' : activeTab;
+  syncMainTabClasses();
+  renderAll();
+  showToast(`Switched to ${charState.profile.name || 'Runner'}`);
+}
+
+function createNewRosterChar() {
+  if (rosterState.activeId) rosterState.chars[rosterState.activeId] = charState;
+  const id = makeCharId();
+  charState = createBlankCharacter();
+  rosterState.activeId = id;
+  rosterState.chars[id] = charState;
+  closeEditDrawer();
+  switchToTab('priority');
+  showToast('Created new runner slot.');
+}
+
+function duplicateRosterChar() {
+  if (rosterState.activeId) rosterState.chars[rosterState.activeId] = charState;
+  const id = makeCharId();
+  const copy = JSON.parse(JSON.stringify(charState));
+  copy.profile.name = (copy.profile.name || 'Runner') + ' (Copy)';
+  charState = migrateCharacterState(copy);
+  rosterState.activeId = id;
+  rosterState.chars[id] = charState;
+  renderAll();
+  showToast(`Duplicated as ${charState.profile.name}`);
+}
+
+function deleteRosterChar() {
+  const ids = Object.keys(rosterState.chars || {});
+  const curName = charState.profile.name || 'this runner';
+  if (ids.length <= 1) {
+    resetCharacter();
+    return;
+  }
+  openAppDialog({
+    title: 'Delete Runner',
+    message: `Delete "${curName}" from your offline roster? Export JSON first if you want a backup.`,
+    okLabel: 'Delete',
+    okClass: 'danger',
+    showCancel: true,
+    onConfirm: () => {
+      delete rosterState.chars[rosterState.activeId];
+      const nextId = Object.keys(rosterState.chars)[0];
+      rosterState.activeId = nextId;
+      charState = migrateCharacterState(rosterState.chars[nextId]);
+      closeEditDrawer();
+      renderAll();
+      showToast(`Deleted ${curName}`);
+    }
+  });
+}
+
+function isUntouchedBlankChar(c) {
+  return c && c.profile && c.profile.name === 'New Runner'
+    && (!c.gear || c.gear.length === 0)
+    && (!c.spells || c.spells.length === 0)
+    && (!c.qualities || c.qualities.length === 0)
+    && (!c.contacts || c.contacts.length === 0);
+}
+
+function addImportedCharToRoster(parsed, label) {
+  const migrated = migrateCharacterState(parsed);
+  if (isUntouchedBlankChar(charState) && rosterState.activeId) {
+    charState = migrated;
+    rosterState.chars[rosterState.activeId] = charState;
+  } else {
+    if (rosterState.activeId) rosterState.chars[rosterState.activeId] = charState;
+    const id = makeCharId();
+    charState = migrated;
+    rosterState.activeId = id;
+    rosterState.chars[id] = charState;
+  }
+  closeEditDrawer();
+  activeTab = 'sheet';
+  syncMainTabClasses();
+  renderAll();
+  showToast(`Imported ${charState.profile.name || label}`);
 }
 
 function moveListItem(listKey, idx, delta) {
@@ -2857,18 +3240,55 @@ function renderReorderBtns(listKey, idx, len) {
 }
 
 
+const DRAWER_PANELS = {
+  attributes: 'Edit Attributes & Derived Stats',
+  skills:     'Edit Skills, Groups & Knowledge',
+  magic:      'Edit Magic, Spells & Adept Powers',
+  qualities:  'Edit Qualities',
+  gear:       'Edit Gear, Weapons & Augmentations',
+  contacts:   'Edit Contacts'
+};
+
+function renderDrawerPanel(panel) {
+  if (panel === 'attributes') renderAttributesTab();
+  else if (panel === 'skills') renderSkillsTab();
+  else if (panel === 'magic') renderMagicTab();
+  else if (panel === 'qualities') renderQualitiesTab();
+  else if (panel === 'gear') renderGearTab();
+  else if (panel === 'contacts') renderContactsTab();
+}
+
+function openEditDrawer(panel, subCat) {
+  if (!DRAWER_PANELS[panel]) return;
+  if (panel === 'gear' && subCat) uiFilters.gearCat = subCat;
+  activeDrawer = panel;
+  document.getElementById('edit-drawer-title').textContent = DRAWER_PANELS[panel];
+  document.querySelectorAll('.drawer-pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + panel));
+  document.querySelectorAll('#drawer-quick-nav button').forEach(b => b.classList.toggle('primary', b.dataset.drawer === panel));
+  document.getElementById('edit-drawer-modal').classList.add('open');
+  const body = document.getElementById('edit-drawer-body');
+  if (body) body.scrollTop = 0;
+  renderDrawerPanel(panel);
+}
+
+function closeEditDrawer() {
+  activeDrawer = null;
+  const modal = document.getElementById('edit-drawer-modal');
+  if (modal) modal.classList.remove('open');
+}
+
+function syncMainTabClasses() {
+  document.querySelectorAll('#nav-tabs .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === activeTab));
+  document.querySelectorAll('main > .tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + activeTab));
+}
+
 function renderAll() {
   saveToLocal();
   renderHud();
-  if (activeTab === 'priority') renderPriorityTab();
-  else if (activeTab === 'attributes') renderAttributesTab();
-  else if (activeTab === 'skills') renderSkillsTab();
-  else if (activeTab === 'magic') renderMagicTab();
-  else if (activeTab === 'qualities') renderQualitiesTab();
-  else if (activeTab === 'gear') renderGearTab();
+  if (activeTab === 'sheet') renderFullSheetTab();
   else if (activeTab === 'nuyen') renderNuyenTab();
-  else if (activeTab === 'contacts') renderContactsTab();
-  else if (activeTab === 'sheet') renderFullSheetTab();
+  else if (activeTab === 'priority') renderPriorityTab();
+  if (activeDrawer) renderDrawerPanel(activeDrawer);
 }
 
 function getValidationIssues() {
@@ -2998,13 +3418,102 @@ function getValidationIssues() {
 }
 
 function switchToTab(tabName) {
-  activeTab = tabName;
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabName));
-  const activeBtn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+  if (DRAWER_PANELS[tabName]) {
+    activeTab = 'sheet';
+    syncMainTabClasses();
+    renderAll();
+    openEditDrawer(tabName);
+    return;
+  }
+  closeEditDrawer();
+  activeTab = (tabName === 'nuyen' || tabName === 'priority') ? tabName : 'sheet';
+  syncMainTabClasses();
+  const activeBtn = document.querySelector(`#nav-tabs .tab-btn[data-tab="${activeTab}"]`);
   if (activeBtn) activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   window.scrollTo({ top: 0, behavior: 'smooth' });
   renderAll();
+}
+
+function openQuickNuyenModal() {
+  const nb = calcNuyenBalance();
+  document.getElementById('quick-nuyen-bal').innerHTML =
+    `<span>Current Balance</span><span class="mono" style="color:var(--emerald);font-size:15px;">${fmtNuyenBal(nb.balance)}¥</span>`;
+  document.getElementById('qn-desc').value = '';
+  document.getElementById('qn-amt').value = '';
+  document.getElementById('quick-nuyen-modal').classList.add('open');
+}
+
+function closeQuickNuyenModal() {
+  document.getElementById('quick-nuyen-modal').classList.remove('open');
+}
+
+function submitQuickNuyen(sign) {
+  const desc = document.getElementById('qn-desc').value.trim();
+  const amt = Math.abs(parseFloat(document.getElementById('qn-amt').value) || 0);
+  if (!desc || amt <= 0) { showToast('Enter a description and positive amount.'); return; }
+  charState.ledger.push({
+    id: Date.now() + Math.random(),
+    desc,
+    amount: sign * amt,
+    date: new Date().toLocaleDateString()
+  });
+  closeQuickNuyenModal();
+  showToast(`${sign > 0 ? '+' : '-'}${fmtNuyenCeil(amt)}¥ (${desc})`);
+  renderAll();
+}
+
+function openEssenceModal() {
+  const d = calcDerivedStats();
+  const essLoss = getEssenceMagicLoss();
+  const mOpt = getMagicOption();
+  const sensitive = charState.qualities.some(q => q.name === 'Sensitive System');
+  const augs = charState.gear.filter(g => g.cat === 'Augmentations');
+  const rows = augs.length === 0
+    ? '<div class="kv-row"><span style="color:var(--text-dim)">No cyberware or bioware installed.</span><span class="mono">0.00</span></div>'
+    : augs.map(g => {
+        const gr = g.grade || 'Standard';
+        const grInfo = AUG_GRADES[gr] || AUG_GRADES.Standard;
+        const mult = (sensitive && g.sub !== 'Bioware') ? 2 : 1;
+        const effEss = +((Number(g.ess) || 0) * grInfo.essMult * (Number(g.qty) || 1) * mult).toFixed(2);
+        return `<div class="kv-row">
+          <div><strong>${esc(g.name)}</strong> <span class="badge muted">${esc(gr)}</span><div style="font-size:11px;color:var(--text-muted)">${esc(g.stats || '')}</div></div>
+          <span class="mono" style="color:var(--amber);font-weight:700;">-${effEss.toFixed(2)}</span>
+        </div>`;
+      }).join('');
+  document.getElementById('essence-modal-body').innerHTML = `
+    <div class="kv-row total"><span>Remaining Essence</span><span class="mono" style="color:var(--amber);font-size:15px;">${d.ESS.toFixed(2)} / 6.00</span></div>
+    ${essLoss > 0 && (mOpt.attr === 'MAG' || mOpt.attr === 'RES') ? `<div class="val-item" style="margin:4px 0;">Essence loss reduces ${mOpt.attr} &amp; Max ${mOpt.attr} by -${essLoss}.</div>` : ''}
+    ${sensitive ? '<div class="val-item" style="margin:4px 0;">Sensitive System active: 2× Cyberware Essence cost.</div>' : ''}
+    <div class="kv-section">Installed Augmentations (${augs.length})</div>
+    ${rows}
+  `;
+  document.getElementById('essence-modal').classList.add('open');
+}
+
+function closeEssenceModal() {
+  document.getElementById('essence-modal').classList.remove('open');
+}
+
+function openInitModal() {
+  const d = calcDerivedStats();
+  const mOpt = getMagicOption();
+  const autoB = getAutoAttrBonuses();
+  const sustain = getSustainedInfo();
+  document.getElementById('init-modal-body').innerHTML = `
+    <div class="kv-row total"><span>Physical Initiative</span><span class="mono" style="color:var(--cyan);font-size:15px;">${d.initBase} + ${d.initDice}D6</span></div>
+    <div class="kv-row"><span>Base Score (REA ${getAttrTotal('REA')} + INT ${getAttrTotal('INT')})</span><span class="mono">${d.initBase}</span></div>
+    <div class="kv-row"><span>Initiative Dice (1 base${autoB.initDiceBonus ? ' + ' + autoB.initDiceBonus + ' aug/adept' : ''}${charState.bonusInitDice ? ' + ' + charState.bonusInitDice + ' misc' : ''})</span><span class="mono">${d.initDice}D6</span></div>
+    ${mOpt.attr === 'MAG' ? `<div class="kv-row"><span>Astral Initiative (INT × 2)</span><span class="mono" style="color:var(--violet)">${d.astralInit}</span></div>` : ''}
+    ${d.livingPersona ? `<div class="kv-row"><span>Matrix VR — Living Persona</span><span class="mono">${d.livingPersona.coldInit} (Cold) / ${d.livingPersona.hotInit} (Hot)</span></div>` : ''}
+    ${d.deckMatrixInit ? `<div class="kv-row"><span>Matrix VR — ${esc(d.deckMatrixInit.deckName)}</span><span class="mono">${d.deckMatrixInit.cold} (Cold) / ${d.deckMatrixInit.hot} (Hot)</span></div>` : ''}
+    <div class="kv-row"><span>Wound Modifier</span><span class="mono" style="color:${d.woundMod<0?'var(--rose)':'var(--emerald)'}">${d.woundMod}</span></div>
+    ${sustain.count > 0 ? `<div class="kv-row"><span>Sustained Spells (${sustain.count})</span><span class="mono" style="color:${sustain.penalty<0?'var(--rose)':'var(--violet)'}">${sustain.penalty} dice</span></div>` : ''}
+  `;
+  document.getElementById('init-modal').classList.add('open');
+}
+
+function closeInitModal() {
+  document.getElementById('init-modal').classList.remove('open');
 }
 
 function openKarmaModal() {
@@ -3215,7 +3724,7 @@ function renderPriorityTab() {
         <div class="form-row" style="margin:0">
           <div class="field">
             <label>Play Mode</label>
-            <select onchange="charState.mode=this.value; clampStatsToLimits(); renderAll()">
+            <select onchange="charState.mode=this.value; clampStatsToLimits(); if(this.value==='career'){ showToast('Career Mode active — switched to Live Sheet'); switchToTab('sheet'); } else { renderAll(); }">
               <option value="chargen" ${charState.mode!=='career'?'selected':''}>CharGen (Caps Active)</option>
               <option value="career" ${charState.mode==='career'?'selected':''}>In Play / Career</option>
             </select>
@@ -3232,8 +3741,12 @@ function renderPriorityTab() {
       ${charState.mode==='career' ? `<div class="banner-info"><strong>In Play / Career Mode Active:</strong> CharGen caps are lifted. New Positive Qualities cost <strong>2× Karma</strong>, Negative Qualities can be <strong>Bought Off (2× Karma)</strong> on Tab 5, and variable Black Market gear pricing &amp; <strong>Sell / Fence</strong> tools are enabled on Tab 6.</div>` : ''}
       <div class="grid-4" style="margin-bottom:10px;">
         <div class="field">
-          <label>Character Name / Alias</label>
+          <label>Character Name</label>
           <input type="text" value="${esc(charState.profile.name)}" oninput="charState.profile.name=this.value; renderHud(); saveToLocal()">
+        </div>
+        <div class="field">
+          <label>Street Alias / Handle</label>
+          <input type="text" placeholder="Optional handle..." value="${esc(charState.profile.alias || '')}" oninput="charState.profile.alias=this.value; saveToLocal()">
         </div>
         <div class="field">
           <label>Magic Tradition</label>
@@ -3274,10 +3787,13 @@ function renderPriorityTab() {
     </div>
 
     <div class="card">
-      <div class="card-header">
+      <div class="card-header ${charState.mode==='career'?'collapsible-hdr':''}" ${charState.mode==='career'?'onclick="uiFilters.showPriorityInCareer=!uiFilters.showPriorityInCareer; renderPriorityTab()"':''}>
         <span class="card-title">Step 1: Priority Table Selection</span>
-        <span class="badge cyan">Click any cell to assign (auto-swaps duplicates)</span>
+        ${charState.mode==='career'
+          ? `<button class="sm" type="button">${uiFilters.showPriorityInCareer ? 'Hide Priority Matrix ▴' : 'Show Priority Matrix ▾'}</button>`
+          : '<span class="badge cyan">Click any cell to assign (auto-swaps duplicates)</span>'}
       </div>
+      ${(charState.mode==='career' && !uiFilters.showPriorityInCareer) ? '<div style="font-size:12px;color:var(--text-muted);">Priority matrix collapsed in Career Mode. Tap <strong>Show Priority Matrix</strong> above to view or adjust priorities.</div>' : `
       <div class="mobile-prio-quick">
         ${[
           ['metatype', 'Metatype'],
@@ -3308,7 +3824,7 @@ function renderPriorityTab() {
           </thead>
           <tbody>${rowsHtml}</tbody>
         </table>
-      </div>
+      </div>`}
     </div>
 
     <div class="grid-2">
@@ -4527,13 +5043,13 @@ function getWeaponStandardMods(weapon) {
   return catItem ? catItem.stdMods : [];
 }
 
-function getWeaponComputedStats(weapon, applyWound = false) {
+function getWeaponComputedStats(weapon, applyWound = false, applySustain = false) {
   const stdMods = getWeaponStandardMods(weapon);
   const allLinked = charState.gear.filter(g => g.attachedTo && String(g.attachedTo) === String(weapon.id));
   const attachedMods = allLinked.filter(g => !isAmmoItem(g));
   const loadedAmmo = allLinked.find(g => isAmmoItem(g)) || null;
   const sk = weapon.skill || (weapon.cat === 'Firearms' ? 'Pistols' : 'Blades');
-  const basePool = getSkillDicePool(sk, applyWound);
+  const basePool = getSkillDicePool(sk, applyWound, applySustain);
 
   let laserAcc = 0;
   let smartAcc = 0;
@@ -5079,6 +5595,32 @@ function stepWeaponAmmo(weaponId, delta) {
   if (maxA <= 0) return;
   const cur = getWeaponCurrentAmmo(w);
   w.currentAmmo = Math.max(0, Math.min(maxA, cur + delta));
+  renderAll();
+}
+
+function quickSwapWeaponAmmo(weaponId, ammoId) {
+  if (!ammoId) {
+    const loaded = charState.gear.find(g => isAmmoItem(g) && String(g.attachedTo) === String(weaponId));
+    if (loaded) assignAttachment(loaded.id, '');
+    return;
+  }
+  assignAttachment(ammoId, weaponId);
+}
+
+function quickBuyAmmo10(ammoId) {
+  const g = charState.gear.find(x => String(x.id) === String(ammoId));
+  if (!g) return;
+  g.qty = getGearQty(g) + 10;
+  const cost10 = (Number(g.cost) || 0) * 10;
+  if (uiFilters.deductOnAdd && cost10 > 0) {
+    charState.ledger.push({
+      id: Date.now() + Math.random(),
+      desc: `Purchased 10x ${g.name}`,
+      amount: -cost10,
+      date: new Date().toLocaleDateString()
+    });
+  }
+  showToast(`+10 ${g.name}${uiFilters.deductOnAdd && cost10 > 0 ? ` (-${fmtNuyenCeil(cost10)}¥)` : ''}`);
   renderAll();
 }
 
@@ -5711,16 +6253,23 @@ function renderContactsTab() {
   `;
 }
 
+function setSheetScene(scene) {
+  uiFilters.sheetScene = scene;
+  renderFullSheetTab();
+}
+
 function renderFullSheetTab() {
   const d = calcDerivedStats();
   const k = calcKarmaSummary();
   const nb = calcNuyenBalance();
   const mOpt = getMagicOption();
   const cc = calcContactCosts();
+  const sustain = getSustainedInfo();
   const drainAttr = charState.profile.tradition.includes('CHA') ? 'CHA' : 'LOG';
   const drainPool = getAttrTotal('WIL') + getAttrTotal(drainAttr);
+  const scene = uiFilters.sheetScene || 'All';
 
-  // Condition Monitor boxes (honors Low Pain Tolerance interval and High Pain Tolerance / Pain Resistance offset)
+  // Condition Monitor boxes
   const cmStep = d.woundStep || 3;
   const cmIgnore = d.painIgnore || 0;
   const cmLabel = (n) => {
@@ -5738,54 +6287,73 @@ function renderFullSheetTab() {
     return `<div class="cm-box ${filled?'stun-filled':''}" onclick="toggleConditionBox('stun',${n})">${cmLabel(n)}</div>`;
   }).join('');
 
+  // Live Edge Pips
+  const maxEdge = Number(charState.attributes.EDG) || 1;
+  const curEdge = getCurrentEdge();
+  const edgePipsHtml = Array.from({length: maxEdge}, (_, i) => {
+    const n = i + 1;
+    return `<button type="button" class="edge-pip ${n <= curEdge ? 'filled' : ''}" title="Set Current Edge to ${n}" onclick="toggleEdgePip(${n})">${n}</button>`;
+  }).join('');
+
   const useWound = !!charState.applyWoundModToSheet;
-  // Active Skills owned
-  const ownedSkills = ACTIVE_SKILLS.map(s => {
+
+  // Scene-based skill filtering
+  const sceneSkillFilter = (s) => {
+    if (scene === 'All') return true;
+    if (scene === 'Combat') return s.cat === 'Combat' || ['Perception', 'Gymnastics', 'Running', 'First Aid', 'Medicine'].includes(s.name);
+    if (scene === 'Stealth') return ['Sneaking', 'Palming', 'Disguise', 'Locksmith', 'Perception', 'Gymnastics', 'Escape Artist', 'Tracking'].includes(s.name);
+    if (scene === 'Magic') return s.cat === 'Magic' || s.name === 'Perception';
+    if (scene === 'Matrix') return s.cat === 'Resonance' || ['Hacking', 'Cybercombat', 'Electronic Warfare', 'Computer', 'Hardware', 'Software'].includes(s.name);
+    if (scene === 'Social') return s.cat === 'Social' || s.name === 'Perception';
+    return true;
+  };
+
+  const allOwnedSkills = ACTIVE_SKILLS.map(s => {
     const eff = getEffectiveSkillRating(s.name);
     if (eff.rating <= 0) return null;
-    const pool = getSkillDicePool(s.name, useWound);
+    const pool = getSkillDicePool(s.name, useWound, true);
     return { ...s, ...eff, poolText: pool.text };
   }).filter(Boolean).sort((a,b) => b.rating - a.rating);
+  const ownedSkills = allOwnedSkills.filter(sceneSkillFilter);
 
-  // Weapons & print pagination thresholds (keep whole unless really big)
   const weapons = charState.gear.filter(g => g.cat === 'Firearms' || g.cat === 'Melee');
+  const ownedAmmo = charState.gear.filter(isAmmoItem);
   const vehicles = charState.gear.filter(g => g.cat === 'Vehicles');
   const otherGearCount = charState.gear.filter(g => g.cat !== 'Firearms' && g.cat !== 'Melee' && g.cat !== 'Vehicles').length;
+  const hasMagicContent = (charState.spells.length > 0 || charState.adeptPowers.length > 0 || charState.complexForms.length > 0 || mOpt.id !== 'mundane');
+
+  const showWeapons  = (scene === 'All' || scene === 'Combat' || scene === 'Stealth') && (weapons.length > 0 || scene === 'Combat');
+  const showMagic    = (scene === 'All' || scene === 'Magic' || scene === 'Combat' || (scene === 'Matrix' && mOpt.id === 'technomancer')) && hasMagicContent;
+  const showGear     = (scene === 'All' || scene === 'Combat' || scene === 'Stealth' || scene === 'Matrix');
+  const showContacts = (scene === 'All' || scene === 'Social');
+  const showNotes    = (scene === 'All');
+
   const breakSkills   = (ownedSkills.length > 22 || (charState.qualities.length + charState.knowledgeSkills.length) > 22) ? 'print-allow-break' : '';
   const breakWeapons  = (weapons.length > 10) ? 'print-allow-break' : '';
   const breakMagic    = (charState.spells.length > 18 || charState.adeptPowers.length > 14 || charState.complexForms.length > 14) ? 'print-allow-break' : '';
   const breakGear     = (otherGearCount > 22) ? 'print-allow-break' : '';
   const breakContacts = (charState.contacts.length > 15 || vehicles.length > 10) ? 'print-allow-break' : '';
 
-  const sheetIssues = getValidationIssues();
-  const sheetHasErr = sheetIssues.some(i => i.level === 'err');
-  const sheetValBtn = sheetIssues.length === 0
-    ? `<button class="valid-pill-btn ok" onclick="openValidationModal()">✓ Valid</button>`
-    : `<button class="valid-pill-btn ${sheetHasErr?'err':'warn'}" onclick="openValidationModal()">${sheetHasErr?'⛔':'⚠'} ${sheetIssues.length} Issue${sheetIssues.length>1?'s':''}</button>`;
-
-  const jumpBtns = [
-    ['sheet-sec-stats', 'Stats'],
-    ['sheet-sec-skills', 'Skills'],
-    weapons.length > 0 ? ['sheet-sec-weapons', 'Weapons'] : null,
-    (charState.spells.length > 0 || charState.adeptPowers.length > 0 || charState.complexForms.length > 0) ? ['sheet-sec-magic', mOpt.id === 'technomancer' ? 'Resonance' : 'Magic'] : null,
-    ['sheet-sec-gear', 'Gear'],
-    ['sheet-sec-contacts', 'Contacts']
-  ].filter(Boolean).map(([secId, lbl]) =>
-    `<button class="sm" onclick="document.getElementById('${secId}')?.scrollIntoView({behavior:'smooth',block:'start'})">${lbl}</button>`
-  ).join('');
+  const scenes = ['All', 'Combat', 'Stealth', 'Magic', 'Matrix', 'Social'];
+  const aliasPart = (charState.profile.alias && charState.profile.alias.trim()) ? ` <span style="color:var(--text-muted);font-size:14px;font-weight:500;">"${esc(charState.profile.alias.trim())}"</span>` : '';
 
   document.getElementById('tab-sheet').innerHTML = `
-    <div class="sheet-jump-bar no-print">
-      ${jumpBtns}
-      <div style="margin-left:auto;">${sheetValBtn}</div>
+    <div class="scene-bar no-print">
+      <span style="font-size:11px;color:var(--text-muted);text-transform:uppercase;font-weight:700;padding:0 4px;">Scene:</span>
+      ${scenes.map(sc => `<button class="sm ${scene===sc?'primary':''}" onclick="setSheetScene('${sc}')">${sc}</button>`).join('')}
+      <div style="margin-left:auto;display:flex;gap:4px;">
+        <button class="sm" onclick="openEditDrawer('attributes')" title="Edit Attributes">+ Attrs</button>
+        <button class="sm" onclick="openEditDrawer('skills')" title="Edit Skills">+ Skills</button>
+        <button class="sm" onclick="openEditDrawer('gear')" title="Edit Gear &amp; Weapons">+ Gear</button>
+      </div>
     </div>
 
     <div class="card sheet-sec" id="sheet-sec-stats">
       <div class="card-header">
         <div>
-          <h2 style="font-size:20px; color:var(--cyan);">${esc(charState.profile.name || 'Unnamed Runner')}</h2>
+          <h2 style="font-size:20px; color:var(--cyan);">${esc(charState.profile.name || 'Unnamed Runner')}${aliasPart}</h2>
           <div style="font-size:12px; color:var(--text-muted);">
-            ${charState.metatype} ${mOpt.label} • Priorities:
+            ${charState.metatype} ${mOpt.label} • ${charState.mode === 'career' ? 'Career Mode' : 'CharGen'} • Priorities:
             A:${Object.keys(charState.priorities).find(x=>charState.priorities[x]==='A')} |
             B:${Object.keys(charState.priorities).find(x=>charState.priorities[x]==='B')} |
             C:${Object.keys(charState.priorities).find(x=>charState.priorities[x]==='C')} |
@@ -5793,9 +6361,9 @@ function renderFullSheetTab() {
             E:${Object.keys(charState.priorities).find(x=>charState.priorities[x]==='E')}
           </div>
         </div>
-        <div class="no-print" style="display:flex;gap:8px;">
-          <button class="primary" onclick="window.print()">Print / Save PDF</button>
-          <button onclick="exportCharacter()">Export JSON</button>
+        <div class="no-print" style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="sm" onclick="openEditDrawer('attributes')">Edit Attrs</button>
+          <button class="primary sm" onclick="window.print()">Print / PDF</button>
         </div>
       </div>
 
@@ -5809,7 +6377,7 @@ function renderFullSheetTab() {
                 const tot = getAttrTotal(a.key);
                 return `<tr><td>${a.name} (${a.key})</td><td class="mono right"><strong>${base}${tot!==base?` (${tot})`:''}</strong></td></tr>`;
               }).join('')}
-              <tr><td>Edge (EDG)</td><td class="mono right"><strong>${charState.attributes.EDG}</strong></td></tr>
+              <tr><td>Edge (EDG)</td><td class="mono right"><strong>${curEdge} / ${maxEdge}</strong></td></tr>
               <tr><td>Essence (ESS)</td><td class="mono right"><strong>${d.ESS.toFixed(2)}</strong></td></tr>
               ${mOpt.attr==='MAG'?`<tr><td>Magic (MAG)</td><td class="mono right"><strong>${d.effMAG}${d.effMAG !== charState.attributes.MAG ? ` (Base ${charState.attributes.MAG})` : ''}</strong></td></tr>`:''}
               ${mOpt.attr==='RES'?`<tr><td>Resonance (RES)</td><td class="mono right"><strong>${d.effRES}${d.effRES !== charState.attributes.RES ? ` (Base ${charState.attributes.RES})` : ''}</strong></td></tr>`:''}
@@ -5841,10 +6409,14 @@ function renderFullSheetTab() {
         </div>
 
         <div>
-          <h4 class="card-title" style="font-size:12px;margin-bottom:8px;">Condition Monitors <span class="badge ${d.woundMod<0?'rose':'emerald'}">Wound Mod: ${d.woundMod}</span></h4>
+          <h4 class="card-title" style="font-size:12px;margin-bottom:8px;">
+            Monitors &amp; Edge
+            <span class="badge ${d.woundMod<0?'rose':'emerald'}">Wound: ${d.woundMod}</span>
+            ${sustain.count > 0 ? `<span class="badge ${sustain.penalty<0?'rose':'violet'}">Sust: ${sustain.penalty}d</span>` : ''}
+          </h4>
           <label class="no-print" style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted);margin-bottom:6px;cursor:pointer;">
             <input type="checkbox" ${useWound?'checked':''} onchange="charState.applyWoundModToSheet=this.checked; renderFullSheetTab()">
-            Apply Wound Mod to sheet dice pools
+            Apply Wound Mod to dice pools
           </label>
           <div style="display:flex; gap:18px; flex-wrap:wrap;">
             <div>
@@ -5856,17 +6428,25 @@ function renderFullSheetTab() {
               <div class="cm-grid">${stunBoxesHtml}</div>
             </div>
           </div>
+          <div class="edge-row">
+            <span style="font-size:11px;color:var(--cyan);font-weight:700;text-transform:uppercase;">Edge (${curEdge}/${maxEdge}):</span>
+            <div class="edge-pips">${edgePipsHtml}</div>
+            <button type="button" class="sm no-print" title="Refresh Edge to full" ${curEdge >= maxEdge ? 'disabled' : ''} onclick="refreshEdge()">↻</button>
+          </div>
         </div>
       </div>
     </div>
 
     <div class="grid-2 sheet-sec ${breakSkills}" id="sheet-sec-skills">
       <div class="card">
-        <div class="card-header"><span class="card-title">Active Skills</span></div>
+        <div class="card-header">
+          <span class="card-title">Active Skills${scene !== 'All' ? ` (${scene})` : ''}</span>
+          <button class="sm no-print" onclick="openEditDrawer('skills')">Edit Skills</button>
+        </div>
         <table>
           <thead><tr><th>Skill</th><th class="center">Rating</th><th class="center">Dice Pool</th><th>Notes</th></tr></thead>
           <tbody>
-            ${ownedSkills.length===0 ? '<tr><td colspan="4" class="center" style="color:var(--text-dim)">No active skills ranked.</td></tr>' :
+            ${ownedSkills.length===0 ? `<tr><td colspan="4" class="center" style="color:var(--text-dim)">${allOwnedSkills.length===0 ? 'No active skills ranked.' : `No ${scene} skills ranked.`}</td></tr>` :
               ownedSkills.map(s => `<tr>
                 <td><strong>${s.name}</strong></td>
                 <td class="center mono">${s.rating}</td>
@@ -5878,7 +6458,13 @@ function renderFullSheetTab() {
       </div>
 
       <div class="card">
-        <div class="card-header"><span class="card-title">Qualities &amp; Knowledge</span></div>
+        <div class="card-header">
+          <span class="card-title">Qualities &amp; Knowledge</span>
+          <div class="no-print" style="display:flex;gap:4px;">
+            <button class="sm" onclick="openEditDrawer('qualities')">Qualities</button>
+            <button class="sm" onclick="openEditDrawer('skills')">Knowledge</button>
+          </div>
+        </div>
         <h4 style="font-size:11px;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px;">Qualities</h4>
         <table style="margin-bottom:12px;">
           <tbody>
@@ -5901,84 +6487,119 @@ function renderFullSheetTab() {
       </div>
     </div>
 
-    ${weapons.length > 0 ? `
+    ${showWeapons ? `
     <div class="card sheet-sec ${breakWeapons}" id="sheet-sec-weapons">
-      <div class="card-header"><span class="card-title">Weapons &amp; Attack Dice Pools</span></div>
+      <div class="card-header">
+        <span class="card-title">Weapons &amp; Attack Dice Pools</span>
+        <button class="sm no-print" onclick="openEditDrawer('gear', 'Firearms')">Edit Weapons &amp; Ammo</button>
+      </div>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Weapon &amp; Attachments</th><th class="center">Attack Pool</th><th class="center">Acc</th><th class="center">DV</th><th class="center">AP</th><th class="center">Mode / RC / Reach</th></tr></thead>
           <tbody>
-            ${weapons.map(w => {
-              const ws = getWeaponComputedStats(w, useWound);
-              const modeInfo = w.cat === 'Firearms'
-                ? `${w.mode || '—'}${ws.rcDisplay && ws.rcDisplay !== '—' ? ` / RC ${ws.rcDisplay}` : ''}`
-                : `Reach ${ws.meleeReach}`;
-              const ammoBadge = renderWeaponAmmoBadge(w, ws.loadedAmmo);
-              const modBadges = (ammoBadge || ws.stdMods.length > 0 || ws.attachedMods.length > 0 || ws.specialTags.length > 0)
-                ? `<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;">${ammoBadge}${ws.stdMods.map(m => `<span class="badge muted" title="Included as standard">Std: ${esc(m)}</span>`).join('')}${ws.attachedMods.map(m => `<span class="badge violet">${esc(m.name)}</span>`).join('')}${ws.specialTags.map(t => `<span class="badge cyan">${esc(t)}</span>`).join('')}</div>`
-                : '';
-              const noteLine = w.notes ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Note: ${esc(w.notes)}</div>` : '';
-              return `<tr>
-                <td>
-                  <strong>${esc(w.name)}</strong> <span style="font-size:11px;color:var(--text-muted)">(${ws.skill})</span>
-                  ${modBadges}${noteLine}
-                </td>
-                <td class="center mono" style="color:var(--emerald);font-weight:700">${esc(ws.poolText)}</td>
-                <td class="center mono" style="${ws.accModified?'color:var(--cyan);font-weight:700':''}">${esc(ws.accDisplay)}</td>
-                <td class="center mono" style="${ws.dvModified?'color:var(--cyan);font-weight:700':''}">${esc(ws.dvDisplay)}</td>
-                <td class="center mono" style="${ws.apModified?'color:var(--cyan);font-weight:700':''}">${esc(ws.apDisplay)}</td>
-                <td class="center mono" style="${ws.rcModified?'color:var(--cyan);font-weight:700':''}">${esc(modeInfo)}</td>
-              </tr>`;
-            }).join('')}
+            ${weapons.length === 0 ? '<tr><td colspan="6" class="center" style="color:var(--text-dim)">No weapons owned. Tap Edit Weapons &amp; Ammo to add.</td></tr>' :
+              weapons.map(w => {
+                const ws = getWeaponComputedStats(w, useWound, true);
+                const modeInfo = w.cat === 'Firearms'
+                  ? `${w.mode || '—'}${ws.rcDisplay && ws.rcDisplay !== '—' ? ` / RC ${ws.rcDisplay}` : ''}`
+                  : `Reach ${ws.meleeReach}`;
+                const ammoBadge = renderWeaponAmmoBadge(w, ws.loadedAmmo);
+                const ammoSwapHtml = (w.cat === 'Firearms' && ownedAmmo.length > 0)
+                  ? `<select class="no-print" style="padding:1px 4px;font-size:11px;min-height:24px;max-width:130px;" title="Swap loaded ammo" onchange="quickSwapWeaponAmmo('${w.id}', this.value)">
+                      <option value="">-- Ammo --</option>
+                      ${ownedAmmo.map(a => `<option value="${a.id}" ${ws.loadedAmmo && String(ws.loadedAmmo.id)===String(a.id)?'selected':''}>${esc(a.name)} (${getGearQty(a)})</option>`).join('')}
+                    </select>${ws.loadedAmmo ? `<button type="button" class="sm no-print" style="padding:1px 6px;min-height:24px;font-size:11px;" title="Buy +10 rounds of ${esc(ws.loadedAmmo.name)}" onclick="quickBuyAmmo10('${ws.loadedAmmo.id}')">+10</button>` : ''}`
+                  : '';
+                const modBadges = (ammoBadge || ammoSwapHtml || ws.stdMods.length > 0 || ws.attachedMods.length > 0 || ws.specialTags.length > 0)
+                  ? `<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;">${ammoBadge}${ammoSwapHtml}${ws.stdMods.map(m => `<span class="badge muted" title="Included as standard">Std: ${esc(m)}</span>`).join('')}${ws.attachedMods.map(m => `<span class="badge violet">${esc(m.name)}</span>`).join('')}${ws.specialTags.map(t => `<span class="badge cyan">${esc(t)}</span>`).join('')}</div>`
+                  : '';
+                const noteLine = w.notes ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Note: ${esc(w.notes)}</div>` : '';
+                return `<tr>
+                  <td>
+                    <strong>${esc(w.name)}</strong> <span style="font-size:11px;color:var(--text-muted)">(${ws.skill})</span>
+                    ${modBadges}${noteLine}
+                  </td>
+                  <td class="center mono" style="color:var(--emerald);font-weight:700">${esc(ws.poolText)}</td>
+                  <td class="center mono" style="${ws.accModified?'color:var(--cyan);font-weight:700':''}">${esc(ws.accDisplay)}</td>
+                  <td class="center mono" style="${ws.dvModified?'color:var(--cyan);font-weight:700':''}">${esc(ws.dvDisplay)}</td>
+                  <td class="center mono" style="${ws.apModified?'color:var(--cyan);font-weight:700':''}">${esc(ws.apDisplay)}</td>
+                  <td class="center mono" style="${ws.rcModified?'color:var(--cyan);font-weight:700':''}">${esc(modeInfo)}</td>
+                </tr>`;
+              }).join('')}
           </tbody>
         </table>
       </div>
     </div>` : ''}
 
-    ${(charState.spells.length > 0 || charState.adeptPowers.length > 0 || charState.complexForms.length > 0) ? `
+    ${showMagic ? `
     <div class="grid-2 sheet-sec ${breakMagic}" id="sheet-sec-magic">
-      ${charState.spells.length > 0 ? `
+      ${(charState.spells.length > 0 || mOpt.id === 'magician' || mOpt.id === 'mystic_adept') ? `
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Spellbook (${charState.spells.length})</span>
-          <span class="badge violet">Cast: ${getSkillDicePool('Spellcasting', useWound).pool}d | Drain: ${drainPool}d${getEffectiveSkillRating('Counterspelling').rating > 0 ? ` | Spell Def: +${getEffectiveSkillRating('Counterspelling').rating}d` : ''}</span>
+          <div>
+            <span class="card-title">Spellbook (${charState.spells.length})</span>
+            <span class="badge violet" style="margin-left:6px;">Cast: ${getSkillDicePool('Spellcasting', useWound, true).pool}d | Drain: ${drainPool}d${getEffectiveSkillRating('Counterspelling').rating > 0 ? ` | Def: +${getEffectiveSkillRating('Counterspelling').rating}d` : ''}</span>
+          </div>
+          <button class="sm no-print" onclick="openEditDrawer('magic')">Edit Magic</button>
         </div>
+        ${sustain.count > 0 ? `<div class="banner-info" style="margin-bottom:8px;">Sustaining <strong>${sustain.count}</strong> spell${sustain.count>1?'s':''}${sustain.fcRating>0?` (1 covered by Focused Conc. R${sustain.fcRating})`:''} → <strong>${sustain.penalty} dice</strong> active penalty.</div>` : ''}
         <table>
-          <thead><tr><th>Spell</th><th>Type/Rng/Dur</th><th>Drain</th></tr></thead>
+          <thead><tr><th>Spell</th><th>Type/Rng/Dur</th><th>Drain</th><th class="right no-print">Sustain</th></tr></thead>
           <tbody>
-            ${charState.spells.map(s => `<tr><td><strong>${esc(s.name)}</strong></td><td class="mono">${s.type}/${s.range}/${s.dur}</td><td class="mono">${s.drain}</td></tr>`).join('')}
+            ${charState.spells.length === 0 ? '<tr><td colspan="4" class="center" style="color:var(--text-dim)">No spells selected.</td></tr>' :
+              charState.spells.map(s => {
+                const isSust = sustain.list.includes(s.name);
+                return `<tr>
+                  <td><strong>${esc(s.name)}</strong>${isSust?' <span class="badge violet">Active</span>':''}</td>
+                  <td class="mono">${s.type}/${s.range}/${s.dur}</td>
+                  <td class="mono">${s.drain}</td>
+                  <td class="right no-print">${s.dur === 'S' ? `<button type="button" class="sustain-btn ${isSust?'active':''}" onclick="toggleSustainedSpell('${s.name.replace(/'/g,"\\'")}')">${isSust?'Sustaining':'Sustain'}</button>` : '—'}</td>
+                </tr>`;
+              }).join('')}
           </tbody>
         </table>
       </div>` : ''}
 
-      ${charState.adeptPowers.length > 0 ? `
+      ${(charState.adeptPowers.length > 0 || mOpt.id === 'adept' || mOpt.id === 'mystic_adept') ? `
       <div class="card">
-        <div class="card-header"><span class="card-title">Adept Powers</span></div>
+        <div class="card-header">
+          <span class="card-title">Adept Powers</span>
+          <button class="sm no-print" onclick="openEditDrawer('magic')">Edit Powers</button>
+        </div>
         <table>
           <thead><tr><th>Power</th><th class="center">PP</th><th>Effect</th></tr></thead>
           <tbody>
-            ${charState.adeptPowers.map(p => `<tr><td><strong>${esc(p.name)}${p.perLevel?' '+p.level:''}${p.target?` [${esc(p.target)}]`:''}</strong></td><td class="center mono">${(p.cost*p.level).toFixed(2)}</td><td style="font-size:11px">${p.name === 'Attribute Boost' ? `<strong>Roll ${d.effMAG + (Number(p.level)||1)}d</strong> (MAG+Lvl) • ` : ''}${esc(p.desc)}</td></tr>`).join('')}
+            ${charState.adeptPowers.length === 0 ? '<tr><td colspan="3" class="center" style="color:var(--text-dim)">No adept powers selected.</td></tr>' :
+              charState.adeptPowers.map(p => `<tr><td><strong>${esc(p.name)}${p.perLevel?' '+p.level:''}${p.target?` [${esc(p.target)}]`:''}</strong></td><td class="center mono">${(p.cost*p.level).toFixed(2)}</td><td style="font-size:11px">${p.name === 'Attribute Boost' ? `<strong>Roll ${d.effMAG + (Number(p.level)||1)}d</strong> (MAG+Lvl) • ` : ''}${esc(p.desc)}</td></tr>`).join('')}
           </tbody>
         </table>
       </div>` : ''}
 
-      ${charState.complexForms.length > 0 ? `
+      ${(charState.complexForms.length > 0 || mOpt.id === 'technomancer') ? `
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Complex Forms (${charState.complexForms.length})</span>
-          <span class="badge violet">Thread: ${getSkillDicePool('Software', useWound).pool}d | Fade (WIL+RES): ${getAttrTotal('WIL') + d.effRES}d</span>
+          <div>
+            <span class="card-title">Complex Forms (${charState.complexForms.length})</span>
+            <span class="badge violet" style="margin-left:6px;">Thread: ${getSkillDicePool('Software', useWound, true).pool}d | Fade: ${getAttrTotal('WIL') + d.effRES}d</span>
+          </div>
+          <button class="sm no-print" onclick="openEditDrawer('magic')">Edit Forms</button>
         </div>
         <table>
           <thead><tr><th>Complex Form</th><th>Tgt/Dur</th><th>FV</th><th>Effect</th></tr></thead>
           <tbody>
-            ${charState.complexForms.map(f => `<tr><td><strong>${esc(f.name)}</strong></td><td class="mono">${f.target}/${f.dur}</td><td class="mono">${f.fv}</td><td style="font-size:11px">${esc(f.desc)}</td></tr>`).join('')}
+            ${charState.complexForms.length === 0 ? '<tr><td colspan="4" class="center" style="color:var(--text-dim)">No complex forms selected.</td></tr>' :
+              charState.complexForms.map(f => `<tr><td><strong>${esc(f.name)}</strong></td><td class="mono">${f.target}/${f.dur}</td><td class="mono">${f.fv}</td><td style="font-size:11px">${esc(f.desc)}</td></tr>`).join('')}
           </tbody>
         </table>
       </div>` : ''}
     </div>` : ''}
 
+    ${showGear ? `
     <div class="card sheet-sec ${breakGear}" id="sheet-sec-gear">
-      <div class="card-header"><span class="card-title">Armor, Gear &amp; Augmentations</span></div>
+      <div class="card-header">
+        <span class="card-title">Armor, Gear &amp; Augmentations</span>
+        <button class="sm no-print" onclick="openEditDrawer('gear')">Edit Gear</button>
+      </div>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Item</th><th>Category</th><th class="center">Qty</th><th>Stats / Details</th><th>Notes</th></tr></thead>
@@ -5995,15 +6616,16 @@ function renderFullSheetTab() {
               return GEAR_GROUP_ORDER.filter(grp => buckets[grp] && buckets[grp].length > 0).map(grp => {
                 const hdr = `<tr class="sheet-cat-row"><td colspan="5">${esc(grp)} (${buckets[grp].length})</td></tr>`;
                 const rows = buckets[grp].map(g => {
-                  let details = g.stats || '—';
-                  if (g.cat === 'Armor') details = `Armor Rating ${g.armor}${g.equipped ? ' (Equipped)' : ''}`;
-                  else if (g.cat === 'Augmentations') {
+                  let detailsHtml = esc(g.stats || '—');
+                  if (g.cat === 'Armor') {
+                    detailsHtml = `Armor Rating ${g.armor} <button type="button" class="sm no-print ${g.equipped?'success':''}" style="margin-left:6px;padding:1px 7px;min-height:22px;font-size:11px;" onclick="toggleEquipGear('${g.id}')">${g.equipped?'Equipped':'Equip'}</button><span style="display:none">${g.equipped?' (Equipped)':''}</span>`;
+                  } else if (g.cat === 'Augmentations') {
                     const gr = g.grade || 'Standard';
                     const grInfo = AUG_GRADES[gr] || AUG_GRADES.Standard;
                     const effEss = +((Number(g.ess) || 0) * grInfo.essMult).toFixed(2);
-                    details = `${gr} • Essence -${effEss}${g.stats ? ' • ' + g.stats : ''}`;
+                    detailsHtml = esc(`${gr} • Essence -${effEss}${g.stats ? ' • ' + g.stats : ''}`);
                   } else if (g.cat === 'Magical' && g.sub === 'Focus') {
-                    details = `${g.bonded ? 'Bonded • ' : 'Unbonded • '}${g.stats || ''}`;
+                    detailsHtml = esc(`${g.bonded ? 'Bonded • ' : 'Unbonded • '}${g.stats || ''}`);
                   }
                   let attachedBadge = '';
                   if (g.attachedTo) {
@@ -6016,7 +6638,7 @@ function renderFullSheetTab() {
                     <td><strong>${esc(g.name)}</strong></td>
                     <td><span class="badge muted">${esc(g.sub || g.cat)}</span></td>
                     <td class="center mono">${getGearQty(g)}</td>
-                    <td style="font-size:12px;color:var(--text-muted)">${esc(details)}</td>
+                    <td style="font-size:12px;color:var(--text-muted)">${detailsHtml}</td>
                     <td style="font-size:12px;color:var(--text-muted)">${attachedBadge}${esc(g.notes || (attachedBadge ? '' : '—'))}</td>
                   </tr>`;
                 }).join('');
@@ -6026,13 +6648,17 @@ function renderFullSheetTab() {
           </tbody>
         </table>
       </div>
-    </div>
+    </div>` : ''}
 
+    ${showContacts ? `
     <div class="grid-2 sheet-sec ${breakContacts}" id="sheet-sec-contacts">
       <div class="card">
         <div class="card-header">
-          <span class="card-title">Contacts</span>
-          <span class="badge cyan">Pts: ${cc.totalPoints}/${cc.freePoints}${cc.karmaSpent>0?` (-${cc.karmaSpent} Karma)`:''}</span>
+          <div>
+            <span class="card-title">Contacts</span>
+            <span class="badge cyan" style="margin-left:6px;">Pts: ${cc.totalPoints}/${cc.freePoints}${cc.karmaSpent>0?` (-${cc.karmaSpent} Karma)`:''}</span>
+          </div>
+          <button class="sm no-print" onclick="openEditDrawer('contacts')">Edit Contacts</button>
         </div>
         <div class="table-wrap">
           <table>
@@ -6053,7 +6679,10 @@ function renderFullSheetTab() {
 
       ${vehicles.length > 0 ? `
       <div class="card">
-        <div class="card-header"><span class="card-title">Vehicles &amp; Drones</span></div>
+        <div class="card-header">
+          <span class="card-title">Vehicles &amp; Drones</span>
+          <button class="sm no-print" onclick="openEditDrawer('gear', 'Vehicles')">Edit Vehicles</button>
+        </div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Vehicle</th><th>Hndl</th><th>Spd</th><th>Acc</th><th>Bod</th><th>Arm</th><th>Pilot</th><th>Sens</th></tr></thead>
@@ -6065,7 +6694,18 @@ function renderFullSheetTab() {
           </table>
         </div>
       </div>` : ''}
-    </div>
+    </div>` : ''}
+
+    ${showNotes ? `
+    <div class="card sheet-sec" id="sheet-sec-notes">
+      <div class="card-header">
+        <span class="card-title">Runner Notes &amp; Scratchpad</span>
+        <span style="font-size:11px;color:var(--text-muted);" class="no-print">Auto-saved locally</span>
+      </div>
+      <textarea class="notes-area" placeholder="Active run notes, spirit services, fake license details, GM reminders..."
+        oninput="charState.profile.notes=this.value; saveToLocal()">${esc(charState.profile.notes || '')}</textarea>
+      <div class="notes-print">${esc(charState.profile.notes || '—')}</div>
+    </div>` : ''}
   `;
 }
 
@@ -6092,9 +6732,7 @@ function importCharacter(event) {
     try {
       const parsed = JSON.parse(e.target.result);
       if (!parsed.priorities || !parsed.attributes) throw new Error('Invalid SR5 sheet file');
-      charState = migrateCharacterState(parsed);
-      renderAll();
-      showToast(`Imported ${charState.profile.name || file.name}`);
+      addImportedCharToRoster(parsed, file.name);
     } catch (err) {
       openAppDialog({ title: 'Import Error', message: 'Failed to import JSON: ' + err.message, okLabel: 'OK', okClass: 'primary', showCancel: false });
     }
@@ -6157,10 +6795,8 @@ function loadJsonText() {
   try {
     const parsed = JSON.parse(ta.value);
     if (!parsed.priorities || !parsed.attributes) throw new Error('Invalid SR5 sheet JSON');
-    charState = migrateCharacterState(parsed);
     closeJsonModal();
-    renderAll();
-    showToast('Loaded character from JSON!');
+    addImportedCharToRoster(parsed, 'Pasted JSON');
   } catch (err) {
     openAppDialog({ title: 'JSON Parse Error', message: 'Could not parse JSON: ' + err.message, okLabel: 'OK', okClass: 'primary', showCancel: false });
   }
@@ -6176,12 +6812,10 @@ document.getElementById('nav-tabs').addEventListener('click', (e) => {
   switchToTab(btn.dataset.tab);
 });
 
-// Restore from localStorage if present
-try {
-  const saved = localStorage.getItem('sr5_offline_char_v1');
-  if (saved) charState = migrateCharacterState(JSON.parse(saved));
-} catch(e) {}
-
+// Restore multi-character roster from localStorage (migrates legacy single-slot automatically)
+loadRosterFromLocal();
+activeTab = (isUntouchedBlankChar(charState) && charState.mode !== 'career') ? 'priority' : 'sheet';
+syncMainTabClasses();
 renderAll();
 
 // Register Offline PWA Service Worker
