@@ -2268,6 +2268,17 @@ function migrateCharacterState(c) {
   }
 
   if (!Array.isArray(merged.boughtOffQualities)) merged.boughtOffQualities = [];
+  // Migrate legacy (10x) ammo batches to individual rounds with fractional per-round cost
+  if (Array.isArray(merged.gear)) {
+    merged.gear.forEach(g => {
+      if (g && (g.sub === 'Ammo (10x)' || (g.cat === 'Accessories' && /\(10x\)/i.test(g.name || '')))) {
+        g.qty = Math.max(0, (Number(g.qty) || 1) * 10);
+        g.cost = (Number(g.cost) || 0) / 10;
+        g.name = String(g.name || '').replace(/\s*\(10x\)/i, '').trim();
+        g.sub = 'Ammo';
+      }
+    });
+  }
   return merged;
 }
 
@@ -2717,6 +2728,31 @@ function getSkillDicePool(skillName, applyWound = false) {
    ============================================================================ */
 
 function fmtNum(n) { return Number(n || 0).toLocaleString('en-US'); }
+function fmtNuyenCeil(n) {
+  const v = Number(n) || 0;
+  if (Math.abs(v) < 1e-9) return '0';
+  return fmtNum(Math.ceil(Math.abs(v) - 1e-9));
+}
+function fmtNuyenSigned(n) {
+  const v = Number(n) || 0;
+  if (Math.abs(v) < 1e-9) return '0';
+  const mag = Math.ceil(Math.abs(v) - 1e-9);
+  return (v > 0 ? '+' : '-') + fmtNum(mag);
+}
+function fmtNuyenBal(n) {
+  const v = Number(n) || 0;
+  if (Math.abs(v) < 1e-9) return '0';
+  return fmtNum(Math.floor(v + 1e-9));
+}
+function getGearQty(g) {
+  if (!g) return 1;
+  const raw = (g.qty === undefined || g.qty === null) ? 1 : Number(g.qty);
+  if (isAmmoItem(g)) return Math.max(0, isNaN(raw) ? 0 : raw);
+  return Math.max(1, isNaN(raw) ? 1 : raw);
+}
+function getGearValue(g) {
+  return (Number(g && g.cost) || 0) * getGearQty(g);
+}
 function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 function showToast(msg) {
@@ -3011,7 +3047,7 @@ function renderHud() {
   karmaEl.textContent = `${k.available} / ${k.totalEarned}`;
   pillKarma.className = k.available < 0 ? 'pill rose clickable' : 'pill cyan clickable';
 
-  document.getElementById('hud-nuyen').textContent = `${fmtNum(n.balance)}¥`;
+  document.getElementById('hud-nuyen').textContent = `${fmtNuyenBal(n.balance)}¥`;
   document.getElementById('hud-ess').textContent = d.ESS.toFixed(2);
   document.getElementById('hud-init').textContent = `${d.initBase} + ${d.initDice}D6`;
   document.getElementById('hud-subtitle').textContent =
@@ -4708,13 +4744,25 @@ function getGearPriceMult() {
   return Math.max(0, Number(uiFilters.gearPriceMode) || 100) / 100;
 }
 
+function isAmmoBatch10(item) {
+  return !!(item && (item.sub === 'Ammo (10x)' || (item.cat === 'Accessories' && /\(10x\)/i.test(item.name || ''))));
+}
+
 function finalizeAddGear(item, isAug, grade, unitCost, qty, note) {
-  const cleanQty = Math.max(1, parseInt(qty, 10) || 1);
-  const cleanUnit = Math.max(0, Math.round(Number(unitCost) || 0));
+  const isBatch10 = isAmmoBatch10(item);
+  const cleanBatches = Math.max(1, parseInt(qty, 10) || 1);
+  const cleanQty = isBatch10 ? cleanBatches * 10 : cleanBatches;
+  const cleanUnit = isBatch10
+    ? Math.max(0, (Number(unitCost) || 0) / 10)
+    : Math.max(0, Number(unitCost) || 0);
+  const cleanName = isBatch10 ? String(item.name || '').replace(/\s*\(10x\)/i, '').trim() : item.name;
+  const cleanSub = isBatch10 ? 'Ammo' : item.sub;
   const totalCost = cleanUnit * cleanQty;
   const ledgerId = (uiFilters.deductOnAdd && totalCost > 0) ? (Date.now() + Math.random()) : null;
   const entry = {
     ...item,
+    name: cleanName,
+    sub: cleanSub,
     id: Date.now() + Math.random(),
     cost: cleanUnit,
     grade: isAug ? grade : undefined,
@@ -4732,12 +4780,12 @@ function finalizeAddGear(item, isAug, grade, unitCost, qty, note) {
     const noteTag = note ? ` — ${note}` : '';
     charState.ledger.push({
       id: ledgerId,
-      desc: `Purchased ${qtyPrefix}${item.name}${gradeTag}${noteTag}`,
+      desc: `Purchased ${qtyPrefix}${cleanName}${gradeTag}${noteTag}`,
       amount: -totalCost,
       date: new Date().toLocaleDateString()
     });
   }
-  showToast(`Added ${cleanQty > 1 ? cleanQty + 'x ' : ''}${item.name}${isAug && grade !== 'Standard' ? ` (${grade})` : ''}${ledgerId ? ` (-${fmtNum(totalCost)}¥)` : ''}`);
+  showToast(`Added ${cleanQty > 1 ? cleanQty + 'x ' : ''}${cleanName}${isAug && grade !== 'Standard' ? ` (${grade})` : ''}${ledgerId ? ` (-${fmtNuyenCeil(totalCost)}¥)` : ''}`);
   renderAll();
 }
 
@@ -4745,6 +4793,7 @@ function addGearFromCatalog(idx) {
   const item = getResolvedCatalogItem(idx);
   if (!item) return;
   const isAug = item.cat === 'Augmentations';
+  const isBatch10 = isAmmoBatch10(item);
   const grade = isAug ? (uiFilters.augGrade || 'Standard') : 'Standard';
   const gInfo = AUG_GRADES[grade] || AUG_GRADES.Standard;
   const listCost = isAug ? Math.round((item.cost || 0) * gInfo.costMult) : (item.cost || 0);
@@ -4754,7 +4803,7 @@ function addGearFromCatalog(idx) {
   if (charState.mode === 'career' && uiFilters.confirmGearPrice) {
     pendingBuyGear = { item, isAug, grade, listCost };
     document.getElementById('buy-gear-title').textContent = item.name + (isAug && grade !== 'Standard' ? ` (${grade})` : '');
-    document.getElementById('buy-gear-sub').textContent = `List Price: ${fmtNum(listCost)}¥ • Modifier: ${Math.round(mult * 100)}%`;
+    document.getElementById('buy-gear-sub').textContent = `List Price${isBatch10 ? ' (per 10 rds)' : ''}: ${fmtNum(listCost)}¥ • Modifier: ${Math.round(mult * 100)}%`;
     document.getElementById('buy-gear-price').value = adjCost;
     document.getElementById('buy-gear-qty').value = 1;
     document.getElementById('buy-gear-note').value = mult !== 1 ? `${Math.round(mult * 100)}% street price` : '';
@@ -4776,7 +4825,7 @@ function closeBuyGearModal() {
 function confirmBuyGear() {
   if (!pendingBuyGear) return;
   const { item, isAug, grade } = pendingBuyGear;
-  const price = parseInt(document.getElementById('buy-gear-price').value, 10) || 0;
+  const price = parseFloat(document.getElementById('buy-gear-price').value) || 0;
   const qty = parseInt(document.getElementById('buy-gear-qty').value, 10) || 1;
   const note = document.getElementById('buy-gear-note').value.trim();
   closeBuyGearModal();
@@ -4787,9 +4836,10 @@ function openSellGearModal(id) {
   const g = charState.gear.find(x => String(x.id) === String(id));
   if (!g) return;
   pendingSellGearId = id;
-  const baseVal = (Number(g.cost) || 0) * (Number(g.qty) || 1);
-  document.getElementById('sell-gear-title').textContent = `${g.qty > 1 ? g.qty + 'x ' : ''}${g.name}`;
-  document.getElementById('sell-gear-sub').textContent = `Recorded Value: ${fmtNum(baseVal)}¥ • Avail: ${g.avail || '—'}`;
+  const baseVal = getGearValue(g);
+  const qtyDisp = getGearQty(g);
+  document.getElementById('sell-gear-title').textContent = `${qtyDisp !== 1 ? qtyDisp + 'x ' : ''}${g.name}`;
+  document.getElementById('sell-gear-sub').textContent = `Recorded Value: ${fmtNuyenCeil(baseVal)}¥ • Avail: ${g.avail || '—'}`;
   const maxLoy = charState.contacts.reduce((m, c) => Math.max(m, Number(c.loy) || 1), 0) || 3;
   document.getElementById('sell-fence-loy').value = String(Math.min(6, Math.max(1, maxLoy)));
   document.getElementById('sell-street-hits').value = 0;
@@ -4805,7 +4855,7 @@ function closeSellGearModal() {
 function applySellPreset(kind) {
   const g = charState.gear.find(x => String(x.id) === String(pendingSellGearId));
   if (!g) return;
-  const baseVal = (Number(g.cost) || 0) * (Number(g.qty) || 1);
+  const baseVal = getGearValue(g);
   let pct = 1.0;
   if (kind === 'fence') {
     const loy = parseInt(document.getElementById('sell-fence-loy').value, 10) || 3;
@@ -4877,7 +4927,7 @@ function removeGear(id, refund = false) {
       charState.ledger.push({
         id: Date.now() + Math.random(),
         desc: `Refunded ${item.name}`,
-        amount: (item.cost || 0) * (item.qty || 1),
+        amount: getGearValue(item),
         date: new Date().toLocaleDateString()
       });
     }
@@ -4896,13 +4946,17 @@ function toggleEquipGear(id) {
 function setGearQty(id, qty) {
   const g = charState.gear.find(x => String(x.id) === String(id));
   if (!g) return;
-  const newQty = Math.max(1, parseInt(qty) || 1);
+  const parsed = parseInt(qty, 10);
+  const newQty = isAmmoItem(g)
+    ? Math.max(0, isNaN(parsed) ? 0 : parsed)
+    : Math.max(1, isNaN(parsed) ? 1 : parsed);
   g.qty = newQty;
-  if (g.ledgerId) {
+  // In CharGen, updating Qty adjusts the linked purchase cost; in Career Mode, keep past ledger untouched
+  if (g.ledgerId && charState.mode !== 'career') {
     const le = charState.ledger.find(l => String(l.id) === String(g.ledgerId));
     if (le) {
-      le.amount = -(Number(g.cost) || 0) * newQty;
-      le.desc = `Purchased ${newQty > 1 ? newQty + 'x ' : ''}${g.name}`;
+      le.amount = -((Number(g.cost) || 0) * newQty);
+      le.desc = `Purchased ${newQty !== 1 ? newQty + 'x ' : ''}${g.name}`;
     }
   }
   renderAll();
@@ -4918,27 +4972,57 @@ function assignAttachment(modId, weaponId) {
   const mod = charState.gear.find(x => String(x.id) === String(modId));
   if (!mod) return;
   const ammoMode = isAmmoItem(mod);
-  if (ammoMode && weaponId) {
-    // Only one ammo type loaded per firearm at a time
-    charState.gear.forEach(g => {
-      if (String(g.id) !== String(modId) && isAmmoItem(g) && String(g.attachedTo) === String(weaponId)) {
-        g.attachedTo = '';
+  const prevWeaponId = mod.attachedTo ? String(mod.attachedTo) : '';
+
+  if (ammoMode) {
+    // If this ammo was already loaded in a weapon, return its remaining clip rounds to reserve
+    if (prevWeaponId && prevWeaponId !== String(weaponId || '')) {
+      const prevW = charState.gear.find(x => String(x.id) === prevWeaponId);
+      if (prevW) {
+        const prevCur = getWeaponCurrentAmmo(prevW);
+        if (prevCur > 0) {
+          mod.qty = getGearQty(mod) + prevCur;
+          prevW.currentAmmo = 0;
+        }
       }
-    });
+    }
+    // If target weapon already has another ammo type loaded, unload that ammo back to its reserve
+    if (weaponId) {
+      const targetW = charState.gear.find(x => String(x.id) === String(weaponId));
+      charState.gear.forEach(g => {
+        if (String(g.id) !== String(modId) && isAmmoItem(g) && String(g.attachedTo) === String(weaponId)) {
+          if (targetW) {
+            const oldCur = getWeaponCurrentAmmo(targetW);
+            if (oldCur > 0) g.qty = getGearQty(g) + oldCur;
+            targetW.currentAmmo = 0;
+          }
+          g.attachedTo = '';
+        }
+      });
+    }
   }
+
   mod.attachedTo = weaponId || '';
-  if (weaponId) {
-    const w = charState.gear.find(x => String(x.id) === String(weaponId));
-    showToast(`${ammoMode ? 'Loaded' : 'Attached'} ${mod.name} ${ammoMode ? 'into' : 'to'} ${w ? w.name : 'weapon'}`);
-  } else {
-    showToast(`${ammoMode ? 'Unloaded' : 'Detached'} ${mod.name}`);
-  }
+
   if (ammoMode && weaponId) {
     const w = charState.gear.find(x => String(x.id) === String(weaponId));
     if (w) {
       const mx = getWeaponMaxAmmo(w);
-      if (mx > 0) w.currentAmmo = mx;
+      if (mx > 0) {
+        const res = getGearQty(mod);
+        const take = Math.min(mx, res);
+        w.currentAmmo = take;
+        mod.qty = res - take;
+        showToast(`Loaded ${take}/${mx} ${mod.name} into ${w.name} (${mod.qty} reserve)`);
+      } else {
+        showToast(`Loaded ${mod.name} into ${w.name}`);
+      }
     }
+  } else if (weaponId) {
+    const w = charState.gear.find(x => String(x.id) === String(weaponId));
+    showToast(`Attached ${mod.name} to ${w ? w.name : 'weapon'}`);
+  } else {
+    showToast(`${ammoMode ? 'Unloaded' : 'Detached'} ${mod.name}`);
   }
   renderAll();
 }
@@ -4973,8 +5057,25 @@ function reloadWeaponAmmo(weaponId) {
   if (!w) return;
   const maxA = getWeaponMaxAmmo(w);
   if (maxA <= 0) return;
-  w.currentAmmo = maxA;
-  showToast(`Reloaded ${w.name} (${maxA}/${maxA})`);
+  const cur = getWeaponCurrentAmmo(w);
+  const missing = maxA - cur;
+  if (missing <= 0) return;
+
+  const loadedAmmo = charState.gear.find(g => isAmmoItem(g) && String(g.attachedTo) === String(weaponId));
+  if (loadedAmmo) {
+    const res = getGearQty(loadedAmmo);
+    if (res <= 0) {
+      showToast(`No reserve ${loadedAmmo.name} left to reload!`);
+      return;
+    }
+    const take = Math.min(missing, res);
+    w.currentAmmo = cur + take;
+    loadedAmmo.qty = res - take;
+    showToast(`Reloaded ${w.name}: +${take} rds (${w.currentAmmo}/${maxA} • ${loadedAmmo.qty} reserve)`);
+  } else {
+    w.currentAmmo = maxA;
+    showToast(`Reloaded ${w.name} (${maxA}/${maxA})`);
+  }
   renderAll();
 }
 
@@ -4986,13 +5087,19 @@ function renderWeaponAmmoBadge(weapon, loadedAmmo) {
     return `<span class="badge amber">Ammo: ${ammoLabel}</span>`;
   }
   const curA = getWeaponCurrentAmmo(weapon);
+  const res = loadedAmmo ? getGearQty(loadedAmmo) : null;
   const emptyCls = curA === 0 ? ' empty' : '';
+  const canReload = curA < maxA && (res === null || res > 0);
+  const resSpan = res !== null
+    ? `<span style="opacity:0.85;font-size:10px;${res===0?'color:#fda4af;':''}">(${res} res)</span>`
+    : '';
   return `<span class="ammo-badge${emptyCls}" onclick="event.stopPropagation()">
     <span>${loadedAmmo ? 'Ammo: ' + ammoLabel : 'Ammo'}</span>
     <button type="button" class="ammo-ctr-btn no-print" title="Fire 1 round" ${curA <= 0 ? 'disabled' : ''} onclick="stepWeaponAmmo('${weapon.id}', -1)">−</button>
     <span>${curA}/${maxA}</span>
     <button type="button" class="ammo-ctr-btn no-print" title="Add 1 round" ${curA >= maxA ? 'disabled' : ''} onclick="stepWeaponAmmo('${weapon.id}', 1)">+</button>
-    <button type="button" class="ammo-ctr-btn no-print" title="Reload to ${maxA}" ${curA >= maxA ? 'disabled' : ''} onclick="reloadWeaponAmmo('${weapon.id}')">↻</button>
+    <button type="button" class="ammo-ctr-btn no-print" title="${res === 0 ? 'No reserve ammo left' : 'Reload from reserve'}" ${canReload ? '' : 'disabled'} onclick="reloadWeaponAmmo('${weapon.id}')">↻</button>
+    ${resSpan}
   </span>`;
 }
 
@@ -5178,7 +5285,7 @@ function renderGearTab() {
       if (badGrade) availWarnHtml += ` <span class="badge rose" title="Not available at CharGen (SR5 p. 95)">${esc(g.grade)}</span>`;
     }
 
-    return { g, summaryHtml, assignHtml, hasAssign, availWarnHtml, totalVal: fmtNum((g.cost||0)*(g.qty||1)) };
+    return { g, summaryHtml, assignHtml, hasAssign, availWarnHtml, totalVal: fmtNuyenCeil(getGearValue(g)) };
   });
 
   const groupedInvHtml = invItemsData.length === 0
@@ -5193,13 +5300,13 @@ function renderGearTab() {
         return GEAR_GROUP_ORDER.filter(grp => buckets[grp] && buckets[grp].length > 0).map(grp => {
           const list = buckets[grp];
           const isCollapsed = !!uiFilters.collapsedGearGroups[grp];
-          const grpTotalCost = list.reduce((s, x) => s + ((x.g.cost || 0) * (x.g.qty || 1)), 0);
+          const grpTotalCost = list.reduce((s, x) => s + getGearValue(x.g), 0);
 
           const rowsHtml = list.map(({ g, summaryHtml, assignHtml, availWarnHtml, totalVal }, pos) => `<tr>
             <td><strong>${esc(g.name)}</strong> <span class="badge muted">${esc(g.sub || g.cat)}</span>${availWarnHtml}</td>
             <td style="font-size:12px;color:var(--text-muted)">${summaryHtml}</td>
             <td><input type="text" placeholder="Notes (e.g., license type)..." style="width:100%;min-width:135px" value="${esc(g.notes || '')}" oninput="setGearNotes('${g.id}', this.value)"></td>
-            <td class="center"><input type="number" min="1" style="width:52px;text-align:center" value="${g.qty||1}" onchange="setGearQty('${g.id}', this.value)"></td>
+            <td class="center"><input type="number" min="${isAmmoItem(g)?0:1}" style="width:58px;text-align:center" value="${getGearQty(g)}" onchange="setGearQty('${g.id}', this.value)"></td>
             <td class="right mono">${totalVal}¥</td>
             <td class="center">${assignHtml}</td>
             <td class="right" style="white-space:nowrap;">
@@ -5222,7 +5329,7 @@ function renderGearTab() {
               <div class="inv-card-controls">
                 <div class="inv-card-controls-left">
                   <span style="font-size:11px;color:var(--text-muted);">Qty</span>
-                  <input type="number" min="1" style="width:54px;text-align:center;min-height:32px;padding:4px;" value="${g.qty||1}" onchange="setGearQty('${g.id}', this.value)">
+                  <input type="number" min="${isAmmoItem(g)?0:1}" style="width:62px;text-align:center;min-height:32px;padding:4px;" value="${getGearQty(g)}" onchange="setGearQty('${g.id}', this.value)">
                   ${hasAssign ? assignHtml : ''}
                 </div>
                 <div class="inv-card-controls-right">
@@ -5243,7 +5350,7 @@ function renderGearTab() {
                   <span class="badge muted">${list.length}</span>
                 </div>
                 <div style="display:flex;align-items:center;gap:10px;">
-                  <span class="mono" style="font-size:12px;color:var(--text-muted);">${fmtNum(grpTotalCost)}¥</span>
+                  <span class="mono" style="font-size:12px;color:var(--text-muted);">${fmtNuyenCeil(grpTotalCost)}¥</span>
                   <span style="font-size:12px;color:var(--text-muted);">${isCollapsed ? '▾' : '▴'}</span>
                 </div>
               </div>
@@ -5265,7 +5372,7 @@ function renderGearTab() {
     <div class="card">
       <div class="card-header">
         <span class="card-title">Owned Inventory &amp; Equipment (${charState.gear.length} items)</span>
-        <span class="badge emerald">Balance: ${fmtNum(calcNuyenBalance().balance)}¥</span>
+        <span class="badge emerald">Balance: ${fmtNuyenBal(calcNuyenBalance().balance)}¥</span>
       </div>
       <div class="banner-info">
         Add <strong>Notes</strong> to any item (e.g., list what Fake Licenses cover), or use the <strong>Equip / Attach</strong> column on Weapon Mods and Ammunition to assign them to a weapon and automatically update its stats.
@@ -5365,8 +5472,8 @@ function renderNuyenTab() {
     const pos = e.amount >= 0;
     return `<tr>
       <td>${esc(e.desc)}</td>
-      <td class="mono right" style="color:${pos?'var(--emerald)':'var(--rose)'}; font-weight:700;">${pos?'+':''}${fmtNum(e.amount)}¥</td>
-      <td class="mono right">${fmtNum(running)}¥</td>
+      <td class="mono right" style="color:${pos?'var(--emerald)':'var(--rose)'}; font-weight:700;">${fmtNuyenSigned(e.amount)}¥</td>
+      <td class="mono right">${fmtNuyenBal(running)}¥</td>
       <td class="right"><button class="danger sm" onclick="removeLedgerEntry('${e.id}')">Delete</button></td>
     </tr>`;
   }).join('');
@@ -5375,13 +5482,13 @@ function renderNuyenTab() {
     <div class="card">
       <div class="card-header">
         <span class="card-title">Nuyen Balance &amp; Resources</span>
-        <span class="badge emerald" style="font-size:15px;padding:6px 12px;">Current Balance: ${fmtNum(nb.balance)}¥</span>
+        <span class="badge emerald" style="font-size:15px;padding:6px 12px;">Current Balance: ${fmtNuyenBal(nb.balance)}¥</span>
       </div>
       <div class="stat-grid" style="margin-bottom:14px;">
         <div class="stat-box"><div class="s-lbl">Priority ${charState.priorities.resources} Resources</div><div class="s-val">${fmtNum(nb.prioNuyen)}¥</div></div>
         <div class="stat-box"><div class="s-lbl">Karma → Nuyen</div><div class="s-val">+${fmtNum(nb.karmaNuyen)}¥</div><div class="s-sub">${charState.karmaToNuyen} Karma × 2,000¥</div></div>
-        <div class="stat-box"><div class="s-lbl">Ledger Net Change</div><div class="s-val" style="color:${nb.ledgerDelta>=0?'var(--emerald)':'var(--rose)'}">${nb.ledgerDelta>=0?'+':''}${fmtNum(nb.ledgerDelta)}¥</div></div>
-        <div class="stat-box"><div class="s-lbl">Current Balance</div><div class="s-val" style="color:var(--emerald)">${fmtNum(nb.balance)}¥</div></div>
+        <div class="stat-box"><div class="s-lbl">Ledger Net Change</div><div class="s-val" style="color:${nb.ledgerDelta>=0?'var(--emerald)':'var(--rose)'}">${fmtNuyenSigned(nb.ledgerDelta)}¥</div></div>
+        <div class="stat-box"><div class="s-lbl">Current Balance</div><div class="s-val" style="color:var(--emerald)">${fmtNuyenBal(nb.balance)}¥</div></div>
       </div>
 
       <div class="form-row">
@@ -5663,7 +5770,7 @@ function renderFullSheetTab() {
               <tr><td>Lifestyle</td><td class="mono right"><strong>${esc(charState.lifestyleKey)} (${fmtNum(getLifestyleCost().total)}¥/mo)</strong></td></tr>
               <tr><td>Reputation (SC / Not / PA)</td><td class="mono right"><strong>${d.streetCred} / ${d.notoriety} / ${d.publicAwareness}</strong></td></tr>
               <tr><td>Karma (Avail / Total)</td><td class="mono right"><strong>${k.available} / ${k.totalEarned}</strong></td></tr>
-              <tr><td>Nuyen Balance</td><td class="mono right"><strong>${fmtNum(nb.balance)}¥</strong></td></tr>
+              <tr><td>Nuyen Balance</td><td class="mono right"><strong>${fmtNuyenBal(nb.balance)}¥</strong></td></tr>
             </tbody>
           </table>
         </div>
@@ -5843,7 +5950,7 @@ function renderFullSheetTab() {
                   return `<tr>
                     <td><strong>${esc(g.name)}</strong></td>
                     <td><span class="badge muted">${esc(g.sub || g.cat)}</span></td>
-                    <td class="center mono">${g.qty || 1}</td>
+                    <td class="center mono">${getGearQty(g)}</td>
                     <td style="font-size:12px;color:var(--text-muted)">${esc(details)}</td>
                     <td style="font-size:12px;color:var(--text-muted)">${attachedBadge}${esc(g.notes || (attachedBadge ? '' : '—'))}</td>
                   </tr>`;
