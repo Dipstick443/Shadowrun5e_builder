@@ -1032,9 +1032,7 @@
       <button class="primary sm" onclick="printSheet()" title="Print or Save Full Character Sheet as PDF">Print / PDF</button>
       <button class="success sm" onclick="createNewRosterChar()" title="Add a new blank runner to your offline roster">+ New Runner</button>
       <button class="sm" onclick="duplicateRosterChar()" title="Duplicate current runner into a new slot">Duplicate</button>
-      <button class="sm" onclick="exportCharacter()" title="Download JSON character file">Save JSON</button>
-      <button class="sm" onclick="document.getElementById('import-file').click()" title="Import a JSON sheet into your roster">Import JSON</button>
-      <button class="sm" onclick="openJsonModal()" title="Copy or paste character JSON text">Copy / Paste</button>
+      <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
       <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
       <button class="danger sm" onclick="deleteRosterChar()" title="Delete current runner from roster">Delete</button>
     </div>
@@ -1110,19 +1108,44 @@
 </div>
 
 <div class="modal-backdrop" id="json-modal" onclick="if(event.target===this) closeJsonModal()">
-  <div class="modal-box">
+  <div class="modal-box" style="max-width:540px;max-height:90vh;overflow-y:auto;">
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong style="color:var(--cyan);font-size:14px;">Copy / Paste Character JSON (Android Fallback)</strong>
+      <strong style="color:var(--cyan);font-size:15px;">Import / Export JSON</strong>
       <button class="sm" onclick="closeJsonModal()">Close</button>
     </div>
-    <p style="font-size:12px;color:var(--text-muted);">
-      If your mobile browser blocks file downloads, copy this text to save your runner in Notes, or paste saved JSON here and tap Load.
-    </p>
-    <textarea id="json-textarea" spellcheck="false"></textarea>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="primary" style="flex:1" onclick="copyJsonText()">Copy to Clipboard</button>
-      <button class="success" style="flex:1" onclick="loadJsonText()">Load Pasted JSON</button>
+
+    <div style="display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--bg-elev);border:1px solid var(--border);border-radius:6px;">
+      <div style="font-size:11px;color:var(--cyan);font-weight:700;text-transform:uppercase;letter-spacing:0.4px;">Export / Save File</div>
+      <div class="field">
+        <label>File Name</label>
+        <input type="text" id="json-filename" placeholder="runner_sr5.json" spellcheck="false">
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="primary" style="flex:1" id="json-save-btn" onclick="exportCharacter()">Save / Overwrite File…</button>
+        <button class="success" style="flex:1;display:none;" id="json-overwrite-btn" onclick="overwriteLinkedJson()">Overwrite Linked File</button>
+      </div>
+      <div id="json-fs-note" style="font-size:11px;color:var(--text-muted);line-height:1.4;"></div>
     </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--bg-elev);border:1px solid var(--border);border-radius:6px;">
+      <div style="font-size:11px;color:var(--emerald);font-weight:700;text-transform:uppercase;letter-spacing:0.4px;">Import File</div>
+      <button class="success" onclick="triggerImportJson()">Import JSON File…</button>
+      <div style="font-size:11px;color:var(--text-muted);">Adds the imported runner to your offline roster switcher.</div>
+    </div>
+
+    <details id="json-copypaste-details" style="padding:10px;background:var(--bg-elev);border:1px solid var(--border);border-radius:6px;">
+      <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--amber);user-select:none;">Copy / Paste Fallback (Manual Text)</summary>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+        <p style="font-size:11px;color:var(--text-muted);">
+          If your mobile browser blocks file downloads or file pickers, copy this text to save your runner in Notes, or paste saved JSON here and tap Load.
+        </p>
+        <textarea id="json-textarea" spellcheck="false" style="height:170px;"></textarea>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="primary sm" style="flex:1" onclick="copyJsonText()">Copy to Clipboard</button>
+          <button class="success sm" style="flex:1" onclick="loadJsonText()">Load Pasted JSON</button>
+        </div>
+      </div>
+    </details>
   </div>
 </div>
 
@@ -6708,15 +6731,118 @@ function renderFullSheetTab() {
    IMPORT / EXPORT / SAMPLE CHARACTER (JOHN DOE)
    ============================================================================ */
 
-function exportCharacter() {
-  const blob = new Blob([JSON.stringify(charState, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
+const jsonFileHandles = {};
+const jsonCustomNames = {};
+
+function getDefaultJsonFilename() {
+  const activeId = rosterState.activeId;
+  if (activeId && jsonFileHandles[activeId] && jsonFileHandles[activeId].name) {
+    return jsonFileHandles[activeId].name;
+  }
+  if (activeId && jsonCustomNames[activeId]) {
+    return jsonCustomNames[activeId];
+  }
   const safeName = (charState.profile.name || 'shadowrunner').replace(/[^a-z0-9_-]/gi, '_').toLowerCase();
+  return `${safeName}_sr5.json`;
+}
+
+function normalizeJsonFilename(raw) {
+  let clean = String(raw || '').trim().replace(/[\\/:*?"<>|]/g, '_');
+  if (!clean) {
+    const safeName = (charState.profile.name || 'shadowrunner').replace(/[^a-z0-9_-]/gi, '_').toLowerCase();
+    clean = `${safeName}_sr5.json`;
+  }
+  if (!/\.json$/i.test(clean)) clean += '.json';
+  return clean;
+}
+
+async function writeToFileHandle(handle, jsonStr) {
+  const writable = await handle.createWritable();
+  await writable.write(jsonStr);
+  await writable.close();
+}
+
+async function exportCharacter() {
+  const fnInput = document.getElementById('json-filename');
+  const fileName = normalizeJsonFilename(fnInput ? fnInput.value : getDefaultJsonFilename());
+  if (fnInput) fnInput.value = fileName;
+  if (rosterState.activeId) jsonCustomNames[rosterState.activeId] = fileName;
+
+  const jsonStr = JSON.stringify(charState, null, 2);
+
+  if (typeof window.showSaveFilePicker === 'function') {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: fileName,
+        types: [{ description: 'JSON Character Sheet', accept: { 'application/json': ['.json'] } }]
+      });
+      await writeToFileHandle(handle, jsonStr);
+      if (rosterState.activeId) {
+        jsonFileHandles[rosterState.activeId] = handle;
+        jsonCustomNames[rosterState.activeId] = handle.name || fileName;
+      }
+      closeJsonModal();
+      showToast(`Saved ${handle.name || fileName}`);
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      // Fall through to standard browser download if picker is unavailable/blocked
+    }
+  }
+
+  const blob = new Blob([jsonStr], { type: 'application/json' });
+  const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${safeName}_sr5.json`;
+  a.download = fileName;
   a.click();
   URL.revokeObjectURL(a.href);
-  showToast(`Saved ${safeName}_sr5.json`);
+  closeJsonModal();
+  showToast(`Downloaded ${fileName}`);
+}
+
+async function overwriteLinkedJson() {
+  const activeId = rosterState.activeId;
+  const handle = activeId ? jsonFileHandles[activeId] : null;
+  if (!handle) { exportCharacter(); return; }
+  try {
+    await writeToFileHandle(handle, JSON.stringify(charState, null, 2));
+    closeJsonModal();
+    showToast(`Overwrote ${handle.name}`);
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    delete jsonFileHandles[activeId];
+    exportCharacter();
+  }
+}
+
+async function triggerImportJson() {
+  if (typeof window.showOpenFilePicker === 'function') {
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        multiple: false,
+        types: [{ description: 'JSON Character Sheet', accept: { 'application/json': ['.json'] } }]
+      });
+      const file = await handle.getFile();
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed.priorities || !parsed.attributes) throw new Error('Invalid SR5 sheet file');
+      closeJsonModal();
+      addImportedCharToRoster(parsed, file.name);
+      if (rosterState.activeId) {
+        jsonFileHandles[rosterState.activeId] = handle;
+        jsonCustomNames[rosterState.activeId] = handle.name || file.name;
+      }
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      if (err instanceof SyntaxError || (err && err.message && err.message.includes('Invalid SR5'))) {
+        openAppDialog({ title: 'Import Error', message: 'Failed to import JSON: ' + err.message, okLabel: 'OK', okClass: 'primary', showCancel: false });
+        return;
+      }
+      // Fall through to standard file input
+    }
+  }
+  document.getElementById('import-file').click();
 }
 
 function importCharacter(event) {
@@ -6727,7 +6853,9 @@ function importCharacter(event) {
     try {
       const parsed = JSON.parse(e.target.result);
       if (!parsed.priorities || !parsed.attributes) throw new Error('Invalid SR5 sheet file');
+      closeJsonModal();
       addImportedCharToRoster(parsed, file.name);
+      if (rosterState.activeId) jsonCustomNames[rosterState.activeId] = file.name;
     } catch (err) {
       openAppDialog({ title: 'Import Error', message: 'Failed to import JSON: ' + err.message, okLabel: 'OK', okClass: 'primary', showCancel: false });
     }
@@ -6779,9 +6907,35 @@ function printSheet() {
 }
 
 function openJsonModal() {
+  closeMobileMenu();
   const modal = document.getElementById('json-modal');
   const ta = document.getElementById('json-textarea');
+  const fnInput = document.getElementById('json-filename');
+  const saveBtn = document.getElementById('json-save-btn');
+  const owBtn = document.getElementById('json-overwrite-btn');
+  const fsNote = document.getElementById('json-fs-note');
+  const cpDetails = document.getElementById('json-copypaste-details');
+
   ta.value = JSON.stringify(charState, null, 2);
+  if (fnInput) fnInput.value = getDefaultJsonFilename();
+  if (cpDetails) cpDetails.open = false;
+
+  const canPickSave = (typeof window.showSaveFilePicker === 'function');
+  const linked = rosterState.activeId ? jsonFileHandles[rosterState.activeId] : null;
+  if (saveBtn) saveBtn.textContent = canPickSave ? (linked ? 'Save As…' : 'Save / Overwrite File…') : 'Download JSON';
+  if (owBtn) {
+    if (canPickSave && linked) {
+      owBtn.style.display = '';
+      owBtn.textContent = `Overwrite ${linked.name}`;
+    } else {
+      owBtn.style.display = 'none';
+    }
+  }
+  if (fsNote) {
+    fsNote.textContent = canPickSave
+      ? 'Choose any folder and select an existing file to overwrite it directly.'
+      : 'Your browser saves to Downloads (mobile & Firefox browsers do not allow web apps to silently overwrite existing files).';
+  }
   modal.classList.add('open');
 }
 
