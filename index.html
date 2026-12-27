@@ -788,6 +788,47 @@
   }
 
 
+  /* Inline Ammo Counter inside Weapon Ammo Badge */
+  .ammo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    font-family: var(--mono);
+    background: var(--amber-dim);
+    color: #fcd34d;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    vertical-align: middle;
+  }
+  .ammo-badge.empty {
+    background: var(--rose-dim);
+    color: #fda4af;
+    border-color: rgba(244, 63, 94, 0.45);
+  }
+  .ammo-ctr-btn {
+    padding: 0 5px !important;
+    min-width: 20px;
+    min-height: 20px !important;
+    height: 20px;
+    line-height: 18px;
+    font-size: 12px !important;
+    font-weight: 700;
+    border-radius: 4px;
+    background: rgba(11, 15, 20, 0.55);
+    border: 1px solid rgba(252, 211, 77, 0.35);
+    color: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ammo-ctr-btn:hover { background: rgba(11, 15, 20, 0.85); }
+  @media screen and (max-width: 720px) {
+    .ammo-ctr-btn { min-width: 26px; min-height: 26px !important; height: 26px; font-size: 14px !important; }
+  }
+
   /* v18 List Reordering Controls */
   .reorder-grp { display: inline-flex; align-items: center; gap: 3px; margin-right: 4px; vertical-align: middle; }
   .reorder-btn {
@@ -4892,7 +4933,67 @@ function assignAttachment(modId, weaponId) {
   } else {
     showToast(`${ammoMode ? 'Unloaded' : 'Detached'} ${mod.name}`);
   }
+  if (ammoMode && weaponId) {
+    const w = charState.gear.find(x => String(x.id) === String(weaponId));
+    if (w) {
+      const mx = getWeaponMaxAmmo(w);
+      if (mx > 0) w.currentAmmo = mx;
+    }
+  }
   renderAll();
+}
+
+function getWeaponMaxAmmo(weapon) {
+  if (!weapon || !weapon.ammo) return 0;
+  const m = String(weapon.ammo).match(/^(\d+)/);
+  return m ? parseInt(m[1], 10) : 0;
+}
+
+function getWeaponCurrentAmmo(weapon) {
+  const maxA = getWeaponMaxAmmo(weapon);
+  if (maxA <= 0) return 0;
+  if (weapon.currentAmmo === undefined || weapon.currentAmmo === null || isNaN(Number(weapon.currentAmmo))) {
+    return maxA;
+  }
+  return Math.max(0, Math.min(maxA, Number(weapon.currentAmmo)));
+}
+
+function stepWeaponAmmo(weaponId, delta) {
+  const w = charState.gear.find(x => String(x.id) === String(weaponId));
+  if (!w) return;
+  const maxA = getWeaponMaxAmmo(w);
+  if (maxA <= 0) return;
+  const cur = getWeaponCurrentAmmo(w);
+  w.currentAmmo = Math.max(0, Math.min(maxA, cur + delta));
+  renderAll();
+}
+
+function reloadWeaponAmmo(weaponId) {
+  const w = charState.gear.find(x => String(x.id) === String(weaponId));
+  if (!w) return;
+  const maxA = getWeaponMaxAmmo(w);
+  if (maxA <= 0) return;
+  w.currentAmmo = maxA;
+  showToast(`Reloaded ${w.name} (${maxA}/${maxA})`);
+  renderAll();
+}
+
+function renderWeaponAmmoBadge(weapon, loadedAmmo) {
+  const maxA = getWeaponMaxAmmo(weapon);
+  if (!loadedAmmo && maxA <= 0) return '';
+  const ammoLabel = loadedAmmo ? esc(loadedAmmo.name.replace(/\s*\(10x\)/i, '')) : 'Ammo';
+  if (maxA <= 0) {
+    return `<span class="badge amber">Ammo: ${ammoLabel}</span>`;
+  }
+  const curA = getWeaponCurrentAmmo(weapon);
+  const emptyCls = curA === 0 ? ' empty' : '';
+  return `<span class="ammo-badge${emptyCls}" onclick="event.stopPropagation()">
+    <span>${loadedAmmo ? 'Ammo: ' + ammoLabel : 'Ammo'}</span>
+    <button type="button" class="ammo-ctr-btn no-print" title="Fire 1 round" ${curA <= 0 ? 'disabled' : ''} onclick="stepWeaponAmmo('${weapon.id}', -1)">−</button>
+    <span>${curA}/${maxA}</span>
+    <button type="button" class="ammo-ctr-btn no-print" title="Add 1 round" ${curA >= maxA ? 'disabled' : ''} onclick="stepWeaponAmmo('${weapon.id}', 1)">+</button>
+    <button type="button" class="ammo-ctr-btn no-print" title="Reload to ${maxA}" ${curA >= maxA ? 'disabled' : ''} onclick="reloadWeaponAmmo('${weapon.id}')">↻</button>
+  </span>`;
 }
 
 function buildGearCatalogParts() {
@@ -4990,8 +5091,8 @@ function updateGearTable() {
 
 const GEAR_GROUP_ORDER = [
   'Weapons',
-  'Armor',
   'Weapon Mods & Ammo',
+  'Armor',
   'Augmentations',
   'Electronics & ID',
   'Magical',
@@ -5017,7 +5118,7 @@ function toggleGearGroup(groupName) {
 }
 
 function renderGearTab() {
-  const cats = ['Firearms', 'Melee', 'Armor', 'Accessories', 'Electronics', 'Augmentations', 'Vehicles', 'Magical'];
+  const cats = ['Firearms', 'Melee', 'Accessories', 'Armor', 'Electronics', 'Augmentations', 'Vehicles', 'Magical'];
   const { catHead, catRows } = buildGearCatalogParts();
   const ownedWeapons = charState.gear.filter(isWeaponItem);
 
@@ -5031,9 +5132,9 @@ function renderGearTab() {
       const rcPart = g.cat === 'Firearms' ? (ws.rcModified ? ` | <span style="color:var(--cyan);font-weight:700">RC ${esc(ws.rcDisplay)}</span>` : ` | RC ${esc(ws.rcDisplay)}`) : ` | Reach ${ws.meleeReach}`;
       const poolPart = `<span style="color:var(--emerald);font-weight:700">Pool ${esc(ws.poolText)}</span>`;
       summaryHtml = `${accPart} | ${dvPart} | ${apPart}${rcPart} | ${poolPart}`;
-      if (ws.stdMods.length > 0 || ws.attachedMods.length > 0 || ws.loadedAmmo) {
-        const ammoBadge = ws.loadedAmmo ? `<span class="badge amber">Ammo: ${esc(ws.loadedAmmo.name.replace(/\s*\(10x\)/i,''))}</span>` : '';
-        summaryHtml += `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;">${ammoBadge}${ws.stdMods.map(m => `<span class="badge muted" title="Included as standard">Std: ${esc(m)}</span>`).join('')}${ws.attachedMods.map(m => `<span class="badge violet">${esc(m.name)}</span>`).join('')}</div>`;
+      const ammoBadge = renderWeaponAmmoBadge(g, ws.loadedAmmo);
+      if (ammoBadge || ws.stdMods.length > 0 || ws.attachedMods.length > 0) {
+        summaryHtml += `<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;">${ammoBadge}${ws.stdMods.map(m => `<span class="badge muted" title="Included as standard">Std: ${esc(m)}</span>`).join('')}${ws.attachedMods.map(m => `<span class="badge violet">${esc(m.name)}</span>`).join('')}</div>`;
       }
     } else if (g.cat === 'Armor') {
       summaryHtml = `Armor Rating ${g.armor}`;
@@ -5640,9 +5741,9 @@ function renderFullSheetTab() {
               const modeInfo = w.cat === 'Firearms'
                 ? `${w.mode || '—'}${ws.rcDisplay && ws.rcDisplay !== '—' ? ` / RC ${ws.rcDisplay}` : ''}`
                 : `Reach ${ws.meleeReach}`;
-              const ammoBadge = ws.loadedAmmo ? `<span class="badge amber">Ammo: ${esc(ws.loadedAmmo.name.replace(/\s*\(10x\)/i,''))}</span>` : '';
-              const modBadges = (ws.loadedAmmo || ws.stdMods.length > 0 || ws.attachedMods.length > 0 || ws.specialTags.length > 0)
-                ? `<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:4px;">${ammoBadge}${ws.stdMods.map(m => `<span class="badge muted" title="Included as standard">Std: ${esc(m)}</span>`).join('')}${ws.attachedMods.map(m => `<span class="badge violet">${esc(m.name)}</span>`).join('')}${ws.specialTags.map(t => `<span class="badge cyan">${esc(t)}</span>`).join('')}</div>`
+              const ammoBadge = renderWeaponAmmoBadge(w, ws.loadedAmmo);
+              const modBadges = (ammoBadge || ws.stdMods.length > 0 || ws.attachedMods.length > 0 || ws.specialTags.length > 0)
+                ? `<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;">${ammoBadge}${ws.stdMods.map(m => `<span class="badge muted" title="Included as standard">Std: ${esc(m)}</span>`).join('')}${ws.attachedMods.map(m => `<span class="badge violet">${esc(m.name)}</span>`).join('')}${ws.specialTags.map(t => `<span class="badge cyan">${esc(t)}</span>`).join('')}</div>`
                 : '';
               const noteLine = w.notes ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Note: ${esc(w.notes)}</div>` : '';
               return `<tr>
