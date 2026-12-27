@@ -1048,6 +1048,36 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="edit-ledger-modal" onclick="if(event.target===this) closeEditLedgerModal()">
+  <div class="modal-box" style="max-width:440px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="color:var(--cyan);font-size:15px;">Edit Ledger Entry</strong>
+      <button class="sm" onclick="closeEditLedgerModal()">Close</button>
+    </div>
+    <div class="field">
+      <label>Description</label>
+      <input type="text" id="edit-ledger-desc" placeholder="e.g., Job 1 Payout, Purchased Armor Jacket">
+    </div>
+    <div class="form-row" style="margin-bottom:4px;">
+      <div class="field" style="flex:0 0 130px;">
+        <label>Type</label>
+        <select id="edit-ledger-sign">
+          <option value="1">Income (+)</option>
+          <option value="-1">Expense (-)</option>
+        </select>
+      </div>
+      <div class="field" style="flex:1;">
+        <label>Amount (¥)</label>
+        <input type="number" id="edit-ledger-amt" min="0" step="any" value="0">
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:4px;">
+      <button class="primary" style="flex:1" onclick="saveEditLedgerEntry()">Save Changes</button>
+      <button class="sm" onclick="closeEditLedgerModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="app-dialog-modal" onclick="if(event.target===this) closeAppDialog()">
   <div class="modal-box" style="max-width:420px;">
     <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -2858,7 +2888,7 @@ function getValidationIssues() {
     issues.push({ level: 'err', text: `Overspent Karma by ${Math.abs(k.available)} (Available: ${k.available}).`, tab: 'priority', tabLabel: '1. Priority' });
   }
   if (n.balance < 0) {
-    issues.push({ level: 'err', text: `Negative Nuyen balance (${fmtNum(n.balance)}¥).`, tab: 'nuyen', tabLabel: '7. Nuyen' });
+    issues.push({ level: 'err', text: `Negative Nuyen balance (${fmtNuyenBal(n.balance)}¥).`, tab: 'nuyen', tabLabel: '7. Nuyen' });
   }
   if (mC.ppSpent > mC.ppAvailable) {
     issues.push({ level: 'err', text: `Adept Power Points overspent (${mC.ppSpent.toFixed(2)} / ${mC.ppAvailable.toFixed(2)} PP).`, tab: 'magic', tabLabel: '4. Magic' });
@@ -2914,7 +2944,7 @@ function getValidationIssues() {
   // Additional SR5 p. 98 CharGen caps
   if (isChargen) {
     if (n.balance > 5000) {
-      issues.push({ level: 'warn', text: `${fmtNum(n.balance)}¥ leftover Nuyen exceeds the 5,000¥ CharGen carryover cap (SR5 p. 98).`, tab: 'nuyen', tabLabel: '7. Nuyen' });
+      issues.push({ level: 'warn', text: `${fmtNuyenBal(n.balance)}¥ leftover Nuyen exceeds the 5,000¥ CharGen carryover cap (SR5 p. 98).`, tab: 'nuyen', tabLabel: '7. Nuyen' });
     }
     charState.contacts.forEach(c => {
       const pts = (Number(c.conn) || 1) + (Number(c.loy) || 1);
@@ -5444,9 +5474,11 @@ function renderGearTab() {
    TAB 7: NUYEN LEDGER
    ============================================================================ */
 
+let editingLedgerId = null;
+
 function addLedgerEntry(sign) {
   const desc = document.getElementById('ledger-desc').value.trim();
-  const amt = Math.abs(parseInt(document.getElementById('ledger-amt').value) || 0);
+  const amt = Math.abs(parseFloat(document.getElementById('ledger-amt').value) || 0);
   if (!desc || amt <= 0) { showToast('Enter a description and positive amount.'); return; }
   charState.ledger.push({
     id: Date.now() + Math.random(),
@@ -5454,6 +5486,35 @@ function addLedgerEntry(sign) {
     amount: sign * amt,
     date: new Date().toLocaleDateString()
   });
+  renderAll();
+}
+
+function openEditLedgerModal(id) {
+  const e = charState.ledger.find(x => String(x.id) === String(id));
+  if (!e) return;
+  editingLedgerId = id;
+  document.getElementById('edit-ledger-desc').value = e.desc || '';
+  document.getElementById('edit-ledger-sign').value = (Number(e.amount) || 0) >= 0 ? '1' : '-1';
+  document.getElementById('edit-ledger-amt').value = Math.abs(Number(e.amount) || 0);
+  document.getElementById('edit-ledger-modal').classList.add('open');
+}
+
+function closeEditLedgerModal() {
+  document.getElementById('edit-ledger-modal').classList.remove('open');
+  editingLedgerId = null;
+}
+
+function saveEditLedgerEntry() {
+  const e = charState.ledger.find(x => String(x.id) === String(editingLedgerId));
+  if (!e) { closeEditLedgerModal(); return; }
+  const desc = document.getElementById('edit-ledger-desc').value.trim();
+  const sign = parseInt(document.getElementById('edit-ledger-sign').value, 10) >= 0 ? 1 : -1;
+  const amt = Math.abs(parseFloat(document.getElementById('edit-ledger-amt').value) || 0);
+  if (!desc) { showToast('Description cannot be empty.'); return; }
+  e.desc = desc;
+  e.amount = amt === 0 ? 0 : sign * amt;
+  closeEditLedgerModal();
+  showToast('Updated ledger entry.');
   renderAll();
 }
 
@@ -5467,14 +5528,18 @@ function renderNuyenTab() {
   const camp = getCampaign();
 
   let running = nb.prioNuyen + nb.karmaNuyen;
-  const rows = charState.ledger.map(e => {
+  const rows = charState.ledger.map((e, idx) => {
     running += Number(e.amount) || 0;
     const pos = e.amount >= 0;
     return `<tr>
       <td>${esc(e.desc)}</td>
       <td class="mono right" style="color:${pos?'var(--emerald)':'var(--rose)'}; font-weight:700;">${fmtNuyenSigned(e.amount)}¥</td>
       <td class="mono right">${fmtNuyenBal(running)}¥</td>
-      <td class="right"><button class="danger sm" onclick="removeLedgerEntry('${e.id}')">Delete</button></td>
+      <td class="right" style="white-space:nowrap;">
+        ${renderReorderBtns('ledger', idx, charState.ledger.length)}
+        <button class="sm" onclick="openEditLedgerModal('${e.id}')">Edit</button>
+        <button class="danger sm" onclick="removeLedgerEntry('${e.id}')">Delete</button>
+      </td>
     </tr>`;
   }).join('');
 
