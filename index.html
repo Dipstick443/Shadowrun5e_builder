@@ -379,6 +379,8 @@
 
   /* Split Topbar: Brand/Actions scroll naturally on mobile; HUD+Tabs stay sticky */
   .brand-header {
+    position: relative;
+    z-index: 150;
     background: var(--bg-card);
     border-bottom: 1px solid var(--border);
     padding: 8px 14px;
@@ -452,7 +454,7 @@
   /* Mobile Quick Priority Selector (hidden on wide screens, shown on phones) */
   .mobile-prio-quick { display: none; }
 
-  /* Top-Right Menu Toggle & Collapsible Actions Bar */
+  /* Top-Right Menu Toggle & Anchored Dropdown */
   .mobile-menu-btn {
     display: inline-flex;
     align-items: center;
@@ -462,15 +464,22 @@
   }
   .actions-bar {
     display: none;
-    width: 100%;
-    padding-top: 8px;
-    margin-top: 6px;
-    border-top: 1px solid var(--border);
-    flex-wrap: wrap;
-    justify-content: flex-end;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 195px;
+    padding: 8px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-bright);
+    border-radius: 8px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+    flex-direction: column;
+    align-items: stretch;
     gap: 6px;
+    z-index: 300;
   }
   .actions-bar.open { display: flex; }
+  .actions-bar button { width: 100%; text-align: left; min-height: 34px; }
 
   /* Modal for Copy/Paste JSON fallback */
   .modal-backdrop {
@@ -510,17 +519,8 @@
     .brand h1 { font-size: 14px; }
     .brand small { font-size: 10px; }
     .mobile-menu-btn { display: inline-flex; align-items: center; min-height: 34px; padding: 4px 10px; }
-    .actions-bar {
-      display: none;
-      width: 100%;
-      padding-top: 8px;
-      margin-top: 6px;
-      border-top: 1px solid var(--border);
-      grid-template-columns: repeat(2, 1fr);
-      gap: 6px;
-    }
-    .actions-bar.open { display: grid; }
-    .actions-bar button { min-height: 38px; width: 100%; font-size: 12px; }
+    .actions-bar { min-width: 185px; }
+    .actions-bar button { min-height: 36px; font-size: 12px; }
 
     .sticky-dock { padding: 6px 8px; }
     .hud-pills {
@@ -867,6 +867,7 @@
     margin-left: auto;
   }
   .header-top-right {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -995,7 +996,6 @@
     .header-top-right { order: 2; margin-left: auto; }
     .roster-wrap { order: 3; width: 100%; margin-left: 0; }
     #roster-select { flex: 1; max-width: none; font-size: 13px; }
-    .actions-bar { order: 4; }
   }
   @media print {
     .drawer-backdrop { display: none !important; }
@@ -1003,6 +1003,28 @@
     .edge-pip.filled { background: #333 !important; color: #fff !important; }
     .notes-area { display: none !important; }
     .notes-print { display: block !important; }
+  }
+
+  .ledger-row {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    cursor: pointer;
+  }
+  .ledger-row.holding td { background: rgba(34, 211, 238, 0.09); }
+  .ledger-row.selected td { background: var(--cyan-dim); }
+  .ledger-select-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    background: var(--cyan-dim);
+    border: 1px solid rgba(34, 211, 238, 0.4);
+    border-radius: 6px;
+    font-size: 12px;
   }
 
 </style>
@@ -1024,16 +1046,15 @@
       <button class="valid-pill-btn ok" id="hud-valid-btn" onclick="openValidationModal()" title="View Character Validation Checklist">✓ Valid</button>
     </div>
 
-    <div class="header-top-right">
-      <button class="mobile-menu-btn" id="mobile-menu-btn" onclick="toggleMobileMenu()">Menu ▾</button>
-    </div>
-
-    <div class="actions-bar" id="actions-bar">
-      <button class="primary sm" onclick="printSheet()" title="Print or Save Full Character Sheet as PDF">Print / PDF</button>
-      <button class="success sm" onclick="createNewRosterChar()" title="Add a new blank runner to your offline roster">+ New Runner</button>
-      <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
-      <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
-      <button class="danger sm" onclick="deleteRosterChar()" title="Delete current runner from roster">Delete</button>
+    <div class="header-top-right" id="header-menu-wrap">
+      <button class="mobile-menu-btn" id="mobile-menu-btn" onclick="toggleMobileMenu(event)">Menu ▾</button>
+      <div class="actions-bar" id="actions-bar">
+        <button class="primary sm" onclick="printSheet()" title="Print or Save Full Character Sheet as PDF">Print / PDF</button>
+        <button class="success sm" onclick="closeMobileMenu(); createNewRosterChar()" title="Add a new blank runner to your offline roster">+ New Runner</button>
+        <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
+        <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
+        <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
+      </div>
     </div>
   </div>
 </header>
@@ -1045,7 +1066,7 @@
         <span class="lbl">Karma ⓘ</span>
         <span class="val" id="hud-karma">25 / 25</span>
       </div>
-      <div class="pill emerald clickable" id="pill-nuyen" onclick="openQuickNuyenModal()" title="Tap for Quick Nuyen Transaction">
+      <div class="pill emerald clickable" id="pill-nuyen" onclick="openEditDrawer('nuyen')" title="Tap to open Nuyen Ledger">
         <span class="lbl">Nuyen ⓘ</span>
         <span class="val" id="hud-nuyen">6,000¥</span>
       </div>
@@ -1061,8 +1082,7 @@
 
     <nav class="nav-tabs" id="nav-tabs">
       <button class="tab-btn active" data-tab="sheet">1. Sheet</button>
-      <button class="tab-btn" data-tab="nuyen">2. Nuyen Ledger</button>
-      <button class="tab-btn" data-tab="priority">3. Setup &amp; Priority</button>
+      <button class="tab-btn" data-tab="priority">2. Setup &amp; Priority</button>
     </nav>
   </div>
 </div>
@@ -1071,14 +1091,11 @@
   <!-- TAB 1: UNIFIED LIVE CHARACTER SHEET -->
   <section id="tab-sheet" class="tab-panel active"></section>
 
-  <!-- TAB 2: NUYEN LEDGER -->
-  <section id="tab-nuyen" class="tab-panel"></section>
-
-  <!-- TAB 3: SETUP & PRIORITY TABLE -->
+  <!-- TAB 2: SETUP & PRIORITY TABLE -->
   <section id="tab-priority" class="tab-panel"></section>
 </main>
 
-<!-- UNIFIED EDIT DRAWER OVERLAY (Hosts Attributes, Skills, Magic, Qualities, Gear, Contacts) -->
+<!-- UNIFIED EDIT DRAWER OVERLAY (Hosts Attributes, Skills, Magic, Qualities, Gear, Nuyen, Contacts) -->
 <div class="drawer-backdrop no-print" id="edit-drawer-modal" onclick="if(event.target===this) closeEditDrawer()">
   <div class="drawer-shell">
     <div class="drawer-header">
@@ -1090,6 +1107,7 @@
           <button class="sm" data-drawer="magic" onclick="openEditDrawer('magic')">Magic</button>
           <button class="sm" data-drawer="qualities" onclick="openEditDrawer('qualities')">Qualities</button>
           <button class="sm" data-drawer="gear" onclick="openEditDrawer('gear')">Gear</button>
+          <button class="sm" data-drawer="nuyen" onclick="openEditDrawer('nuyen')">Nuyen</button>
           <button class="sm" data-drawer="contacts" onclick="openEditDrawer('contacts')">Contacts</button>
         </div>
       </div>
@@ -1101,6 +1119,7 @@
       <div id="tab-magic" class="drawer-pane"></div>
       <div id="tab-qualities" class="drawer-pane"></div>
       <div id="tab-gear" class="drawer-pane"></div>
+      <div id="tab-nuyen" class="drawer-pane"></div>
       <div id="tab-contacts" class="drawer-pane"></div>
     </div>
   </div>
@@ -1275,26 +1294,27 @@
   </div>
 </div>
 
-<div class="modal-backdrop" id="quick-nuyen-modal" onclick="if(event.target===this) closeQuickNuyenModal()">
-  <div class="modal-box" style="max-width:440px;">
+<div class="modal-backdrop" id="merge-ledger-modal" onclick="if(event.target===this) closeMergeLedgerModal()">
+  <div class="modal-box" style="max-width:480px;max-height:88vh;overflow-y:auto;">
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong style="color:var(--emerald);font-size:15px;">Quick Nuyen Transaction</strong>
-      <button class="sm" onclick="closeQuickNuyenModal()">Close</button>
+      <strong style="color:var(--cyan);font-size:15px;">Merge Selected Ledger Entries</strong>
+      <button class="sm" onclick="closeMergeLedgerModal()">Close</button>
     </div>
-    <div id="quick-nuyen-bal" class="kv-row total" style="margin:0;"></div>
+    <div id="merge-ledger-summary" class="kv-row total" style="margin:0;"></div>
+    <div id="merge-ledger-warn" class="banner-warn" style="display:none;margin:0;"></div>
+    <div id="merge-ledger-preview" style="max-height:170px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
     <div class="field">
-      <label>Description</label>
-      <input type="text" id="qn-desc" placeholder="e.g., Bribe, Cab Fare, Job Payout">
+      <label>Combined Description</label>
+      <input type="text" id="merge-ledger-desc" placeholder="e.g., Run 3 Net, CharGen Shopping">
     </div>
-    <div class="field">
-      <label>Amount (¥)</label>
-      <input type="number" id="qn-amt" min="1" step="any" placeholder="500">
+    <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);cursor:pointer;">
+      <input type="checkbox" id="merge-ledger-keep-details">
+      Save item breakdown as a subtle note on the merged row
+    </label>
+    <div style="display:flex;gap:8px;margin-top:4px;">
+      <button class="primary" style="flex:1" onclick="confirmMergeLedger()">Merge Entries</button>
+      <button class="sm" onclick="closeMergeLedgerModal()">Cancel</button>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="success" style="flex:1" onclick="submitQuickNuyen(1)">+ Income</button>
-      <button class="danger" style="flex:1" onclick="submitQuickNuyen(-1)">- Expense</button>
-    </div>
-    <button class="sm" onclick="closeQuickNuyenModal(); switchToTab('nuyen')">Open Full Nuyen Ledger →</button>
   </div>
 </div>
 
@@ -3278,6 +3298,7 @@ const DRAWER_PANELS = {
   magic:      'Edit Magic, Spells & Adept Powers',
   qualities:  'Edit Qualities',
   gear:       'Edit Gear, Weapons & Augmentations',
+  nuyen:      'Nuyen Balance & Transaction Ledger',
   contacts:   'Edit Contacts'
 };
 
@@ -3287,6 +3308,7 @@ function renderDrawerPanel(panel) {
   else if (panel === 'magic') renderMagicTab();
   else if (panel === 'qualities') renderQualitiesTab();
   else if (panel === 'gear') renderGearTab();
+  else if (panel === 'nuyen') renderNuyenTab();
   else if (panel === 'contacts') renderContactsTab();
 }
 
@@ -3305,6 +3327,7 @@ function openEditDrawer(panel, subCat) {
 
 function closeEditDrawer() {
   activeDrawer = null;
+  exitLedgerSelectMode(false);
   const modal = document.getElementById('edit-drawer-modal');
   if (modal) modal.classList.remove('open');
 }
@@ -3318,7 +3341,6 @@ function renderAll() {
   saveToLocal();
   renderHud();
   if (activeTab === 'sheet') renderFullSheetTab();
-  else if (activeTab === 'nuyen') renderNuyenTab();
   else if (activeTab === 'priority') renderPriorityTab();
   if (activeDrawer) renderDrawerPanel(activeDrawer);
 }
@@ -3458,39 +3480,11 @@ function switchToTab(tabName) {
     return;
   }
   closeEditDrawer();
-  activeTab = (tabName === 'nuyen' || tabName === 'priority') ? tabName : 'sheet';
+  activeTab = (tabName === 'priority') ? 'priority' : 'sheet';
   syncMainTabClasses();
   const activeBtn = document.querySelector(`#nav-tabs .tab-btn[data-tab="${activeTab}"]`);
   if (activeBtn) activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   window.scrollTo({ top: 0, behavior: 'smooth' });
-  renderAll();
-}
-
-function openQuickNuyenModal() {
-  const nb = calcNuyenBalance();
-  document.getElementById('quick-nuyen-bal').innerHTML =
-    `<span>Current Balance</span><span class="mono" style="color:var(--emerald);font-size:15px;">${fmtNuyenBal(nb.balance)}¥</span>`;
-  document.getElementById('qn-desc').value = '';
-  document.getElementById('qn-amt').value = '';
-  document.getElementById('quick-nuyen-modal').classList.add('open');
-}
-
-function closeQuickNuyenModal() {
-  document.getElementById('quick-nuyen-modal').classList.remove('open');
-}
-
-function submitQuickNuyen(sign) {
-  const desc = document.getElementById('qn-desc').value.trim();
-  const amt = Math.abs(parseFloat(document.getElementById('qn-amt').value) || 0);
-  if (!desc || amt <= 0) { showToast('Enter a description and positive amount.'); return; }
-  charState.ledger.push({
-    id: Date.now() + Math.random(),
-    desc,
-    amount: sign * amt,
-    date: new Date().toLocaleDateString()
-  });
-  closeQuickNuyenModal();
-  showToast(`${sign > 0 ? '+' : '-'}${fmtNuyenCeil(amt)}¥ (${desc})`);
   renderAll();
 }
 
@@ -6050,6 +6044,170 @@ function renderGearTab() {
    ============================================================================ */
 
 let editingLedgerId = null;
+let ledgerSelectMode = false;
+const ledgerSelectedIds = new Set();
+let ledgerHoldTimer = null;
+let ledgerHoldStart = null;
+let ledgerSuppressClickId = null;
+
+function cancelLedgerHold() {
+  if (ledgerHoldTimer) {
+    clearTimeout(ledgerHoldTimer);
+    ledgerHoldTimer = null;
+  }
+  if (ledgerHoldStart && ledgerHoldStart.tr) {
+    ledgerHoldStart.tr.classList.remove('holding');
+  }
+  ledgerHoldStart = null;
+}
+
+function exitLedgerSelectMode(rerender = true) {
+  cancelLedgerHold();
+  ledgerSelectMode = false;
+  ledgerSelectedIds.clear();
+  ledgerSuppressClickId = null;
+  if (rerender && activeDrawer === 'nuyen') renderNuyenTab();
+}
+
+function onLedgerRowPointerDown(ev, id) {
+  if (ev.button && ev.button !== 0) return;
+  if (ev.target.closest('button, input, select, a, label')) return;
+  if (ledgerSelectMode) return;
+  cancelLedgerHold();
+  const tr = ev.currentTarget;
+  tr.classList.add('holding');
+  ledgerHoldStart = { x: ev.clientX, y: ev.clientY, tr };
+  ledgerHoldTimer = setTimeout(() => {
+    ledgerHoldTimer = null;
+    if (tr) tr.classList.remove('holding');
+    ledgerHoldStart = null;
+    ledgerSelectMode = true;
+    ledgerSelectedIds.add(String(id));
+    ledgerSuppressClickId = String(id);
+    if (navigator.vibrate) { try { navigator.vibrate(20); } catch (e) {} }
+    renderNuyenTab();
+  }, 420);
+}
+
+function onLedgerRowPointerMove(ev) {
+  if (!ledgerHoldTimer || !ledgerHoldStart) return;
+  if (Math.abs(ev.clientX - ledgerHoldStart.x) > 10 || Math.abs(ev.clientY - ledgerHoldStart.y) > 10) {
+    cancelLedgerHold();
+  }
+}
+
+function onLedgerRowClick(ev, id) {
+  const sid = String(id);
+  if (ledgerSuppressClickId === sid) {
+    ledgerSuppressClickId = null;
+    return;
+  }
+  if (!ledgerSelectMode) return;
+  if (ev.target.closest('button, input, select, a, label')) return;
+  toggleLedgerSelect(id);
+}
+
+function toggleLedgerSelect(id) {
+  const sid = String(id);
+  if (ledgerSelectedIds.has(sid)) ledgerSelectedIds.delete(sid);
+  else ledgerSelectedIds.add(sid);
+  renderNuyenTab();
+}
+
+function toggleLedgerSelectAll(checked) {
+  ledgerSelectedIds.clear();
+  if (checked) {
+    charState.ledger.forEach(e => ledgerSelectedIds.add(String(e.id)));
+  }
+  renderNuyenTab();
+}
+
+function openMergeLedgerModal() {
+  const selected = charState.ledger.filter(e => ledgerSelectedIds.has(String(e.id)));
+  if (selected.length < 2) {
+    showToast('Select at least 2 entries to merge.');
+    return;
+  }
+  const net = selected.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+  const netColor = net >= 0 ? 'var(--emerald)' : 'var(--rose)';
+  document.getElementById('merge-ledger-summary').innerHTML =
+    `<span>Combining <strong>${selected.length}</strong> entries</span><span class="mono" style="color:${netColor};font-size:15px;">${fmtNuyenSigned(net)}¥</span>`;
+
+  const linkedCount = charState.gear.filter(g => g.ledgerId && ledgerSelectedIds.has(String(g.ledgerId))).length;
+  const warnEl = document.getElementById('merge-ledger-warn');
+  if (charState.mode !== 'career' && linkedCount > 0) {
+    warnEl.style.display = '';
+    warnEl.textContent = `${linkedCount} selected entry${linkedCount > 1 ? 's are' : ' is'} linked to CharGen gear. Merging will unlink them from automatic Refund/Qty sync.`;
+  } else {
+    warnEl.style.display = 'none';
+  }
+
+  document.getElementById('merge-ledger-preview').innerHTML = selected.map(e => {
+    const pos = (Number(e.amount) || 0) >= 0;
+    return `<div class="kv-row" style="padding:4px 8px;font-size:12px;">
+      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(e.desc)}</span>
+      <span class="mono" style="color:${pos?'var(--emerald)':'var(--rose)'};white-space:nowrap;">${fmtNuyenSigned(e.amount)}¥</span>
+    </div>`;
+  }).join('');
+
+  const dates = [...new Set(selected.map(e => e.date).filter(Boolean))];
+  const defaultDesc = dates.length === 1
+    ? `Session ${dates[0]} (${selected.length} entries)`
+    : `Merged Transactions (${selected.length} entries)`;
+  document.getElementById('merge-ledger-desc').value = defaultDesc;
+  document.getElementById('merge-ledger-keep-details').checked = false;
+  document.getElementById('merge-ledger-modal').classList.add('open');
+}
+
+function closeMergeLedgerModal() {
+  document.getElementById('merge-ledger-modal').classList.remove('open');
+}
+
+function confirmMergeLedger() {
+  const selected = [];
+  let lastSelectedIdx = -1;
+  charState.ledger.forEach((e, idx) => {
+    if (ledgerSelectedIds.has(String(e.id))) {
+      selected.push(e);
+      lastSelectedIdx = idx;
+    }
+  });
+  if (selected.length < 2) { closeMergeLedgerModal(); return; }
+
+  const desc = document.getElementById('merge-ledger-desc').value.trim() || `Merged Transactions (${selected.length} entries)`;
+  const keepDetails = document.getElementById('merge-ledger-keep-details').checked;
+  const netAmount = selected.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+
+  // Count how many unselected entries appear before lastSelectedIdx so merged row lands at the last selected position
+  let insertAt = 0;
+  for (let i = 0; i < lastSelectedIdx; i++) {
+    if (!ledgerSelectedIds.has(String(charState.ledger[i].id))) insertAt++;
+  }
+
+  // Unlink any gear items referencing merged ledger IDs
+  charState.gear.forEach(g => {
+    if (g.ledgerId && ledgerSelectedIds.has(String(g.ledgerId))) g.ledgerId = null;
+  });
+
+  const mergedEntry = {
+    id: Date.now() + Math.random(),
+    desc,
+    amount: netAmount,
+    date: selected[selected.length - 1].date || new Date().toLocaleDateString()
+  };
+  if (keepDetails) {
+    mergedEntry.details = selected.map(e => `${e.desc} (${fmtNuyenSigned(e.amount)}¥)`).join(' • ');
+  }
+
+  const remaining = charState.ledger.filter(e => !ledgerSelectedIds.has(String(e.id)));
+  remaining.splice(insertAt, 0, mergedEntry);
+  charState.ledger = remaining;
+
+  closeMergeLedgerModal();
+  exitLedgerSelectMode(false);
+  showToast(`Merged ${selected.length} entries into "${desc}" (${fmtNuyenSigned(netAmount)}¥)`);
+  renderAll();
+}
 
 function addLedgerEntry(sign) {
   const desc = document.getElementById('ledger-desc').value.trim();
@@ -6094,7 +6252,9 @@ function saveEditLedgerEntry() {
 }
 
 function removeLedgerEntry(id) {
+  ledgerSelectedIds.delete(String(id));
   charState.ledger = charState.ledger.filter(x => String(x.id) !== String(id));
+  if (charState.ledger.length === 0) ledgerSelectMode = false;
   renderAll();
 }
 
@@ -6102,12 +6262,33 @@ function renderNuyenTab() {
   const nb = calcNuyenBalance();
   const camp = getCampaign();
 
+  // Prune any stale selected IDs
+  const validIds = new Set(charState.ledger.map(e => String(e.id)));
+  Array.from(ledgerSelectedIds).forEach(sid => { if (!validIds.has(sid)) ledgerSelectedIds.delete(sid); });
+  if (charState.ledger.length === 0) ledgerSelectMode = false;
+
+  const selCount = ledgerSelectedIds.size;
+  const selNet = charState.ledger.reduce((s, e) => ledgerSelectedIds.has(String(e.id)) ? s + (Number(e.amount) || 0) : s, 0);
+  const allSelected = charState.ledger.length > 0 && selCount === charState.ledger.length;
+
   let running = nb.prioNuyen + nb.karmaNuyen;
   const rows = charState.ledger.map((e, idx) => {
     running += Number(e.amount) || 0;
     const pos = e.amount >= 0;
-    return `<tr>
-      <td>${esc(e.desc)}</td>
+    const isSel = ledgerSelectMode && ledgerSelectedIds.has(String(e.id));
+    return `<tr class="ledger-row ${isSel ? 'selected' : ''}"
+      onpointerdown="onLedgerRowPointerDown(event, '${e.id}')"
+      onpointermove="onLedgerRowPointerMove(event)"
+      onpointerup="cancelLedgerHold()"
+      onpointercancel="cancelLedgerHold()"
+      onpointerleave="cancelLedgerHold()"
+      oncontextmenu="if(ledgerHoldTimer||ledgerSelectMode){event.preventDefault();}"
+      onclick="onLedgerRowClick(event, '${e.id}')">
+      ${ledgerSelectMode ? `<td class="center" style="width:34px;"><input type="checkbox" ${isSel ? 'checked' : ''} onchange="toggleLedgerSelect('${e.id}')"></td>` : ''}
+      <td>
+        <div>${esc(e.desc)}</div>
+        ${e.details ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${esc(e.details)}</div>` : ''}
+      </td>
       <td class="mono right" style="color:${pos?'var(--emerald)':'var(--rose)'}; font-weight:700;">${fmtNuyenSigned(e.amount)}¥</td>
       <td class="mono right">${fmtNuyenBal(running)}¥</td>
       <td class="right" style="white-space:nowrap;">
@@ -6158,12 +6339,26 @@ function renderNuyenTab() {
     </div>
 
     <div class="card">
-      <div class="card-header"><span class="card-title">Transaction History Ledger</span></div>
+      <div class="card-header">
+        <span class="card-title">Transaction History Ledger</span>
+        ${!ledgerSelectMode && charState.ledger.length >= 2
+          ? '<span style="font-size:11px;color:var(--text-muted);">Hold any row to select &amp; merge</span>'
+          : ''}
+      </div>
+      ${ledgerSelectMode ? `
+      <div class="ledger-select-bar">
+        <div><strong>${selCount}</strong> selected • Net: <strong class="mono" style="color:${selNet>=0?'var(--emerald)':'var(--rose)'}">${fmtNuyenSigned(selNet)}¥</strong></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="primary sm" ${selCount < 2 ? 'disabled' : ''} onclick="openMergeLedgerModal()">Merge Selected (${selCount})</button>
+          <button class="sm" onclick="exitLedgerSelectMode(true)">Cancel</button>
+        </div>
+      </div>` : ''}
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Event / Description</th><th class="right">Change (¥)</th><th class="right">Running Balance (¥)</th><th class="right">Action</th></tr></thead>
+          <thead><tr>${ledgerSelectMode ? `<th class="center" style="width:34px;"><input type="checkbox" title="Select All" ${allSelected ? 'checked' : ''} onchange="toggleLedgerSelectAll(this.checked)"></th>` : ''}<th>Event / Description</th><th class="right">Change (¥)</th><th class="right">Running Balance (¥)</th><th class="right">Action</th></tr></thead>
           <tbody>
             <tr>
+              ${ledgerSelectMode ? '<td></td>' : ''}
               <td><strong>Starting Resources (Priority ${charState.priorities.resources} + Karma Conversion)</strong></td>
               <td class="mono right" style="color:var(--emerald)">+${fmtNum(nb.prioNuyen + nb.karmaNuyen)}¥</td>
               <td class="mono right">${fmtNum(nb.prioNuyen + nb.karmaNuyen)}¥</td>
@@ -6406,7 +6601,7 @@ function renderFullSheetTab() {
               <tr><td>Lifestyle</td><td class="mono right"><strong>${esc(charState.lifestyleKey)} (${fmtNum(getLifestyleCost().total)}¥/mo)</strong></td></tr>
               <tr><td>Reputation (SC / Not / PA)</td><td class="mono right"><strong>${d.streetCred} / ${d.notoriety} / ${d.publicAwareness}</strong></td></tr>
               <tr><td>Karma (Avail / Total)</td><td class="mono right"><strong>${k.available} / ${k.totalEarned}</strong></td></tr>
-              <tr><td>Nuyen Balance</td><td class="mono right"><strong>${fmtNuyenBal(nb.balance)}¥</strong></td></tr>
+              <tr><td>Nuyen Balance</td><td class="mono right"><strong>${fmtNuyenBal(nb.balance)}¥</strong> <button type="button" class="sm no-print" style="margin-left:6px;padding:1px 6px;min-height:22px;font-size:11px;" onclick="openEditDrawer('nuyen')">Ledger</button></td></tr>
             </tbody>
           </table>
         </div>
@@ -6868,12 +7063,21 @@ function resetCharacter() {
 
 
 
-function toggleMobileMenu() {
+function toggleMobileMenu(ev) {
+  if (ev) ev.stopPropagation();
   const bar = document.getElementById('actions-bar');
   const btn = document.getElementById('mobile-menu-btn');
   const isOpen = bar.classList.toggle('open');
   btn.textContent = isOpen ? 'Menu ▴' : 'Menu ▾';
 }
+
+document.addEventListener('click', (e) => {
+  const wrap = document.getElementById('header-menu-wrap');
+  const bar = document.getElementById('actions-bar');
+  if (bar && bar.classList.contains('open') && wrap && !wrap.contains(e.target)) {
+    closeMobileMenu();
+  }
+});
 
 function closeMobileMenu() {
   const bar = document.getElementById('actions-bar');
