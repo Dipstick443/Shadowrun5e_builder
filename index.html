@@ -977,6 +977,38 @@
     color: #ddd6fe;
     font-weight: 700;
   }
+  .sustain-grp {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .force-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .force-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 4px;
+    min-height: 52px;
+    border-radius: 6px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    color: var(--text);
+    line-height: 1.2;
+  }
+  .force-btn:hover { border-color: var(--cyan); background: #1e2c3d; }
+  .force-btn.selected {
+    background: var(--violet-dim);
+    border-color: var(--violet);
+    color: #ddd6fe;
+  }
+  .force-btn.overcast { border-color: rgba(245, 158, 11, 0.45); }
+  .force-btn .f-num { font-family: var(--mono); font-weight: 700; font-size: 14px; }
+  .force-btn .f-sub { font-family: var(--mono); font-size: 10px; color: var(--text-muted); margin-top: 2px; }
 
   .notes-area {
     width: 100%;
@@ -1341,6 +1373,56 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="sustain-spell-modal" onclick="if(event.target===this) closeSustainModal()">
+  <div class="modal-box" style="max-width:460px;max-height:90vh;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong id="sustain-modal-title" style="color:var(--violet);font-size:15px;">Sustain Spell</strong>
+      <button class="sm" onclick="closeSustainModal()">Close</button>
+    </div>
+    <div id="sustain-modal-info" style="font-size:12px;color:var(--text-muted);line-height:1.45;"></div>
+    <div>
+      <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.4px;margin-bottom:5px;">Select Force</div>
+      <div id="sustain-force-grid" class="force-grid"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--bg-elev);border:1px solid var(--border);border-radius:6px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div>
+          <div style="font-size:12px;font-weight:700;">Spellcasting Hits</div>
+          <div style="font-size:11px;color:var(--text-muted);">Uncapped (allows Reagents / Edge)</div>
+        </div>
+        <div class="stepper">
+          <button type="button" onclick="stepSustainModalHits(-1)">−</button>
+          <input type="number" id="sustain-hits-input" min="0" value="0" style="width:62px;text-align:center;min-height:32px;padding:4px;" oninput="setSustainModalHits(this.value)">
+          <button type="button" onclick="stepSustainModalHits(1)">+</button>
+        </div>
+      </div>
+      <div id="sustain-target-row" style="display:none;align-items:center;justify-content:space-between;gap:10px;">
+        <label for="sustain-target-select" style="font-size:12px;font-weight:700;">Target Attribute</label>
+        <select id="sustain-target-select" style="min-height:32px;padding:4px 8px;" onchange="setSustainModalTarget(this.value)">
+          <option value="BOD">Body (BOD)</option>
+          <option value="AGI">Agility (AGI)</option>
+          <option value="REA">Reaction (REA)</option>
+          <option value="STR">Strength (STR)</option>
+          <option value="WIL">Willpower (WIL)</option>
+          <option value="LOG">Logic (LOG)</option>
+          <option value="INT">Intuition (INT)</option>
+          <option value="CHA">Charisma (CHA)</option>
+        </select>
+      </div>
+      <label id="sustain-self-row" style="display:none;align-items:center;gap:8px;font-size:12px;color:var(--text);cursor:pointer;">
+        <input type="checkbox" id="sustain-self-checkbox" onchange="setSustainModalSelf(this.checked)">
+        Targeting this character
+      </label>
+    </div>
+    <div id="sustain-modal-preview" class="kv-row total" style="margin:0;font-size:12px;"></div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:2px;flex-wrap:wrap;">
+      <button id="sustain-save-btn" class="primary" style="flex:1;" onclick="confirmSustainModal()">Sustain Spell</button>
+      <button id="sustain-drop-btn" class="danger sm" style="display:none;" onclick="dropCurrentModalSpell()">Drop</button>
+      <button class="sm" onclick="closeSustainModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="app-dialog-modal" onclick="if(event.target===this) closeAppDialog()">
   <div class="modal-box" style="max-width:420px;">
     <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -1618,7 +1700,7 @@ const SPELL_CATALOG = [
   { name: 'Detox', cat: 'Health', type: 'M', range: 'T', dur: 'P', drain: 'F-6', desc: 'Relieves side effects of drugs/alcohol.' },
   { name: 'Heal', cat: 'Health', type: 'M', range: 'T', dur: 'P', drain: 'F-4', desc: 'Heals Physical damage boxes equal to hits (Force >= damage).' },
   { name: 'Increase [Attribute]', cat: 'Health', type: 'P', range: 'T', dur: 'S', drain: 'F-3', desc: 'Raises chosen attribute by hits (up to augmented max +4).' },
-  { name: 'Increase Reflexes', cat: 'Health', type: 'P', range: 'T', dur: 'S', drain: 'F', desc: '+1 REA and +1D6 Init per 2 hits (max +4D6).' },
+  { name: 'Increase Reflexes', cat: 'Health', type: 'P', range: 'T', dur: 'S', drain: 'F', desc: '+1 Init per hit, +1D6 Init per 2 hits (max +4D6; no REA).' },
   { name: 'Oxygenate', cat: 'Health', type: 'P', range: 'T', dur: 'S', drain: 'F-4', desc: 'Allows breathing underwater or in airless/toxic environments.' },
   { name: 'Prophylaxis', cat: 'Health', type: 'M', range: 'T', dur: 'S', drain: 'F-4', desc: 'Adds hits to Pathogen/Toxin Resistance while sustained.' },
   { name: 'Resist Pain', cat: 'Health', type: 'M', range: 'T', dur: 'P', drain: 'F-4', desc: 'Ignores 1 box of damage per hit for wound modifiers.' },
@@ -2182,6 +2264,13 @@ function getAutoAttrBonuses() {
   });
 
   bonus.REA += reflexReaBonus;
+
+  // Active Sustained Spell attribute bonuses (Increase [Attribute])
+  const sustEff = getSustainedSpellEffects();
+  Object.keys(sustEff.attrBonus).forEach(k => {
+    if (bonus[k] !== undefined) bonus[k] += sustEff.attrBonus[k];
+  });
+
   return { bonus, initDiceBonus, reflexSources, augArmor, augSoak, cyberPhysBoxes, socialLimitBonus, socialDiceBonus };
 }
 
@@ -2217,11 +2306,12 @@ function getAttrTotal(key) {
   if (key === 'EDG') return Number(charState.attributes.EDG) || 1;
   const base = Number(charState.attributes[key]) || 1;
   const aug = getAttrAugBreakdown(key).cappedTotal;
+  const spellPen = getSustainedSpellEffects().attrPenalty[key] || 0;
   let encPen = 0;
   if (key === 'AGI' || key === 'REA') {
     encPen = getArmorEncumbrance().penalty;
   }
-  return Math.max(1, base + aug - encPen);
+  return Math.max(1, base + aug - encPen - spellPen);
 }
 
 function getAttrMax(key) {
@@ -2566,7 +2656,26 @@ function migrateCharacterState(c) {
   }
 
   if (!Array.isArray(merged.boughtOffQualities)) merged.boughtOffQualities = [];
-  if (!Array.isArray(merged.sustainedSpells)) merged.sustainedSpells = [];
+  if (!Array.isArray(merged.sustainedSpells)) {
+    merged.sustainedSpells = [];
+  } else {
+    merged.sustainedSpells = merged.sustainedSpells
+      .map(item => {
+        if (typeof item === 'string') return { name: item, force: 1, hits: 0, applyToSelf: !/^Decrease /i.test(item), target: '' };
+        if (item && typeof item === 'object' && item.name) {
+          const nm = String(item.name);
+          return {
+            name: nm,
+            force: Math.max(1, parseInt(item.force, 10) || 1),
+            hits: Math.max(0, parseInt(item.hits, 10) || 0),
+            applyToSelf: item.applyToSelf !== undefined ? !!item.applyToSelf : !/^Decrease /i.test(nm),
+            target: item.target ? String(item.target) : ''
+          };
+        }
+        return null;
+      })
+      .filter(Boolean);
+  }
   if (merged.currentEdge !== null && merged.currentEdge !== undefined) {
     const maxE = Number(merged.attributes && merged.attributes.EDG) || 1;
     merged.currentEdge = Math.max(0, Math.min(maxE, Number(merged.currentEdge) || 0));
@@ -2871,7 +2980,14 @@ function calcDerivedStats() {
   // SR5 p. 74: High Pain Tolerance does not stack with Pain Resistance adept power
   const painIgnore = Math.max(highPainLvl, painResLvl);
 
-  const initDice = Math.min(5, 1 + autoB.initDiceBonus + (Number(charState.bonusInitDice) || 0));
+  const sustEff = getSustainedSpellEffects();
+  // Increase Reflexes does not stack with Wired Reflexes / Synaptic Booster / Improved Reflexes
+  const spellInitApplied = (autoB.initDiceBonus === 0 && (sustEff.initBase > 0 || sustEff.initDice > 0));
+  const effSpellInitBase = spellInitApplied ? sustEff.initBase : 0;
+  const effSpellInitDice = spellInitApplied ? sustEff.initDice : 0;
+
+  const initBase = REA + INT + effSpellInitBase;
+  const initDice = Math.min(5, 1 + autoB.initDiceBonus + effSpellInitDice + (Number(charState.bonusInitDice) || 0));
 
   const physLimit = Math.ceil((STR * 2 + BOD + REA) / 3) + physLimBonus;
   const mentLimit = Math.ceil((LOG * 2 + INT + WIL) / 3) + mentLimBonus;
@@ -2887,7 +3003,7 @@ function calcDerivedStats() {
   const effStun = Math.max(0, (charState.condition.stun || 0) - painIgnore);
   const woundMod = -(Math.floor(effPhys / step) + Math.floor(effStun / step));
 
-  // Equipped Armor (highest base armor + addons + dermal/orthoskin/mystic)
+  // Equipped Armor (highest base armor + addons + dermal/orthoskin/mystic + Armor spell)
   let baseArmor = 0;
   let addonArmor = 0;
   charState.gear.forEach(g => {
@@ -2897,9 +3013,9 @@ function calcDerivedStats() {
       else baseArmor = Math.max(baseArmor, a);
     }
   });
-  const totalArmor = baseArmor + addonArmor + meta.dermalArmor + autoB.augArmor + mysticArmorLvl;
+  const totalArmor = baseArmor + addonArmor + meta.dermalArmor + autoB.augArmor + mysticArmorLvl + sustEff.armor;
 
-  const defense = REA + INT + combatSenseLvl + (Number(charState.bonusDefense) || 0);
+  const defense = REA + INT + combatSenseLvl + sustEff.defense + (Number(charState.bonusDefense) || 0);
   const fullDefense = defense + WIL;
   const soak = BOD + totalArmor + autoB.augSoak + (hasToughness ? 1 : 0) + (Number(charState.bonusSoak) || 0);
 
@@ -2928,7 +3044,10 @@ function calcDerivedStats() {
   return {
     ESS, effMAG, effRES,
     physLimit, mentLimit, socLimit,
-    initBase: REA + INT, initDice,
+    initBase, initDice,
+    spellArmor: sustEff.armor, spellDefense: sustEff.defense,
+    spellInitBase: effSpellInitBase, spellInitDice: effSpellInitDice,
+    spellInitBlocked: (autoB.initDiceBonus > 0 && (sustEff.initBase > 0 || sustEff.initDice > 0)),
     astralInit: (INT * 2) + ' + 2D6',
     physBoxes, stunBoxes, overflow, woundMod, painIgnore, woundStep: step,
     composure: CHA + WIL,
@@ -3014,22 +3133,307 @@ function refreshEdge() {
   renderAll();
 }
 
-function getSustainedInfo() {
-  const raw = Array.isArray(charState.sustainedSpells) ? charState.sustainedSpells : [];
-  const valid = raw.filter(name => charState.spells.some(s => s.name === name && s.dur === 'S'));
-  const fcQ = charState.qualities.find(q => q.name === 'Focused Concentration');
-  const fcRating = fcQ ? (Number(fcQ.rating) || 1) : 0;
-  const freeSlots = fcRating > 0 ? 1 : 0;
-  const penalized = Math.max(0, valid.length - freeSlots);
-  return { list: valid, count: valid.length, fcRating, freeSlots, penalized, penalty: penalized * -2 };
+function calcSpellDrainForForce(drainFormula, force) {
+  const f = Math.max(1, Number(force) || 1);
+  const m = String(drainFormula || 'F').match(/F\s*([+-]\s*\d+)?/i);
+  const mod = (m && m[1]) ? parseInt(m[1].replace(/\s+/g, ''), 10) : 0;
+  return Math.max(2, f + mod);
 }
 
-function toggleSustainedSpell(spellName) {
+function getSustainedSlots() {
+  const slots = [];
+  const fcQ = charState.qualities.find(q => q.name === 'Focused Concentration');
+  const fcRating = fcQ ? (Number(fcQ.rating) || 1) : 0;
+  if (fcRating > 0) {
+    slots.push({ label: `Focused Conc. R${fcRating}`, maxForce: fcRating, kind: 'fc' });
+  }
+  charState.gear.forEach(g => {
+    if (g.cat === 'Magical' && g.sub === 'Focus' && g.bonded && /sustaining focus/i.test(g.name || '')) {
+      const fMatch = (g.name || '').match(/Force\s*(\d+)/i);
+      const maxF = Number(g.rating) || (fMatch ? parseInt(fMatch[1], 10) : 2);
+      const qty = Math.max(1, Number(g.qty) || 1);
+      for (let i = 0; i < qty; i++) {
+        slots.push({ label: `Sust. Focus F${maxF}`, maxForce: maxF, kind: 'focus' });
+      }
+    }
+  });
+  slots.sort((a, b) => a.maxForce - b.maxForce);
+  return { slots, fcRating };
+}
+
+function getSpellEffectKind(spellName) {
+  if (spellName === 'Armor') return 'armor';
+  if (spellName === 'Combat Sense') return 'defense';
+  if (spellName === 'Increase Reflexes') return 'reflexes';
+  if (spellName === 'Increase [Attribute]') return 'incAttr';
+  if (spellName === 'Decrease [Attribute]') return 'decAttr';
+  return null;
+}
+
+function describeSustainedSpellEffect(name, force, hits, applyToSelf, target) {
+  const h = Math.max(0, Number(hits) || 0);
+  const f = Math.max(1, Number(force) || 1);
+  const kind = getSpellEffectKind(name);
+  if (!kind) {
+    if (name === 'Physical Barrier' && h > 0) return `Arm ${f} / Struct ${h}`;
+    if (name === 'Mana Barrier' && h > 0) return `Rating ${h}`;
+    if (name === 'Levitate' && h > 0) return `${h * 200}kg, ${f}m/t`;
+    if (name === 'Magic Fingers' && h > 0) return `STR/AGI ${h}`;
+    return '';
+  }
+  if (!applyToSelf) return 'On ally/other';
+  if (h <= 0) return '0 hits (no bonus)';
+  if (kind === 'armor') return `+${h} Armor`;
+  if (kind === 'defense') return `+${h} Defense`;
+  if (kind === 'reflexes') {
+    const dice = Math.min(4, Math.floor(h / 2));
+    return `+${h} Init${dice > 0 ? `, +${dice}D6` : ''}`;
+  }
+  if (kind === 'incAttr') return `+${Math.min(4, h)} ${target || 'AGI'}`;
+  if (kind === 'decAttr') return `-${h} ${target || 'AGI'}`;
+  return '';
+}
+
+function getSustainedSpellEffects() {
+  const eff = {
+    armor: 0,
+    defense: 0,
+    initBase: 0,
+    initDice: 0,
+    attrBonus: {},
+    attrPenalty: {}
+  };
+  const raw = Array.isArray(charState.sustainedSpells) ? charState.sustainedSpells : [];
+  raw.forEach(item => {
+    if (!item || typeof item !== 'object' || !item.name) return;
+    if (!charState.spells.some(s => s.name === item.name && s.dur === 'S')) return;
+    const h = Math.max(0, parseInt(item.hits, 10) || 0);
+    if (h <= 0) return;
+    const apply = item.applyToSelf !== undefined ? !!item.applyToSelf : !/^Decrease /i.test(item.name);
+    if (!apply) return;
+
+    const kind = getSpellEffectKind(item.name);
+    if (kind === 'armor') {
+      eff.armor += h;
+    } else if (kind === 'defense') {
+      eff.defense += h;
+    } else if (kind === 'reflexes') {
+      eff.initBase = Math.max(eff.initBase, h);
+      eff.initDice = Math.max(eff.initDice, Math.min(4, Math.floor(h / 2)));
+    } else if (kind === 'incAttr') {
+      const t = item.target || 'AGI';
+      eff.attrBonus[t] = (eff.attrBonus[t] || 0) + h;
+    } else if (kind === 'decAttr') {
+      const t = item.target || 'AGI';
+      eff.attrPenalty[t] = (eff.attrPenalty[t] || 0) + h;
+    }
+  });
+  return eff;
+}
+
+function getSustainedInfo() {
+  const raw = Array.isArray(charState.sustainedSpells) ? charState.sustainedSpells : [];
+  const entries = [];
+  const seen = new Set();
+  raw.forEach(item => {
+    const name = (typeof item === 'string') ? item : (item && item.name ? String(item.name) : '');
+    if (!name || seen.has(name)) return;
+    if (!charState.spells.some(s => s.name === name && s.dur === 'S')) return;
+    seen.add(name);
+    const force = (typeof item === 'object' && item && item.force) ? Math.max(1, parseInt(item.force, 10) || 1) : 1;
+    const hits = (typeof item === 'object' && item && item.hits !== undefined) ? Math.max(0, parseInt(item.hits, 10) || 0) : 0;
+    const applyToSelf = (typeof item === 'object' && item && item.applyToSelf !== undefined) ? !!item.applyToSelf : !/^Decrease /i.test(name);
+    const target = (typeof item === 'object' && item && item.target) ? String(item.target) : '';
+    const effectLabel = describeSustainedSpellEffect(name, force, hits, applyToSelf, target);
+    entries.push({ name, force, hits, applyToSelf, target, effectLabel, coveredBy: null });
+  });
+
+  const { slots, fcRating } = getSustainedSlots();
+  // Optimal capacity matching: smallest slot takes the highest-Force eligible spell <= slot.maxForce
+  slots.forEach(slot => {
+    let bestIdx = -1;
+    entries.forEach((entry, idx) => {
+      if (entry.coveredBy) return;
+      if (entry.force <= slot.maxForce) {
+        if (bestIdx === -1 || entry.force > entries[bestIdx].force) bestIdx = idx;
+      }
+    });
+    if (bestIdx !== -1) {
+      entries[bestIdx].coveredBy = slot.label;
+    }
+  });
+
+  const byName = {};
+  entries.forEach(e => { byName[e.name] = e; });
+  const coveredCount = entries.filter(e => !!e.coveredBy).length;
+  const penalized = entries.length - coveredCount;
+
+  return {
+    list: entries.map(e => e.name),
+    entries,
+    byName,
+    count: entries.length,
+    fcRating,
+    slots,
+    freeSlots: slots.length,
+    coveredCount,
+    penalized,
+    penalty: penalized * -2
+  };
+}
+
+let sustainModalState = null;
+
+function renderSustainModalControls() {
+  if (!sustainModalState) return;
+  const { spell, force, hits, applyToSelf, target, existing } = sustainModalState;
+  const effMAG = Math.max(1, getEffectiveMagicOrRes('MAG') || 1);
+  const maxForce = Math.max(6, effMAG * 2);
+
+  const btns = [];
+  for (let f = 1; f <= maxForce; f++) {
+    const dv = calcSpellDrainForForce(spell.drain, f);
+    const isOver = f > effMAG;
+    const isSelected = force === f;
+    const drainLbl = `${dv}${isOver ? 'P' : 'S'}`;
+    btns.push(`<button type="button" class="force-btn ${isSelected ? 'selected' : ''} ${isOver ? 'overcast' : ''}" onclick="selectSustainModalForce(${f})">
+      <span class="f-num">F${f}</span>
+      <span class="f-sub">DV ${drainLbl}</span>
+    </button>`);
+  }
+  document.getElementById('sustain-force-grid').innerHTML = btns.join('');
+
+  const hitsInput = document.getElementById('sustain-hits-input');
+  if (hitsInput && String(hitsInput.value) !== String(hits)) hitsInput.value = hits;
+
+  const kind = getSpellEffectKind(spell.name);
+  const targetRow = document.getElementById('sustain-target-row');
+  const selfRow = document.getElementById('sustain-self-row');
+  if (kind === 'incAttr' || kind === 'decAttr') {
+    targetRow.style.display = 'flex';
+    document.getElementById('sustain-target-select').value = target || 'AGI';
+  } else {
+    targetRow.style.display = 'none';
+  }
+  if (kind) {
+    selfRow.style.display = 'flex';
+    document.getElementById('sustain-self-checkbox').checked = !!applyToSelf;
+  } else {
+    selfRow.style.display = 'none';
+  }
+
+  // Simulate whether the chosen Force is covered by a free slot
+  const { slots } = getSustainedSlots();
+  const canCover = slots.some(sl => force <= sl.maxForce);
+  const slotText = canCover ? 'Free slot eligible' : '-2 dice penalty';
+  const effText = describeSustainedSpellEffect(spell.name, force, hits, applyToSelf, target);
+  const dvNow = calcSpellDrainForForce(spell.drain, force);
+  const dvType = force > effMAG ? 'P' : 'S';
+  document.getElementById('sustain-modal-preview').innerHTML = `
+    <span><strong>F${force}</strong> (DV ${dvNow}${dvType}) • <strong>${hits}</strong> hit${hits === 1 ? '' : 's'}${effText ? ` → <strong style="color:var(--emerald)">${esc(effText)}</strong>` : ''}</span>
+    <span class="mono" style="color:${canCover ? 'var(--emerald)' : 'var(--rose)'};white-space:nowrap;">${slotText}</span>
+  `;
+
+  document.getElementById('sustain-save-btn').textContent = existing ? 'Update Sustained Spell' : 'Sustain Spell';
+}
+
+function openSustainModal(spellName) {
+  const spell = charState.spells.find(s => s.name === spellName && s.dur === 'S');
+  if (!spell) return;
+
+  const effMAG = Math.max(1, getEffectiveMagicOrRes('MAG') || 1);
+  const sustain = getSustainedInfo();
+  const existing = sustain.byName[spellName] || null;
+  const defaultForce = existing ? existing.force : (sustain.fcRating > 0 ? Math.min(effMAG, sustain.fcRating) : Math.min(effMAG, 3));
+  const defaultHits = existing ? existing.hits : 0;
+  const defaultSelf = existing ? existing.applyToSelf : !/^Decrease /i.test(spellName);
+  const defaultTarget = existing && existing.target ? existing.target : 'AGI';
+
+  sustainModalState = {
+    spell,
+    existing,
+    force: defaultForce,
+    hits: defaultHits,
+    applyToSelf: defaultSelf,
+    target: defaultTarget
+  };
+
+  document.getElementById('sustain-modal-title').textContent = `Sustain: ${spell.name}`;
+
+  const slotSummary = sustain.slots.length > 0
+    ? `Free sustain slots: <strong>${sustain.slots.map(sl => esc(sl.label)).join(', ')}</strong>. Forces above slot rating still incur <strong>-2 dice</strong>.`
+    : `No Focused Concentration or bonded Sustaining Focus — sustaining incurs <strong>-2 dice</strong> per active spell.`;
+  document.getElementById('sustain-modal-info').innerHTML =
+    `Drain Formula: <strong class="mono">${esc(spell.drain || 'F')}</strong> • Magic: <strong class="mono">${effMAG}</strong> (Overcast > F${effMAG} = Physical Drain)<div style="margin-top:4px;">${slotSummary}</div>`;
+
+  document.getElementById('sustain-drop-btn').style.display = existing ? '' : 'none';
+  renderSustainModalControls();
+  document.getElementById('sustain-spell-modal').classList.add('open');
+}
+
+function selectSustainModalForce(f) {
+  if (!sustainModalState) return;
+  sustainModalState.force = Math.max(1, parseInt(f, 10) || 1);
+  renderSustainModalControls();
+}
+
+function setSustainModalHits(val) {
+  if (!sustainModalState) return;
+  sustainModalState.hits = Math.max(0, parseInt(val, 10) || 0);
+  renderSustainModalControls();
+}
+
+function stepSustainModalHits(delta) {
+  if (!sustainModalState) return;
+  sustainModalState.hits = Math.max(0, (sustainModalState.hits || 0) + delta);
+  renderSustainModalControls();
+}
+
+function setSustainModalTarget(val) {
+  if (!sustainModalState) return;
+  sustainModalState.target = val;
+  renderSustainModalControls();
+}
+
+function setSustainModalSelf(checked) {
+  if (!sustainModalState) return;
+  sustainModalState.applyToSelf = !!checked;
+  renderSustainModalControls();
+}
+
+function closeSustainModal() {
+  document.getElementById('sustain-spell-modal').classList.remove('open');
+  sustainModalState = null;
+}
+
+function confirmSustainModal() {
+  if (!sustainModalState) return;
+  const { spell, force, hits, applyToSelf, target } = sustainModalState;
   if (!Array.isArray(charState.sustainedSpells)) charState.sustainedSpells = [];
-  const idx = charState.sustainedSpells.indexOf(spellName);
-  if (idx >= 0) charState.sustainedSpells.splice(idx, 1);
-  else charState.sustainedSpells.push(spellName);
+  const entry = {
+    name: spell.name,
+    force: Math.max(1, parseInt(force, 10) || 1),
+    hits: Math.max(0, parseInt(hits, 10) || 0),
+    applyToSelf: !!applyToSelf,
+    target: target || ''
+  };
+  const idx = charState.sustainedSpells.findIndex(item => (typeof item === 'string' ? item : item && item.name) === spell.name);
+  if (idx >= 0) charState.sustainedSpells[idx] = entry;
+  else charState.sustainedSpells.push(entry);
+  closeSustainModal();
   renderAll();
+}
+
+function dropSustainedSpell(spellName) {
+  if (!Array.isArray(charState.sustainedSpells)) return;
+  charState.sustainedSpells = charState.sustainedSpells.filter(item => (typeof item === 'string' ? item : item && item.name) !== spellName);
+  renderAll();
+}
+
+function dropCurrentModalSpell() {
+  const name = sustainModalState && sustainModalState.spell ? sustainModalState.spell.name : null;
+  closeSustainModal();
+  if (name) dropSustainedSpell(name);
 }
 
 function getSkillDicePool(skillName, applyWound = false, applySustain = false) {
@@ -3529,8 +3933,9 @@ function openInitModal() {
   const sustain = getSustainedInfo();
   document.getElementById('init-modal-body').innerHTML = `
     <div class="kv-row total"><span>Physical Initiative</span><span class="mono" style="color:var(--cyan);font-size:15px;">${d.initBase} + ${d.initDice}D6</span></div>
-    <div class="kv-row"><span>Base Score (REA ${getAttrTotal('REA')} + INT ${getAttrTotal('INT')})</span><span class="mono">${d.initBase}</span></div>
-    <div class="kv-row"><span>Initiative Dice (1 base${autoB.initDiceBonus ? ' + ' + autoB.initDiceBonus + ' aug/adept' : ''}${charState.bonusInitDice ? ' + ' + charState.bonusInitDice + ' misc' : ''})</span><span class="mono">${d.initDice}D6</span></div>
+    <div class="kv-row"><span>Base Score (REA ${getAttrTotal('REA')} + INT ${getAttrTotal('INT')}${d.spellInitBase ? ' + ' + d.spellInitBase + ' spell' : ''})</span><span class="mono">${d.initBase}</span></div>
+    <div class="kv-row"><span>Initiative Dice (1 base${autoB.initDiceBonus ? ' + ' + autoB.initDiceBonus + ' aug/adept' : ''}${d.spellInitDice ? ' + ' + d.spellInitDice + ' spell' : ''}${charState.bonusInitDice ? ' + ' + charState.bonusInitDice + ' misc' : ''})</span><span class="mono">${d.initDice}D6</span></div>
+    ${d.spellInitBlocked ? '<div class="val-item" style="margin:2px 0;">Increase Reflexes does not stack with Wired Reflexes / Synaptic Booster / Improved Reflexes.</div>' : ''}
     ${mOpt.attr === 'MAG' ? `<div class="kv-row"><span>Astral Initiative (INT × 2)</span><span class="mono" style="color:var(--violet)">${d.astralInit}</span></div>` : ''}
     ${d.livingPersona ? `<div class="kv-row"><span>Matrix VR — Living Persona</span><span class="mono">${d.livingPersona.coldInit} (Cold) / ${d.livingPersona.hotInit} (Hot)</span></div>` : ''}
     ${d.deckMatrixInit ? `<div class="kv-row"><span>Matrix VR — ${esc(d.deckMatrixInit.deckName)}</span><span class="mono">${d.deckMatrixInit.cold} (Cold) / ${d.deckMatrixInit.hot} (Hot)</span></div>` : ''}
@@ -6593,9 +6998,9 @@ function renderFullSheetTab() {
             <tbody>
               <tr><td>Initiative</td><td class="mono right"><strong>${d.initBase} + ${d.initDice}D6</strong></td></tr>
               <tr><td>Physical / Mental / Social Limit</td><td class="mono right"><strong>${d.physLimit} / ${d.mentLimit} / ${d.socLimit}</strong></td></tr>
-              <tr><td>Standard Defense</td><td class="mono right"><strong>${d.defense} dice</strong></td></tr>
+              <tr><td>Standard Defense${d.spellDefense ? ` <span class="badge violet">+${d.spellDefense} Spell</span>` : ''}</td><td class="mono right"><strong>${d.defense} dice</strong></td></tr>
               <tr><td>Full Defense (-10 Init)</td><td class="mono right"><strong>${d.fullDefense} dice</strong></td></tr>
-              <tr><td>Damage Soak (Armor ${d.totalArmor})</td><td class="mono right"><strong>${d.soak} dice</strong></td></tr>
+              <tr><td>Damage Soak (Armor ${d.totalArmor}${d.spellArmor ? `, +${d.spellArmor} Spell` : ''})</td><td class="mono right"><strong>${d.soak} dice</strong></td></tr>
               <tr><td>Composure / Judge / Memory</td><td class="mono right"><strong>${d.composure} / ${d.judgeIntentions} / ${d.memory}</strong></td></tr>
               <tr><td>Movement (Walk / Run)</td><td class="mono right"><strong>${d.walk}m / ${d.run}m</strong></td></tr>
               ${mOpt.attr==='MAG'?`<tr><td>Astral Initiative</td><td class="mono right"><strong>${d.astralInit}</strong></td></tr>`:''}
@@ -6746,19 +7151,34 @@ function renderFullSheetTab() {
           </div>
           <button class="sm no-print" onclick="openEditDrawer('magic')">Edit Magic</button>
         </div>
-        ${sustain.count > 0 ? `<div class="banner-info" style="margin-bottom:8px;">Sustaining <strong>${sustain.count}</strong> spell${sustain.count>1?'s':''}${sustain.fcRating>0?` (1 covered by Focused Conc. R${sustain.fcRating})`:''} → <strong>${sustain.penalty} dice</strong> active penalty.</div>` : ''}
+        ${sustain.count > 0 ? (() => {
+          const covNote = sustain.coveredCount > 0
+            ? ` (${sustain.coveredCount} covered)`
+            : (sustain.fcRating > 0 ? ` (Focused Conc. R${sustain.fcRating} only covers ≤ F${sustain.fcRating})` : '');
+          return `<div class="${sustain.penalty < 0 ? 'banner-warn' : 'banner-info'}" style="margin-bottom:8px;">Sustaining <strong>${sustain.count}</strong> spell${sustain.count>1?'s':''}${covNote} → <strong>${sustain.penalty} dice</strong> active penalty.</div>`;
+        })() : ''}
         <div class="table-wrap">
           <table>
             <thead><tr><th>Spell</th><th class="center">Type</th><th class="center">Range</th><th class="center">Drain</th><th class="center">Duration</th></tr></thead>
             <tbody>
               ${charState.spells.length === 0 ? '<tr><td colspan="5" class="center" style="color:var(--text-dim)">No spells selected.</td></tr>' :
                 charState.spells.map(s => {
-                  const isSust = sustain.list.includes(s.name);
+                  const sustEntry = sustain.byName[s.name] || null;
+                  const hitsPart = (sustEntry && sustEntry.hits > 0) ? ` • ${sustEntry.hits}h` : '';
+                  const statusBadge = sustEntry
+                    ? (sustEntry.coveredBy
+                        ? ` <span class="badge emerald" title="Covered by ${esc(sustEntry.coveredBy)}">F${sustEntry.force}${hitsPart} Free</span>`
+                        : ` <span class="badge rose" title="Sustaining penalty (-2 dice)">F${sustEntry.force}${hitsPart} -2d</span>`)
+                      + (sustEntry.effectLabel && sustEntry.effectLabel !== '0 hits (no bonus)'
+                        ? ` <span class="badge cyan">${esc(sustEntry.effectLabel)}</span>` : '')
+                    : '';
                   const durCell = s.dur === 'S'
-                    ? `<button type="button" class="sustain-btn no-print ${isSust?'active':''}" onclick="toggleSustainedSpell('${s.name.replace(/'/g,"\\'")}')">${isSust?'Sustaining':'Sustain'}</button><span class="print-only">Sustained</span>`
+                    ? (sustEntry
+                        ? `<span class="sustain-grp no-print"><button type="button" class="sustain-btn active" title="Edit Force / Hits" onclick="openSustainModal('${s.name.replace(/'/g,"\\'")}')">F${sustEntry.force}${sustEntry.hits>0?'/'+sustEntry.hits+'h':''}</button><button type="button" class="sustain-btn" title="Drop sustained spell" onclick="dropSustainedSpell('${s.name.replace(/'/g,"\\'")}')">×</button></span><span class="print-only">Sustained (F${sustEntry.force}${hitsPart})</span>`
+                        : `<button type="button" class="sustain-btn no-print" onclick="openSustainModal('${s.name.replace(/'/g,"\\'")}')">Sustain</button><span class="print-only">Sustained</span>`)
                     : (s.dur === 'I' ? 'Instant' : (s.dur === 'P' ? 'Perm' : esc(s.dur || '—')));
                   return `<tr>
-                    <td><strong>${esc(s.name)}</strong>${isSust?' <span class="badge violet">Active</span>':''}</td>
+                    <td><strong>${esc(s.name)}</strong>${statusBadge}</td>
                     <td class="mono center">${esc(s.type || '—')}</td>
                     <td class="mono center" style="white-space:nowrap;">${esc(s.range || '—')}</td>
                     <td class="mono center" style="white-space:nowrap;">${esc(s.drain || '—')}</td>
