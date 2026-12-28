@@ -1061,6 +1061,10 @@
     color: var(--text-dim);
     margin-left: 2px;
   }
+  .attr-tile .at-base.pre {
+    margin-left: 0;
+    margin-right: 3px;
+  }
   .attr-tile.aug { border-color: rgba(34, 211, 238, 0.45); }
   .attr-tile.aug .at-val { color: var(--cyan); }
   .attr-tile.debuff { border-color: rgba(244, 63, 94, 0.5); }
@@ -1294,8 +1298,29 @@
   }
   @media print {
     .drawer-backdrop { display: none !important; }
-    .edge-pip { width: 20px !important; height: 20px !important; font-size: 9px !important; border-radius: 4px !important; border: 1px solid #333 !important; color: #333 !important; background: #fff !important; }
-    .edge-pip.filled { background: #333 !important; color: #fff !important; }
+    .edge-pip, .edge-pip.filled {
+      width: 20px !important;
+      height: 20px !important;
+      font-size: 9px !important;
+      border-radius: 4px !important;
+      border: 1px solid #333 !important;
+      color: transparent !important;
+      background: #fff !important;
+    }
+    .ammo-badge, .ammo-badge.empty {
+      background: #fff !important;
+      color: #000 !important;
+      border: 1px solid #777 !important;
+      font-size: 9px !important;
+      padding: 1px 5px !important;
+    }
+    .ammo-print-blank {
+      display: inline-block;
+      width: 22px;
+      border-bottom: 1px solid #333;
+      margin: 0 2px;
+      vertical-align: baseline;
+    }
     .attr-tile, .combat-tile, .mini-pill {
       background: #f8f8f8 !important;
       border: 1px solid #999 !important;
@@ -6625,7 +6650,7 @@ function renderWeaponAmmoBadge(weapon, loadedAmmo) {
   return `<span class="ammo-badge${emptyCls}" onclick="event.stopPropagation()">
     <span>${loadedAmmo ? 'Ammo: ' + ammoLabel : 'Ammo'}</span>
     <button type="button" class="ammo-ctr-btn no-print" title="Fire 1 round" ${curA <= 0 ? 'disabled' : ''} onclick="stepWeaponAmmo('${weapon.id}', -1)">−</button>
-    <span>${curA}/${maxA}</span>
+    <span class="no-print">${curA}/${maxA}</span><span class="print-only"><span class="ammo-print-blank"></span>/${maxA}</span>
     <button type="button" class="ammo-ctr-btn no-print" title="Add 1 round" ${curA >= maxA ? 'disabled' : ''} onclick="stepWeaponAmmo('${weapon.id}', 1)">+</button>
     <button type="button" class="ammo-ctr-btn no-print" title="${res === 0 ? 'No reserve ammo left' : 'Reload from reserve'}" ${canReload ? '' : 'disabled'} onclick="reloadWeaponAmmo('${weapon.id}')">↻</button>
     ${resSpan}
@@ -7505,10 +7530,10 @@ function renderFullSheetTab() {
               const base = Number(charState.attributes[a.key]) || 1;
               const tot = getAttrTotal(a.key);
               const cls = tot > base ? 'aug' : (tot < base ? 'debuff' : '');
-              const baseSpan = tot !== base ? `<span class="at-base">(${base})</span>` : '';
+              const baseSpan = tot !== base ? `<span class="at-base pre">(${base})</span>` : '';
               return `<div class="attr-tile ${cls}" title="${a.name}: Base ${base}${tot!==base?' / Active '+tot:''}">
                 <span class="at-code">${a.key}</span>
-                <span class="at-val">${tot}${baseSpan}</span>
+                <span class="at-val">${baseSpan}${tot}</span>
               </div>`;
             };
             const physAttrs = CORE_ATTRS.filter(a => a.type === 'Physical');
@@ -7517,12 +7542,12 @@ function renderFullSheetTab() {
             const special3Tile = mOpt.attr === 'MAG'
               ? `<div class="attr-tile mag" title="Magic: Effective ${d.effMAG} (Base ${charState.attributes.MAG})">
                   <span class="at-code">MAG</span>
-                  <span class="at-val">${d.effMAG}${d.effMAG !== charState.attributes.MAG ? `<span class="at-base">(${charState.attributes.MAG})</span>` : ''}</span>
+                  <span class="at-val">${d.effMAG !== charState.attributes.MAG ? `<span class="at-base pre">(${charState.attributes.MAG})</span>` : ''}${d.effMAG}</span>
                 </div>`
               : (mOpt.attr === 'RES'
                 ? `<div class="attr-tile mag" title="Resonance: Effective ${d.effRES} (Base ${charState.attributes.RES})">
                     <span class="at-code">RES</span>
-                    <span class="at-val">${d.effRES}${d.effRES !== charState.attributes.RES ? `<span class="at-base">(${charState.attributes.RES})</span>` : ''}</span>
+                    <span class="at-val">${d.effRES !== charState.attributes.RES ? `<span class="at-base pre">(${charState.attributes.RES})</span>` : ''}${d.effRES}</span>
                   </div>`
                 : '');
             return `
