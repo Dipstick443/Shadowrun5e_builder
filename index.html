@@ -1010,6 +1010,157 @@
   .force-btn .f-num { font-family: var(--mono); font-weight: 700; font-size: 14px; }
   .force-btn .f-sub { font-family: var(--mono); font-size: 10px; color: var(--text-muted); margin-top: 2px; }
 
+  /* v21 Scannable Attribute Tiles & Combat Bar */
+  .attr-group-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    margin: 7px 0 4px;
+  }
+  .attr-group-lbl:first-of-type { margin-top: 0; }
+  .attr-tile-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .attr-tile-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .attr-tile-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .attr-tile {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 4px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+  }
+  .attr-tile .at-code {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .attr-tile .at-val {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.15;
+    margin-top: 2px;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .attr-tile .at-base {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-dim);
+    margin-left: 2px;
+  }
+  .attr-tile.aug { border-color: rgba(34, 211, 238, 0.45); }
+  .attr-tile.aug .at-val { color: var(--cyan); }
+  .attr-tile.debuff { border-color: rgba(244, 63, 94, 0.5); }
+  .attr-tile.debuff .at-val { color: #fda4af; }
+  .attr-tile.ess { border-color: rgba(245, 158, 11, 0.45); }
+  .attr-tile.ess .at-val { color: var(--amber); }
+  .attr-tile.mag { border-color: rgba(167, 139, 250, 0.45); }
+  .attr-tile.mag .at-val { color: var(--violet); }
+  .attr-tile.edg { border-color: rgba(34, 211, 238, 0.3); }
+
+  .combat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .combat-tile {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .combat-tile.span-2 {
+    grid-column: span 2;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+  }
+  .combat-tile .ct-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .combat-tile .ct-val {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1.2;
+    margin-top: 2px;
+  }
+  .combat-tile.span-2 .ct-val { margin-top: 0; }
+  .combat-tile .ct-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    font-family: var(--mono);
+  }
+  .combat-tile.init-tile { border-color: rgba(34, 211, 238, 0.35); }
+  .combat-tile.init-tile .ct-val { color: var(--cyan); }
+  .combat-tile.astral-tile { border-color: rgba(167, 139, 250, 0.4); }
+  .combat-tile.astral-tile .ct-val { color: var(--violet); }
+  .combat-tile.def-tile { border-color: rgba(16, 185, 129, 0.35); }
+  .combat-tile.def-tile .ct-val { color: var(--emerald); }
+
+  .mini-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .mini-pill {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 7px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .mini-pill .mp-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .mini-pill .mp-val {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .derived-sec-tbl td {
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+
   .notes-area {
     width: 100%;
     min-height: 92px;
@@ -1034,6 +1185,15 @@
     .drawer-backdrop { display: none !important; }
     .edge-pip { width: 20px !important; height: 20px !important; font-size: 9px !important; border-radius: 4px !important; border: 1px solid #333 !important; color: #333 !important; background: #fff !important; }
     .edge-pip.filled { background: #333 !important; color: #fff !important; }
+    .attr-tile, .combat-tile, .mini-pill {
+      background: #f8f8f8 !important;
+      border: 1px solid #999 !important;
+      padding: 3px 4px !important;
+      min-height: 0 !important;
+    }
+    .attr-tile .at-val, .combat-tile .ct-val, .mini-pill .mp-val { color: #000 !important; font-size: 12px !important; }
+    .attr-tile .at-code, .attr-tile .at-base, .combat-tile .ct-lbl, .combat-tile .ct-sub, .mini-pill .mp-lbl, .attr-group-lbl { color: #333 !important; font-size: 8.5px !important; }
+    .derived-sec-tbl td { padding: 2px 4px !important; font-size: 9.5px !important; }
     .notes-area { display: none !important; }
     .notes-print { display: block !important; }
     .print-only { display: inline !important; }
@@ -6977,36 +7137,113 @@ function renderFullSheetTab() {
       <div class="grid-3">
         <div>
           <h4 class="card-title" style="font-size:12px;margin-bottom:8px;">Attributes</h4>
-          <table>
-            <tbody>
-              ${CORE_ATTRS.map(a => {
-                const base = charState.attributes[a.key];
-                const tot = getAttrTotal(a.key);
-                return `<tr><td>${a.name} (${a.key})</td><td class="mono right"><strong>${base}${tot!==base?` (${tot})`:''}</strong></td></tr>`;
-              }).join('')}
-              <tr><td>Edge (EDG)</td><td class="mono right"><strong>${curEdge} / ${maxEdge}</strong></td></tr>
-              <tr><td>Essence (ESS)</td><td class="mono right"><strong>${d.ESS.toFixed(2)}</strong></td></tr>
-              ${mOpt.attr==='MAG'?`<tr><td>Magic (MAG)</td><td class="mono right"><strong>${d.effMAG}${d.effMAG !== charState.attributes.MAG ? ` (Base ${charState.attributes.MAG})` : ''}</strong></td></tr>`:''}
-              ${mOpt.attr==='RES'?`<tr><td>Resonance (RES)</td><td class="mono right"><strong>${d.effRES}${d.effRES !== charState.attributes.RES ? ` (Base ${charState.attributes.RES})` : ''}</strong></td></tr>`:''}
-            </tbody>
-          </table>
+          ${(() => {
+            const renderAttrTile = (a) => {
+              const base = Number(charState.attributes[a.key]) || 1;
+              const tot = getAttrTotal(a.key);
+              const cls = tot > base ? 'aug' : (tot < base ? 'debuff' : '');
+              const baseSpan = tot !== base ? `<span class="at-base">(${base})</span>` : '';
+              return `<div class="attr-tile ${cls}" title="${a.name}: Base ${base}${tot!==base?' / Active '+tot:''}">
+                <span class="at-code">${a.key}</span>
+                <span class="at-val">${tot}${baseSpan}</span>
+              </div>`;
+            };
+            const physAttrs = CORE_ATTRS.filter(a => a.type === 'Physical');
+            const mentAttrs = CORE_ATTRS.filter(a => a.type === 'Mental');
+            const hasSpecial3 = (mOpt.attr === 'MAG' || mOpt.attr === 'RES');
+            const special3Tile = mOpt.attr === 'MAG'
+              ? `<div class="attr-tile mag" title="Magic: Effective ${d.effMAG} (Base ${charState.attributes.MAG})">
+                  <span class="at-code">MAG</span>
+                  <span class="at-val">${d.effMAG}${d.effMAG !== charState.attributes.MAG ? `<span class="at-base">(${charState.attributes.MAG})</span>` : ''}</span>
+                </div>`
+              : (mOpt.attr === 'RES'
+                ? `<div class="attr-tile mag" title="Resonance: Effective ${d.effRES} (Base ${charState.attributes.RES})">
+                    <span class="at-code">RES</span>
+                    <span class="at-val">${d.effRES}${d.effRES !== charState.attributes.RES ? `<span class="at-base">(${charState.attributes.RES})</span>` : ''}</span>
+                  </div>`
+                : '');
+            return `
+              <div class="attr-group-lbl">Physical</div>
+              <div class="attr-tile-grid">${physAttrs.map(renderAttrTile).join('')}</div>
+              <div class="attr-group-lbl">Mental</div>
+              <div class="attr-tile-grid">${mentAttrs.map(renderAttrTile).join('')}</div>
+              <div class="attr-group-lbl">Special</div>
+              <div class="attr-tile-grid ${hasSpecial3 ? 'cols-3' : 'cols-2'}">
+                <div class="attr-tile edg" title="Edge: ${curEdge} current / ${maxEdge} max">
+                  <span class="at-code">EDG</span>
+                  <span class="at-val">${curEdge}<span class="at-base">/${maxEdge}</span></span>
+                </div>
+                <div class="attr-tile ess" title="Essence: ${d.ESS.toFixed(2)} / 6.00">
+                  <span class="at-code">ESS</span>
+                  <span class="at-val">${d.ESS.toFixed(2)}</span>
+                </div>
+                ${special3Tile}
+              </div>`;
+          })()}
         </div>
 
         <div>
           <h4 class="card-title" style="font-size:12px;margin-bottom:8px;">Derived Stats &amp; Combat Pools</h4>
-          <table>
+          <div class="combat-grid">
+            ${(() => {
+              const pairAstral = (mOpt.attr === 'MAG');
+              const pairLivingVR = (!pairAstral && !!d.livingPersona);
+              const pairDeckVR = (!pairAstral && !pairLivingVR && !!d.deckMatrixInit);
+              const hasSecondInit = pairAstral || pairLivingVR || pairDeckVR;
+              const initTile = `<div class="combat-tile init-tile ${hasSecondInit ? '' : 'span-2'}">
+                <span class="ct-lbl">Initiative</span>
+                <span class="ct-val">${d.initBase} + ${d.initDice}D6</span>
+              </div>`;
+              let secondInitTile = '';
+              if (pairAstral) {
+                secondInitTile = `<div class="combat-tile astral-tile">
+                  <span class="ct-lbl">Astral Init</span>
+                  <span class="ct-val">${d.astralInit}</span>
+                </div>`;
+              } else if (pairLivingVR) {
+                secondInitTile = `<div class="combat-tile astral-tile">
+                  <span class="ct-lbl">VR Init (Cold)</span>
+                  <span class="ct-val">${d.livingPersona.coldInit}</span>
+                  <span class="ct-sub">Hot: ${d.livingPersona.hotInit}</span>
+                </div>`;
+              } else if (pairDeckVR) {
+                secondInitTile = `<div class="combat-tile astral-tile">
+                  <span class="ct-lbl">Deck VR (Cold)</span>
+                  <span class="ct-val">${d.deckMatrixInit.cold}</span>
+                  <span class="ct-sub">Hot: ${d.deckMatrixInit.hot}</span>
+                </div>`;
+              }
+              return initTile + secondInitTile;
+            })()}
+            <div class="combat-tile def-tile">
+              <span class="ct-lbl"><span>Defense</span>${d.spellDefense ? `<span class="badge violet">+${d.spellDefense} Spell</span>` : ''}</span>
+              <span class="ct-val">${d.defense}</span>
+              <span class="ct-sub">${d.fullDefense} Full (-10 Init)</span>
+            </div>
+            <div class="combat-tile">
+              <span class="ct-lbl"><span>Damage Soak</span>${d.spellArmor ? `<span class="badge violet">+${d.spellArmor} Spell</span>` : ''}</span>
+              <span class="ct-val">${d.soak}</span>
+              <span class="ct-sub">Armor ${d.totalArmor}</span>
+            </div>
+          </div>
+
+          <div class="mini-strip" title="Inherent Limits: Physical / Mental / Social">
+            <div class="mini-pill"><span class="mp-lbl">PHY Lim</span><span class="mp-val">${d.physLimit}</span></div>
+            <div class="mini-pill"><span class="mp-lbl">MEN Lim</span><span class="mp-val">${d.mentLimit}</span></div>
+            <div class="mini-pill"><span class="mp-lbl">SOC Lim</span><span class="mp-val">${d.socLimit}</span></div>
+          </div>
+
+          <div class="mini-strip" title="Mental &amp; Social Resistance Pools: Composure / Judge Intentions / Memory">
+            <div class="mini-pill"><span class="mp-lbl">COMP</span><span class="mp-val">${d.composure}</span></div>
+            <div class="mini-pill"><span class="mp-lbl">JUDGE</span><span class="mp-val">${d.judgeIntentions}</span></div>
+            <div class="mini-pill"><span class="mp-lbl">MEM</span><span class="mp-val">${d.memory}</span></div>
+          </div>
+
+          <table class="derived-sec-tbl">
             <tbody>
-              <tr><td>Initiative</td><td class="mono right"><strong>${d.initBase} + ${d.initDice}D6</strong></td></tr>
-              <tr><td>Physical / Mental / Social Limit</td><td class="mono right"><strong>${d.physLimit} / ${d.mentLimit} / ${d.socLimit}</strong></td></tr>
-              <tr><td>Standard Defense${d.spellDefense ? ` <span class="badge violet">+${d.spellDefense} Spell</span>` : ''}</td><td class="mono right"><strong>${d.defense} dice</strong></td></tr>
-              <tr><td>Full Defense (-10 Init)</td><td class="mono right"><strong>${d.fullDefense} dice</strong></td></tr>
-              <tr><td>Damage Soak (Armor ${d.totalArmor}${d.spellArmor ? `, +${d.spellArmor} Spell` : ''})</td><td class="mono right"><strong>${d.soak} dice</strong></td></tr>
-              <tr><td>Composure / Judge / Memory</td><td class="mono right"><strong>${d.composure} / ${d.judgeIntentions} / ${d.memory}</strong></td></tr>
               <tr><td>Movement (Walk / Run)</td><td class="mono right"><strong>${d.walk}m / ${d.run}m</strong></td></tr>
-              ${mOpt.attr==='MAG'?`<tr><td>Astral Initiative</td><td class="mono right"><strong>${d.astralInit}</strong></td></tr>`:''}
               ${d.livingPersona?`<tr><td>Living Persona (A/S/D/F)</td><td class="mono right"><strong>${d.livingPersona.attack}/${d.livingPersona.sleaze}/${d.livingPersona.dataProcessing}/${d.livingPersona.firewall} (DR ${d.livingPersona.deviceRating})</strong></td></tr>`:''}
-              ${d.livingPersona?`<tr><td>VR Init (Cold / Hot)</td><td class="mono right"><strong>${d.livingPersona.coldInit} / ${d.livingPersona.hotInit}</strong></td></tr>`:''}
-              ${d.deckMatrixInit?`<tr><td>Deck VR Init (Cold / Hot)</td><td class="mono right"><strong>${d.deckMatrixInit.cold} / ${d.deckMatrixInit.hot}</strong></td></tr>`:''}
+              ${(mOpt.attr === 'MAG' && d.deckMatrixInit)?`<tr><td>Deck VR Init (Cold / Hot)</td><td class="mono right"><strong>${d.deckMatrixInit.cold} / ${d.deckMatrixInit.hot}</strong></td></tr>`:''}
               <tr><td>Lifestyle</td><td class="mono right"><strong>${esc(charState.lifestyleKey)} (${fmtNum(getLifestyleCost().total)}¥/mo)</strong></td></tr>
               <tr><td>Reputation (SC / Not / PA)</td><td class="mono right"><strong>${d.streetCred} / ${d.notoriety} / ${d.publicAwareness}</strong></td></tr>
               <tr><td>Karma (Avail / Total)</td><td class="mono right"><strong>${k.available} / ${k.totalEarned}</strong></td></tr>
