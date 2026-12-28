@@ -1161,6 +1161,117 @@
     font-size: 12px;
   }
 
+  /* v22 Full-Width Weapon Cards (Screen) + Compact Print Table */
+  .weapon-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .weapon-cards-grid.single-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .weapon-card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+  }
+  .wc-hdr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .wc-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.25;
+  }
+  .wc-skill {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    margin-left: 4px;
+  }
+  .wc-pool {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--emerald);
+    background: var(--emerald-dim);
+    border: 1px solid rgba(16, 185, 129, 0.35);
+    border-radius: 5px;
+    padding: 2px 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .wc-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .wc-stat {
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 4px 5px;
+    text-align: center;
+    min-width: 0;
+  }
+  .wc-stat-lbl {
+    display: block;
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .wc-stat-val {
+    display: block;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+  }
+  .wc-stat-val.mod { color: var(--cyan); }
+  .wc-ammo-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .wc-ammo-select {
+    flex: 1 1 115px;
+    min-width: 0;
+    padding: 3px 6px !important;
+    font-size: 12px !important;
+    min-height: 28px !important;
+  }
+  .wc-mods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+  }
+  .wc-note {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.35;
+  }
+  .weapons-print-table { display: none; }
+  @media screen and (max-width: 820px) {
+    .weapon-cards-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+
   .notes-area {
     width: 100%;
     min-height: 92px;
@@ -1194,6 +1305,8 @@
     .attr-tile .at-val, .combat-tile .ct-val, .mini-pill .mp-val { color: #000 !important; font-size: 12px !important; }
     .attr-tile .at-code, .attr-tile .at-base, .combat-tile .ct-lbl, .combat-tile .ct-sub, .mini-pill .mp-lbl, .attr-group-lbl { color: #333 !important; font-size: 8.5px !important; }
     .derived-sec-tbl td { padding: 2px 4px !important; font-size: 9.5px !important; }
+    .weapon-cards-grid { display: none !important; }
+    .weapons-print-table { display: block !important; }
     .notes-area { display: none !important; }
     .notes-print { display: block !important; }
     .print-only { display: inline !important; }
@@ -7339,42 +7452,74 @@ function renderFullSheetTab() {
         <span class="card-title">Weapons &amp; Attack Dice Pools</span>
         <button class="sm no-print" onclick="openEditDrawer('gear', 'Firearms')">Edit Weapons &amp; Ammo</button>
       </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Weapon &amp; Attachments</th><th class="center">Attack Pool</th><th class="center">Acc</th><th class="center">DV</th><th class="center">AP</th><th class="center">Mode / RC / Reach</th></tr></thead>
-          <tbody>
-            ${weapons.length === 0 ? '<tr><td colspan="6" class="center" style="color:var(--text-dim)">No weapons owned. Tap Edit Weapons &amp; Ammo to add.</td></tr>' :
-              weapons.map(w => {
-                const ws = getWeaponComputedStats(w, useWound, true);
-                const modeInfo = w.cat === 'Firearms'
-                  ? `${w.mode || '—'}${ws.rcDisplay && ws.rcDisplay !== '—' ? ` / RC ${ws.rcDisplay}` : ''}`
-                  : `Reach ${ws.meleeReach}`;
-                const ammoBadge = renderWeaponAmmoBadge(w, ws.loadedAmmo);
-                const ammoSwapHtml = (w.cat === 'Firearms' && ownedAmmo.length > 0)
-                  ? `<select class="no-print" style="padding:1px 4px;font-size:11px;min-height:24px;max-width:130px;" title="Swap loaded ammo" onchange="quickSwapWeaponAmmo('${w.id}', this.value)">
-                      <option value="">-- Ammo --</option>
-                      ${ownedAmmo.map(a => `<option value="${a.id}" ${ws.loadedAmmo && String(ws.loadedAmmo.id)===String(a.id)?'selected':''}>${esc(a.name)} (${getGearQty(a)})</option>`).join('')}
-                    </select>${ws.loadedAmmo ? `<button type="button" class="sm no-print" style="padding:1px 6px;min-height:24px;font-size:11px;" title="Buy +10 rounds of ${esc(ws.loadedAmmo.name)}" onclick="quickBuyAmmo10('${ws.loadedAmmo.id}')">+10</button>` : ''}`
-                  : '';
-                const modBadges = (ammoBadge || ammoSwapHtml || ws.stdMods.length > 0 || ws.attachedMods.length > 0 || ws.specialTags.length > 0)
-                  ? `<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;">${ammoBadge}${ammoSwapHtml}${ws.stdMods.map(m => `<span class="badge muted" title="Included as standard">Std: ${esc(m)}</span>`).join('')}${ws.attachedMods.map(m => `<span class="badge violet">${esc(m.name)}</span>`).join('')}${ws.specialTags.map(t => `<span class="badge cyan">${esc(t)}</span>`).join('')}</div>`
-                  : '';
-                const noteLine = w.notes ? `<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Note: ${esc(w.notes)}</div>` : '';
-                return `<tr>
+      ${(() => {
+        const weaponRowsData = weapons.map(w => {
+          const ws = getWeaponComputedStats(w, useWound, true);
+          const isFirearm = w.cat === 'Firearms';
+          const modeLabel = isFirearm ? (ws.rcDisplay && ws.rcDisplay !== '—' ? 'Mode / RC' : 'Mode') : 'Reach';
+          const modeInfo = isFirearm
+            ? `${w.mode || '—'}${ws.rcDisplay && ws.rcDisplay !== '—' ? ` / RC ${ws.rcDisplay}` : ''}`
+            : `${ws.meleeReach}`;
+          const printModeInfo = isFirearm ? modeInfo : `Reach ${ws.meleeReach}`;
+          const ammoBadge = renderWeaponAmmoBadge(w, ws.loadedAmmo);
+          const ammoSwapHtml = (isFirearm && ownedAmmo.length > 0)
+            ? `<select class="wc-ammo-select no-print" title="Swap loaded ammo" onchange="quickSwapWeaponAmmo('${w.id}', this.value)">
+                <option value="">-- Ammo --</option>
+                ${ownedAmmo.map(a => `<option value="${a.id}" ${ws.loadedAmmo && String(ws.loadedAmmo.id)===String(a.id)?'selected':''}>${esc(a.name)} (${getGearQty(a)})</option>`).join('')}
+              </select>${ws.loadedAmmo ? `<button type="button" class="sm no-print" style="padding:2px 7px;min-height:28px;font-size:11px;" title="Buy +10 rounds of ${esc(ws.loadedAmmo.name)}" onclick="quickBuyAmmo10('${ws.loadedAmmo.id}')">+10</button>` : ''}`
+            : '';
+          const modPillsHtml = [
+            ...ws.stdMods.map(m => `<span class="badge muted" title="Included as standard">Std: ${esc(m)}</span>`),
+            ...ws.attachedMods.map(m => `<span class="badge violet">${esc(m.name)}</span>`),
+            ...ws.specialTags.map(t => `<span class="badge cyan">${esc(t)}</span>`)
+          ].join('');
+          return { w, ws, modeLabel, modeInfo, printModeInfo, ammoBadge, ammoSwapHtml, modPillsHtml };
+        });
+
+        const cardsHtml = `
+          <div class="weapon-cards-grid ${weaponRowsData.length === 1 ? 'single-col' : ''}">
+            ${weaponRowsData.map(({ w, ws, modeLabel, modeInfo, ammoBadge, ammoSwapHtml, modPillsHtml }) => `
+              <div class="weapon-card">
+                <div class="wc-hdr">
+                  <div class="wc-title">${esc(w.name)}<span class="wc-skill">(${esc(ws.skill)})</span></div>
+                  <div class="wc-pool" title="Attack Dice Pool">${esc(ws.poolText)}${/^\d+$/.test(ws.poolText) ? 'd' : ''}</div>
+                </div>
+                <div class="wc-stats">
+                  <div class="wc-stat"><span class="wc-stat-lbl">Acc</span><span class="wc-stat-val ${ws.accModified?'mod':''}">${esc(ws.accDisplay)}</span></div>
+                  <div class="wc-stat"><span class="wc-stat-lbl">DV</span><span class="wc-stat-val ${ws.dvModified?'mod':''}">${esc(ws.dvDisplay)}</span></div>
+                  <div class="wc-stat"><span class="wc-stat-lbl">AP</span><span class="wc-stat-val ${ws.apModified?'mod':''}">${esc(ws.apDisplay)}</span></div>
+                  <div class="wc-stat"><span class="wc-stat-lbl">${modeLabel}</span><span class="wc-stat-val ${ws.rcModified?'mod':''}">${esc(modeInfo)}</span></div>
+                </div>
+                ${(ammoBadge || ammoSwapHtml) ? `<div class="wc-ammo-row">${ammoBadge}${ammoSwapHtml}</div>` : ''}
+                ${modPillsHtml ? `<div class="wc-mods">${modPillsHtml}</div>` : ''}
+                ${w.notes ? `<div class="wc-note">Note: ${esc(w.notes)}</div>` : ''}
+              </div>
+            `).join('')}
+          </div>`;
+
+        const printTableHtml = `
+          <div class="table-wrap weapons-print-table">
+            <table>
+              <thead><tr><th>Weapon &amp; Attachments</th><th class="center">Attack Pool</th><th class="center">Acc</th><th class="center">DV</th><th class="center">AP</th><th class="center">Mode / RC / Reach</th></tr></thead>
+              <tbody>
+                ${weaponRowsData.map(({ w, ws, printModeInfo, ammoBadge, modPillsHtml }) => `<tr>
                   <td>
-                    <strong>${esc(w.name)}</strong> <span style="font-size:11px;color:var(--text-muted)">(${ws.skill})</span>
-                    ${modBadges}${noteLine}
+                    <strong>${esc(w.name)}</strong> <span style="font-size:11px;color:var(--text-muted)">(${esc(ws.skill)})</span>
+                    ${(ammoBadge || modPillsHtml) ? `<div style="margin-top:2px;display:flex;flex-wrap:wrap;gap:3px;align-items:center;">${ammoBadge}${modPillsHtml}</div>` : ''}
+                    ${w.notes ? `<div style="font-size:10px;color:var(--text-muted);margin-top:1px;">Note: ${esc(w.notes)}</div>` : ''}
                   </td>
-                  <td class="center mono" style="color:var(--emerald);font-weight:700">${esc(ws.poolText)}</td>
-                  <td class="center mono" style="${ws.accModified?'color:var(--cyan);font-weight:700':''}">${esc(ws.accDisplay)}</td>
-                  <td class="center mono" style="${ws.dvModified?'color:var(--cyan);font-weight:700':''}">${esc(ws.dvDisplay)}</td>
-                  <td class="center mono" style="${ws.apModified?'color:var(--cyan);font-weight:700':''}">${esc(ws.apDisplay)}</td>
-                  <td class="center mono" style="${ws.rcModified?'color:var(--cyan);font-weight:700':''}">${esc(modeInfo)}</td>
-                </tr>`;
-              }).join('')}
-          </tbody>
-        </table>
-      </div>
+                  <td class="center mono" style="font-weight:700">${esc(ws.poolText)}</td>
+                  <td class="center mono">${esc(ws.accDisplay)}</td>
+                  <td class="center mono">${esc(ws.dvDisplay)}</td>
+                  <td class="center mono">${esc(ws.apDisplay)}</td>
+                  <td class="center mono">${esc(printModeInfo)}</td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>`;
+
+        return cardsHtml + printTableHtml;
+      })()}
     </div>` : ''}
 
     ${showMagic ? `
