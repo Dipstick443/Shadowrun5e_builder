@@ -7605,6 +7605,7 @@ function renderFullSheetTab() {
           <table class="derived-sec-tbl">
             <tbody>
               <tr><td>Movement (Walk / Run)</td><td class="mono right"><strong>${d.walk}m / ${d.run}m</strong></td></tr>
+              <tr><td>Lift / Carry</td><td class="mono right"><strong>${d.liftKg} / ${d.carryKg}kg (${d.liftCarryPool}d)</strong></td></tr>
               ${d.livingPersona?`<tr><td>Living Persona (A/S/D/F)</td><td class="mono right"><strong>${d.livingPersona.attack}/${d.livingPersona.sleaze}/${d.livingPersona.dataProcessing}/${d.livingPersona.firewall} (DR ${d.livingPersona.deviceRating})</strong></td></tr>`:''}
               ${(mOpt.attr === 'MAG' && d.deckMatrixInit)?`<tr><td>Deck VR Init (Cold / Hot)</td><td class="mono right"><strong>${d.deckMatrixInit.cold} / ${d.deckMatrixInit.hot}</strong></td></tr>`:''}
               <tr><td>Lifestyle</td><td class="mono right"><strong>${esc(charState.lifestyleKey)} (${fmtNum(getLifestyleCost().total)}¥/mo)</strong></td></tr>
