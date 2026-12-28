@@ -986,6 +986,7 @@
     font-size: 13px;
   }
   .notes-print { display: none; white-space: pre-wrap; font-size: 10px; }
+  .print-only { display: none; }
 
   @media screen and (max-width: 720px) {
     .drawer-backdrop { padding: 6px; }
@@ -1003,6 +1004,7 @@
     .edge-pip.filled { background: #333 !important; color: #fff !important; }
     .notes-area { display: none !important; }
     .notes-print { display: block !important; }
+    .print-only { display: inline !important; }
   }
 
   .ledger-row {
@@ -6325,16 +6327,18 @@ function renderNuyenTab() {
     <div class="card">
       <div class="card-header"><span class="card-title">Record New Transaction</span></div>
       <div class="form-row">
-        <div class="field" style="flex:1; min-width:220px;">
+        <div class="field" style="flex:1 1 220px;">
           <label>Short Description</label>
           <input type="text" id="ledger-desc" placeholder="e.g., Job 1 Payout, Starting Cash Roll, Parking Fee">
         </div>
-        <div class="field">
+        <div class="field" style="flex:0 1 140px;">
           <label>Amount (¥)</label>
-          <input type="number" id="ledger-amt" min="1" placeholder="1000" style="width:130px">
+          <input type="number" id="ledger-amt" min="1" placeholder="1000" style="width:100%;">
         </div>
-        <button class="success" onclick="addLedgerEntry(1)">+ Add Income</button>
-        <button class="danger" onclick="addLedgerEntry(-1)">- Add Expense</button>
+        <div style="display:flex;gap:8px;flex:1 1 220px;">
+          <button class="success" style="flex:1;white-space:nowrap;" onclick="addLedgerEntry(1)">+ Add Income</button>
+          <button class="danger" style="flex:1;white-space:nowrap;" onclick="addLedgerEntry(-1)">- Add Expense</button>
+        </div>
       </div>
     </div>
 
@@ -6743,21 +6747,27 @@ function renderFullSheetTab() {
           <button class="sm no-print" onclick="openEditDrawer('magic')">Edit Magic</button>
         </div>
         ${sustain.count > 0 ? `<div class="banner-info" style="margin-bottom:8px;">Sustaining <strong>${sustain.count}</strong> spell${sustain.count>1?'s':''}${sustain.fcRating>0?` (1 covered by Focused Conc. R${sustain.fcRating})`:''} → <strong>${sustain.penalty} dice</strong> active penalty.</div>` : ''}
-        <table>
-          <thead><tr><th>Spell</th><th>Type/Rng/Dur</th><th>Drain</th><th class="right no-print">Sustain</th></tr></thead>
-          <tbody>
-            ${charState.spells.length === 0 ? '<tr><td colspan="4" class="center" style="color:var(--text-dim)">No spells selected.</td></tr>' :
-              charState.spells.map(s => {
-                const isSust = sustain.list.includes(s.name);
-                return `<tr>
-                  <td><strong>${esc(s.name)}</strong>${isSust?' <span class="badge violet">Active</span>':''}</td>
-                  <td class="mono">${s.type}/${s.range}/${s.dur}</td>
-                  <td class="mono">${s.drain}</td>
-                  <td class="right no-print">${s.dur === 'S' ? `<button type="button" class="sustain-btn ${isSust?'active':''}" onclick="toggleSustainedSpell('${s.name.replace(/'/g,"\\'")}')">${isSust?'Sustaining':'Sustain'}</button>` : '—'}</td>
-                </tr>`;
-              }).join('')}
-          </tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Spell</th><th class="center">Type</th><th class="center">Range</th><th class="center">Drain</th><th class="center">Duration</th></tr></thead>
+            <tbody>
+              ${charState.spells.length === 0 ? '<tr><td colspan="5" class="center" style="color:var(--text-dim)">No spells selected.</td></tr>' :
+                charState.spells.map(s => {
+                  const isSust = sustain.list.includes(s.name);
+                  const durCell = s.dur === 'S'
+                    ? `<button type="button" class="sustain-btn no-print ${isSust?'active':''}" onclick="toggleSustainedSpell('${s.name.replace(/'/g,"\\'")}')">${isSust?'Sustaining':'Sustain'}</button><span class="print-only">Sustained</span>`
+                    : (s.dur === 'I' ? 'Instant' : (s.dur === 'P' ? 'Perm' : esc(s.dur || '—')));
+                  return `<tr>
+                    <td><strong>${esc(s.name)}</strong>${isSust?' <span class="badge violet">Active</span>':''}</td>
+                    <td class="mono center">${esc(s.type || '—')}</td>
+                    <td class="mono center" style="white-space:nowrap;">${esc(s.range || '—')}</td>
+                    <td class="mono center" style="white-space:nowrap;">${esc(s.drain || '—')}</td>
+                    <td class="center" style="white-space:nowrap;">${durCell}</td>
+                  </tr>`;
+                }).join('')}
+            </tbody>
+          </table>
+        </div>
       </div>` : ''}
 
       ${(charState.adeptPowers.length > 0 || mOpt.id === 'adept' || mOpt.id === 'mystic_adept') ? `
