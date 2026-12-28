@@ -1696,6 +1696,33 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="adept-power-modal" onclick="if(event.target===this) closeAdeptPowerModal()">
+  <div class="modal-box" style="max-width:440px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong id="adept-modal-title" style="color:var(--violet);font-size:15px;">Activate Adept Power</strong>
+      <button class="sm" onclick="closeAdeptPowerModal()">Close</button>
+    </div>
+    <div id="adept-modal-info" style="font-size:12px;color:var(--text-muted);line-height:1.45;"></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;background:var(--bg-elev);border:1px solid var(--border);border-radius:6px;flex-wrap:wrap;">
+      <div>
+        <div style="font-size:12px;font-weight:700;">Activation Hits</div>
+        <div style="font-size:11px;color:var(--text-muted);">Roll MAG + Power Rating (uncapped)</div>
+      </div>
+      <div class="stepper">
+        <button type="button" onclick="stepAdeptModalHits(-1)">−</button>
+        <input type="number" id="adept-hits-input" min="0" value="1" style="width:62px;text-align:center;min-height:32px;padding:4px;" oninput="setAdeptModalHits(this.value)">
+        <button type="button" onclick="stepAdeptModalHits(1)">+</button>
+      </div>
+    </div>
+    <div id="adept-modal-preview" class="kv-row total" style="margin:0;font-size:12px;"></div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:2px;flex-wrap:wrap;">
+      <button id="adept-save-btn" class="primary" style="flex:1;" onclick="confirmAdeptPowerModal()">Activate Power</button>
+      <button id="adept-drop-btn" class="danger sm" style="display:none;" onclick="dropCurrentAdeptModalPower()">Drop</button>
+      <button class="sm" onclick="closeAdeptPowerModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="app-dialog-modal" onclick="if(event.target===this) closeAppDialog()">
   <div class="modal-box" style="max-width:420px;">
     <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -2410,7 +2437,8 @@ function createBlankCharacter() {
     ledger: [],       // [{ id, desc, amount, date }]
     condition: { phys: 0, stun: 0 },
     currentEdge: null,
-    sustainedSpells: []
+    sustainedSpells: [],
+    activeAdeptPowers: []
   };
 }
 
@@ -2564,21 +2592,22 @@ function getArmorEncumbrance() {
   return { addonArmor, effSTR, excess, penalty };
 }
 
-function getAttrAugBreakdown(key) {
+function getAttrAugBreakdown(key, includeAttrBoost = true) {
   const autoB = getAutoAttrBonuses();
-  const auto = autoB.bonus[key] || 0;
+  const boost = includeAttrBoost ? (getActiveAdeptPowerEffects().attrBoost[key] || 0) : 0;
+  const auto = (autoB.bonus[key] || 0) + boost;
   const manual = Number(charState.attrAug[key]) || 0;
   const rawTotal = auto + manual;
   const cappedTotal = Math.min(4, rawTotal);
   const overCap = rawTotal > 4;
-  return { auto, manual, rawTotal, cappedTotal, overCap };
+  return { auto, manual, boost, rawTotal, cappedTotal, overCap };
 }
 
-function getAttrTotal(key) {
+function getAttrTotal(key, includeAttrBoost = true) {
   if (key === 'MAG' || key === 'RES') return getEffectiveMagicOrRes(key);
   if (key === 'EDG') return Number(charState.attributes.EDG) || 1;
   const base = Number(charState.attributes[key]) || 1;
-  const aug = getAttrAugBreakdown(key).cappedTotal;
+  const aug = getAttrAugBreakdown(key, includeAttrBoost).cappedTotal;
   const spellPen = getSustainedSpellEffects().attrPenalty[key] || 0;
   let encPen = 0;
   if (key === 'AGI' || key === 'REA') {
@@ -2949,6 +2978,21 @@ function migrateCharacterState(c) {
       })
       .filter(Boolean);
   }
+  if (!Array.isArray(merged.activeAdeptPowers)) {
+    merged.activeAdeptPowers = [];
+  } else {
+    merged.activeAdeptPowers = merged.activeAdeptPowers
+      .map(item => {
+        if (!item || typeof item !== 'object' || !item.key) return null;
+        return {
+          key: String(item.key),
+          name: String(item.name || ''),
+          target: item.target ? String(item.target) : '',
+          hits: Math.max(0, parseInt(item.hits, 10) || 0)
+        };
+      })
+      .filter(Boolean);
+  }
   if (merged.currentEdge !== null && merged.currentEdge !== undefined) {
     const maxE = Number(merged.attributes && merged.attributes.EDG) || 1;
     merged.currentEdge = Math.max(0, Math.min(maxE, Number(merged.currentEdge) || 0));
@@ -3254,21 +3298,27 @@ function calcDerivedStats() {
   const painIgnore = Math.max(highPainLvl, painResLvl);
 
   const sustEff = getSustainedSpellEffects();
+  const adeptEff = getActiveAdeptPowerEffects();
+  // SR5 p. 309: Attribute Boost affects dice pools only — Physical Limit, Initiative, and Condition Monitors are unchanged
+  const BOD_noBoost = getAttrTotal('BOD', false);
+  const REA_noBoost = getAttrTotal('REA', false);
+  const STR_noBoost = getAttrTotal('STR', false);
+
   // Increase Reflexes does not stack with Wired Reflexes / Synaptic Booster / Improved Reflexes
   const spellInitApplied = (autoB.initDiceBonus === 0 && (sustEff.initBase > 0 || sustEff.initDice > 0));
   const effSpellInitBase = spellInitApplied ? sustEff.initBase : 0;
   const effSpellInitDice = spellInitApplied ? sustEff.initDice : 0;
 
-  const initBase = REA + INT + effSpellInitBase;
+  const initBase = REA_noBoost + INT + effSpellInitBase + adeptEff.initBase;
   const initDice = Math.min(5, 1 + autoB.initDiceBonus + effSpellInitDice + (Number(charState.bonusInitDice) || 0));
 
-  const physLimit = Math.ceil((STR * 2 + BOD + REA) / 3) + physLimBonus;
+  const physLimit = Math.ceil((STR_noBoost * 2 + BOD_noBoost + REA_noBoost) / 3) + physLimBonus;
   const mentLimit = Math.ceil((LOG * 2 + INT + WIL) / 3) + mentLimBonus;
   const socLimit  = Math.ceil((CHA * 2 + WIL + Math.ceil(ESS)) / 3) + socLimBonus;
 
-  const physBoxes = 8 + Math.ceil(BOD / 2) + autoB.cyberPhysBoxes;
+  const physBoxes = 8 + Math.ceil(BOD_noBoost / 2) + autoB.cyberPhysBoxes;
   const stunBoxes = 8 + Math.ceil(WIL / 2);
-  const overflow  = BOD + willToLiveLvl;
+  const overflow  = BOD_noBoost + willToLiveLvl;
 
   // Wound Modifier
   const step = hasLowPain ? 2 : 3;
@@ -3320,6 +3370,7 @@ function calcDerivedStats() {
     initBase, initDice,
     spellArmor: sustEff.armor, spellDefense: sustEff.defense,
     spellInitBase: effSpellInitBase, spellInitDice: effSpellInitDice,
+    adeptInitBase: adeptEff.initBase, astralActive: adeptEff.astralActive,
     spellInitBlocked: (autoB.initDiceBonus > 0 && (sustEff.initBase > 0 || sustEff.initDice > 0)),
     astralInit: (INT * 2) + ' + 2D6',
     physBoxes, stunBoxes, overflow, woundMod, painIgnore, woundStep: step,
@@ -3709,6 +3760,204 @@ function dropCurrentModalSpell() {
   if (name) dropSustainedSpell(name);
 }
 
+function getAdeptPowerKey(p) {
+  if (!p) return '';
+  return p.name === 'Attribute Boost' ? `${p.name}::${p.target || 'AGI'}` : p.name;
+}
+
+function getAdeptPowerActiveKind(p) {
+  if (!p) return null;
+  if (p.name === 'Attribute Boost') return 'attrBoost';
+  if (p.name === 'Adrenaline Boost') return 'adrenaline';
+  if (p.name === 'Astral Perception') return 'astral';
+  if (p.name === 'Killing Hands') return 'killingHands';
+  if (p.name === 'Wall Running') return 'wallRunning';
+  return null;
+}
+
+function getActiveAdeptPowerEffects() {
+  const eff = {
+    attrBoost: {},
+    initBase: 0,
+    astralActive: false,
+    astralPenalty: 0,
+    killingHands: false,
+    wallRunning: false
+  };
+  const raw = Array.isArray(charState.activeAdeptPowers) ? charState.activeAdeptPowers : [];
+  raw.forEach(item => {
+    if (!item || !item.key) return;
+    const owned = charState.adeptPowers.find(p => getAdeptPowerKey(p) === item.key);
+    if (!owned) return;
+    const kind = getAdeptPowerActiveKind(owned);
+    const lvl = Number(owned.level) || 1;
+    if (kind === 'attrBoost') {
+      const h = Math.max(0, parseInt(item.hits, 10) || 0);
+      const t = owned.target || 'AGI';
+      if (h > 0) eff.attrBoost[t] = (eff.attrBoost[t] || 0) + h;
+    } else if (kind === 'adrenaline') {
+      eff.initBase += lvl * 2;
+    } else if (kind === 'astral') {
+      eff.astralActive = true;
+      eff.astralPenalty = -2;
+    } else if (kind === 'killingHands') {
+      eff.killingHands = true;
+    } else if (kind === 'wallRunning') {
+      eff.wallRunning = true;
+    }
+  });
+  return eff;
+}
+
+function getActiveAdeptPowersInfo() {
+  const raw = Array.isArray(charState.activeAdeptPowers) ? charState.activeAdeptPowers : [];
+  const entries = [];
+  const byKey = {};
+  raw.forEach(item => {
+    if (!item || !item.key || byKey[item.key]) return;
+    const owned = charState.adeptPowers.find(p => getAdeptPowerKey(p) === item.key);
+    if (!owned) return;
+    const kind = getAdeptPowerActiveKind(owned);
+    if (!kind) return;
+    const lvl = Number(owned.level) || 1;
+    const hits = Math.max(0, parseInt(item.hits, 10) || 0);
+    const target = owned.target || '';
+    let badgeText = 'Active';
+    let summaryText = owned.name;
+    if (kind === 'attrBoost') {
+      const noBoostAug = getAttrAugBreakdown(target || 'AGI', false).cappedTotal;
+      const room = Math.max(0, 4 - noBoostAug);
+      const applied = Math.min(room, hits);
+      const turns = hits * 2;
+      badgeText = applied > 0 ? `+${applied} ${target || 'AGI'} (${turns}t)` : (hits > 0 ? `Cap +4 (${turns}t)` : '0 hits');
+      summaryText = `Attribute Boost [${target || 'AGI'}] (+${applied} ${target || 'AGI'}, ${turns}t, Drain ${lvl}S)`;
+    } else if (kind === 'adrenaline') {
+      badgeText = `+${lvl * 2} Init`;
+      summaryText = `Adrenaline Boost (+${lvl * 2} Init, 1t, Drain ${lvl}S)`;
+    } else if (kind === 'astral') {
+      badgeText = 'Dual / -2 Phys';
+      summaryText = 'Astral Perception (Dual-Natured, -2 Phys dice)';
+    } else if (kind === 'killingHands') {
+      badgeText = 'Phys / Astral';
+      summaryText = 'Killing Hands (Unarmed Phys/Astral)';
+    } else if (kind === 'wallRunning') {
+      badgeText = 'Active';
+      summaryText = 'Wall Running';
+    }
+    const entry = { key: item.key, name: owned.name, target, level: lvl, hits, kind, badgeText, summaryText };
+    entries.push(entry);
+    byKey[item.key] = entry;
+  });
+  return { entries, byKey, count: entries.length };
+}
+
+function toggleActiveAdeptPower(powerKey) {
+  const owned = charState.adeptPowers.find(p => getAdeptPowerKey(p) === powerKey);
+  if (!owned) return;
+  if (getAdeptPowerActiveKind(owned) === 'attrBoost') {
+    openAdeptPowerModal(powerKey);
+    return;
+  }
+  if (!Array.isArray(charState.activeAdeptPowers)) charState.activeAdeptPowers = [];
+  const idx = charState.activeAdeptPowers.findIndex(x => x.key === powerKey);
+  if (idx >= 0) charState.activeAdeptPowers.splice(idx, 1);
+  else charState.activeAdeptPowers.push({ key: powerKey, name: owned.name, target: owned.target || '', hits: 0 });
+  renderAll();
+}
+
+function dropActiveAdeptPower(powerKey) {
+  if (!Array.isArray(charState.activeAdeptPowers)) return;
+  charState.activeAdeptPowers = charState.activeAdeptPowers.filter(x => x.key !== powerKey);
+  renderAll();
+}
+
+let adeptModalState = null;
+
+function renderAdeptPowerModalControls() {
+  if (!adeptModalState) return;
+  const { power, key, hits, existing } = adeptModalState;
+  const lvl = Number(power.level) || 1;
+  const target = power.target || 'AGI';
+  const hitsInput = document.getElementById('adept-hits-input');
+  if (hitsInput && String(hitsInput.value) !== String(hits)) hitsInput.value = hits;
+
+  const noBoostAug = getAttrAugBreakdown(target, false).cappedTotal;
+  const room = Math.max(0, 4 - noBoostAug);
+  const applied = Math.min(room, hits);
+  const turns = hits * 2;
+  const capNote = hits > room ? ` (capped at +4 aug)` : '';
+  document.getElementById('adept-modal-preview').innerHTML = `
+    <span><strong>${hits}</strong> hit${hits === 1 ? '' : 's'} → <strong style="color:var(--emerald)">+${applied} ${esc(target)}</strong>${capNote} • <strong>${turns}</strong> Combat Turn${turns === 1 ? '' : 's'}</span>
+    <span class="mono" style="color:var(--amber);white-space:nowrap;">Drain ${lvl}S</span>
+  `;
+  document.getElementById('adept-save-btn').textContent = existing ? 'Update Boost' : 'Activate Power';
+}
+
+function openAdeptPowerModal(powerKey) {
+  const power = charState.adeptPowers.find(p => getAdeptPowerKey(p) === powerKey);
+  if (!power) return;
+  const info = getActiveAdeptPowersInfo();
+  const existing = info.byKey[powerKey] || null;
+  const effMAG = getEffectiveMagicOrRes('MAG');
+  const lvl = Number(power.level) || 1;
+  const target = power.target || 'AGI';
+  const drainResist = getAttrTotal('BOD', false) + getAttrTotal('WIL');
+
+  adeptModalState = {
+    power,
+    key: powerKey,
+    existing,
+    hits: existing ? existing.hits : 1
+  };
+
+  document.getElementById('adept-modal-title').textContent = `Activate: ${power.name} ${lvl} [${target}]`;
+  document.getElementById('adept-modal-info').innerHTML =
+    `Simple Action • Test Pool: <strong class="mono">${effMAG + lvl}d</strong> (MAG ${effMAG} + Rating ${lvl}) • Drain Resist: <strong class="mono">${drainResist}d</strong> (BOD + WIL)<div style="margin-top:4px;">Boosts <strong>${esc(target)}</strong> dice pools by +1/hit (max +4 total augmentation). Physical Limit &amp; Initiative do not change (SR5 p. 309).</div>`;
+  document.getElementById('adept-drop-btn').style.display = existing ? '' : 'none';
+  renderAdeptPowerModalControls();
+  document.getElementById('adept-power-modal').classList.add('open');
+}
+
+function setAdeptModalHits(val) {
+  if (!adeptModalState) return;
+  adeptModalState.hits = Math.max(0, parseInt(val, 10) || 0);
+  renderAdeptPowerModalControls();
+}
+
+function stepAdeptModalHits(delta) {
+  if (!adeptModalState) return;
+  adeptModalState.hits = Math.max(0, (adeptModalState.hits || 0) + delta);
+  renderAdeptPowerModalControls();
+}
+
+function closeAdeptPowerModal() {
+  document.getElementById('adept-power-modal').classList.remove('open');
+  adeptModalState = null;
+}
+
+function confirmAdeptPowerModal() {
+  if (!adeptModalState) return;
+  const { power, key, hits } = adeptModalState;
+  if (!Array.isArray(charState.activeAdeptPowers)) charState.activeAdeptPowers = [];
+  const entry = {
+    key,
+    name: power.name,
+    target: power.target || '',
+    hits: Math.max(0, parseInt(hits, 10) || 0)
+  };
+  const idx = charState.activeAdeptPowers.findIndex(x => x.key === key);
+  if (idx >= 0) charState.activeAdeptPowers[idx] = entry;
+  else charState.activeAdeptPowers.push(entry);
+  closeAdeptPowerModal();
+  renderAll();
+}
+
+function dropCurrentAdeptModalPower() {
+  const key = adeptModalState ? adeptModalState.key : null;
+  closeAdeptPowerModal();
+  if (key) dropActiveAdeptPower(key);
+}
+
 function getSkillDicePool(skillName, applyWound = false, applySustain = false) {
   const sDef = ACTIVE_SKILLS.find(s => s.name === skillName);
   if (!sDef) return { pool: 0, text: '—', bonusNotes: [] };
@@ -3721,7 +3970,8 @@ function getSkillDicePool(skillName, applyWound = false, applySustain = false) {
     ? getEffectiveMagicOrRes(sDef.attr)
     : getAttrTotal(sDef.attr);
   const bInfo = getSkillBonusDice(skillName);
-  const wound = (applyWound ? calcDerivedStats().woundMod : 0) + (applySustain ? getSustainedInfo().penalty : 0);
+  const astralPen = (applySustain && getActiveAdeptPowerEffects().astralActive && sDef.name !== 'Assensing' && sDef.name !== 'Astral Combat' && sDef.cat !== 'Magic' && sDef.cat !== 'Resonance') ? -2 : 0;
+  const wound = (applyWound ? calcDerivedStats().woundMod : 0) + (applySustain ? getSustainedInfo().penalty : 0) + astralPen;
 
   // Uncouth blocks defaulting on Social; Uneducated blocks defaulting on Technical
   const isUncouth = charState.qualities.some(q => q.name === 'Uncouth');
@@ -4206,7 +4456,7 @@ function openInitModal() {
   const sustain = getSustainedInfo();
   document.getElementById('init-modal-body').innerHTML = `
     <div class="kv-row total"><span>Physical Initiative</span><span class="mono" style="color:var(--cyan);font-size:15px;">${d.initBase} + ${d.initDice}D6</span></div>
-    <div class="kv-row"><span>Base Score (REA ${getAttrTotal('REA')} + INT ${getAttrTotal('INT')}${d.spellInitBase ? ' + ' + d.spellInitBase + ' spell' : ''})</span><span class="mono">${d.initBase}</span></div>
+    <div class="kv-row"><span>Base Score (REA ${getAttrTotal('REA', false)} + INT ${getAttrTotal('INT')}${d.spellInitBase ? ' + ' + d.spellInitBase + ' spell' : ''}${d.adeptInitBase ? ' + ' + d.adeptInitBase + ' Adrenaline' : ''})</span><span class="mono">${d.initBase}</span></div>
     <div class="kv-row"><span>Initiative Dice (1 base${autoB.initDiceBonus ? ' + ' + autoB.initDiceBonus + ' aug/adept' : ''}${d.spellInitDice ? ' + ' + d.spellInitDice + ' spell' : ''}${charState.bonusInitDice ? ' + ' + charState.bonusInitDice + ' misc' : ''})</span><span class="mono">${d.initDice}D6</span></div>
     ${d.spellInitBlocked ? '<div class="val-item" style="margin:2px 0;">Increase Reflexes does not stack with Wired Reflexes / Synaptic Booster / Improved Reflexes.</div>' : ''}
     ${mOpt.attr === 'MAG' ? `<div class="kv-row"><span>Astral Initiative (INT × 2)</span><span class="mono" style="color:var(--violet)">${d.astralInit}</span></div>` : ''}
@@ -7370,6 +7620,7 @@ function renderFullSheetTab() {
             Monitors &amp; Edge
             <span class="badge ${d.woundMod<0?'rose':'emerald'}">Wound: ${d.woundMod}</span>
             ${sustain.count > 0 ? `<span class="badge ${sustain.penalty<0?'rose':'violet'}">Sust: ${sustain.penalty}d</span>` : ''}
+            ${d.astralActive ? `<span class="badge amber" title="Astral Perception active: -2 dice to physical-plane tests">Dual: -2 Phys</span>` : ''}
           </h4>
           <label class="no-print" style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted);margin-bottom:6px;cursor:pointer;">
             <input type="checkbox" ${useWound?'checked':''} onchange="charState.applyWoundModToSheet=this.checked; renderFullSheetTab()">
@@ -7572,20 +7823,51 @@ function renderFullSheetTab() {
         </div>
       </div>` : ''}
 
-      ${(charState.adeptPowers.length > 0 || mOpt.id === 'adept' || mOpt.id === 'mystic_adept') ? `
+      ${(charState.adeptPowers.length > 0 || mOpt.id === 'adept' || mOpt.id === 'mystic_adept') ? (() => {
+        const activeAdept = getActiveAdeptPowersInfo();
+        const hasAnyActivatable = charState.adeptPowers.some(p => !!getAdeptPowerActiveKind(p));
+        return `
       <div class="card">
         <div class="card-header">
           <span class="card-title">Adept Powers</span>
           <button class="sm no-print" onclick="openEditDrawer('magic')">Edit Powers</button>
         </div>
-        <table>
-          <thead><tr><th>Power</th><th class="center">PP</th><th>Effect</th></tr></thead>
-          <tbody>
-            ${charState.adeptPowers.length === 0 ? '<tr><td colspan="3" class="center" style="color:var(--text-dim)">No adept powers selected.</td></tr>' :
-              charState.adeptPowers.map(p => `<tr><td><strong>${esc(p.name)}${p.perLevel?' '+p.level:''}${p.target?` [${esc(p.target)}]`:''}</strong></td><td class="center mono">${(p.cost*p.level).toFixed(2)}</td><td style="font-size:11px">${p.name === 'Attribute Boost' ? `<strong>Roll ${d.effMAG + (Number(p.level)||1)}d</strong> (MAG+Lvl) • ` : ''}${esc(p.desc)}</td></tr>`).join('')}
-          </tbody>
-        </table>
-      </div>` : ''}
+        ${activeAdept.count > 0 ? `<div class="banner-info" style="margin-bottom:8px;">Active: <strong>${activeAdept.entries.map(e => esc(e.summaryText)).join('</strong> • <strong>')}</strong></div>` : ''}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Power</th><th class="center">PP</th><th>Effect</th>${hasAnyActivatable ? '<th class="center no-print">Active</th>' : ''}</tr></thead>
+            <tbody>
+              ${charState.adeptPowers.length === 0 ? `<tr><td colspan="${hasAnyActivatable?4:3}" class="center" style="color:var(--text-dim)">No adept powers selected.</td></tr>` :
+                charState.adeptPowers.map(p => {
+                  const pKey = getAdeptPowerKey(p);
+                  const kind = getAdeptPowerActiveKind(p);
+                  const act = activeAdept.byKey[pKey] || null;
+                  const safeKey = pKey.replace(/'/g, "\\'");
+                  const badgeHtml = act ? ` <span class="badge ${act.kind==='astral'?'amber':'cyan'}">${esc(act.badgeText)}</span>` : '';
+                  let actionCell = '';
+                  if (hasAnyActivatable) {
+                    if (kind === 'attrBoost') {
+                      actionCell = `<td class="center no-print" style="white-space:nowrap;">${act
+                        ? `<span class="sustain-grp"><button type="button" class="sustain-btn active" title="Edit Activation Hits" onclick="openAdeptPowerModal('${safeKey}')">${act.hits}h</button><button type="button" class="sustain-btn" title="Deactivate power" onclick="dropActiveAdeptPower('${safeKey}')">×</button></span>`
+                        : `<button type="button" class="sustain-btn" onclick="openAdeptPowerModal('${safeKey}')">Activate</button>`}</td>`;
+                    } else if (kind) {
+                      actionCell = `<td class="center no-print" style="white-space:nowrap;"><button type="button" class="sustain-btn ${act?'active':''}" onclick="toggleActiveAdeptPower('${safeKey}')">${act?'Active':'Activate'}</button></td>`;
+                    } else {
+                      actionCell = `<td class="center no-print" style="color:var(--text-dim)">—</td>`;
+                    }
+                  }
+                  return `<tr>
+                    <td><strong>${esc(p.name)}${p.perLevel?' '+p.level:''}${p.target?` [${esc(p.target)}]`:''}</strong>${badgeHtml}</td>
+                    <td class="center mono">${(p.cost*p.level).toFixed(2)}</td>
+                    <td style="font-size:11px">${p.name === 'Attribute Boost' ? `<strong>Roll ${d.effMAG + (Number(p.level)||1)}d</strong> (MAG+Lvl) • ` : ''}${esc(p.desc)}</td>
+                    ${actionCell}
+                  </tr>`;
+                }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+      })() : ''}
 
       ${(charState.complexForms.length > 0 || mOpt.id === 'technomancer') ? `
       <div class="card">
