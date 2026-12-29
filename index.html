@@ -1285,6 +1285,52 @@
   }
   .notes-print { display: none; white-space: pre-wrap; font-size: 10px; }
   .print-only { display: none; }
+
+  /* Tappable item detail popup affordance */
+  .tap-item {
+    cursor: pointer;
+    border-bottom: 1px dotted rgba(148, 163, 184, 0.45);
+    transition: color 0.12s, border-color 0.12s;
+  }
+  .tap-item:hover {
+    color: var(--cyan);
+    border-bottom-color: var(--cyan);
+  }
+  .detail-desc-box {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text);
+  }
+  .detail-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 6px;
+  }
+  .detail-stat-cell {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 5px 8px;
+  }
+  .detail-stat-cell .ds-k {
+    display: block;
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .detail-stat-cell .ds-v {
+    display: block;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 1px;
+  }
   .print-only-block { display: none; }
 
   /* Overflow & Matrix Condition Monitor styles */
@@ -1401,6 +1447,7 @@
     .notes-print { display: block !important; }
     .print-only { display: inline !important; }
     .print-only-block { display: block !important; }
+    .tap-item { border-bottom: none !important; cursor: default !important; }
 
     /* Initiative rolled value writable box */
     .init-roll-box {
@@ -1919,6 +1966,19 @@
       <button id="app-dialog-cancel" class="sm" onclick="closeAppDialog()">Cancel</button>
       <button id="app-dialog-ok" class="primary sm" onclick="confirmAppDialog()">OK</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="info-detail-modal" onclick="if(event.target===this) closeDetailPopup()">
+  <div class="modal-box" style="max-width:480px;max-height:86vh;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+      <div>
+        <strong id="info-detail-title" style="color:var(--cyan);font-size:16px;display:block;">Details</strong>
+        <div id="info-detail-subtitle" style="margin-top:4px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;"></div>
+      </div>
+      <button class="sm" onclick="closeDetailPopup()">Close</button>
+    </div>
+    <div id="info-detail-body" class="kv-list" style="gap:8px;"></div>
   </div>
 </div>
 
@@ -4660,6 +4720,218 @@ function openInitModal() {
 
 function closeInitModal() {
   document.getElementById('init-modal').classList.remove('open');
+}
+
+function closeDetailPopup() {
+  const m = document.getElementById('info-detail-modal');
+  if (m) m.classList.remove('open');
+}
+
+function openDetailPopup(kind, ref) {
+  const titleEl = document.getElementById('info-detail-title');
+  const subEl = document.getElementById('info-detail-subtitle');
+  const bodyEl = document.getElementById('info-detail-body');
+  if (!titleEl || !subEl || !bodyEl) return;
+
+  const useWound = !!charState.applyWoundModToSheet;
+  const d = calcDerivedStats();
+  const makeStat = (k, v) => `<div class="detail-stat-cell"><span class="ds-k">${esc(k)}</span><span class="ds-v">${esc(v)}</span></div>`;
+
+  let title = '';
+  let badges = [];
+  let parts = [];
+
+  if (kind === 'spell') {
+    const s = charState.spells[Number(ref)];
+    if (!s) return;
+    const catRef = SPELL_CATALOG.find(x => x.name === s.name);
+    const desc = s.desc || (catRef && catRef.desc) || 'No description available.';
+    const typeLabel = s.type === 'M' ? 'Mana (M)' : (s.type === 'P' ? 'Physical (P)' : (s.type || '—'));
+    const durLabel = s.dur === 'I' ? 'Instant (I)' : (s.dur === 'S' ? 'Sustained (S)' : (s.dur === 'P' ? 'Permanent (P)' : (s.dur || '—')));
+    const drainAttr = charState.profile.tradition.includes('CHA') ? 'CHA' : 'LOG';
+    const drainPool = getAttrTotal('WIL') + getAttrTotal(drainAttr);
+    const castPool = getSkillDicePool('Spellcasting', useWound, true).text;
+    const sustEntry = getSustainedInfo().byName[s.name] || null;
+
+    title = s.name;
+    badges.push(`<span class="badge violet">${esc(s.cat || 'Spell')}</span>`);
+    badges.push(`<span class="badge cyan">${esc(typeLabel)}</span>`);
+    if (sustEntry) {
+      badges.push(`<span class="badge emerald">Sustained F${sustEntry.force}${sustEntry.hits > 0 ? ` (${sustEntry.hits}h)` : ''}</span>`);
+    }
+
+    parts.push(`<div class="detail-stat-grid">
+      ${makeStat('Range', s.range || '—')}
+      ${makeStat('Duration', durLabel)}
+      ${makeStat('Drain', s.drain || '—')}
+      ${makeStat('Spellcasting', `${castPool}d`)}
+      ${makeStat(`Drain Resist`, `${drainPool}d (WIL+${drainAttr})`)}
+    </div>`);
+    parts.push(`<div class="detail-desc-box">${esc(desc)}</div>`);
+    if (sustEntry && sustEntry.effectLabel) {
+      parts.push(`<div class="kv-row total"><span>Active Effect</span><span class="mono">${esc(sustEntry.effectLabel)}</span></div>`);
+    }
+  } else if (kind === 'adept') {
+    const p = charState.adeptPowers[Number(ref)];
+    if (!p) return;
+    const catRef = ADEPT_POWERS.find(x => x.name === p.name);
+    const desc = p.desc || (catRef && catRef.desc) || 'No description available.';
+    const lvl = Number(p.level) || 1;
+    const ppCost = (Number(p.cost) * lvl).toFixed(2);
+    const act = getActiveAdeptPowersInfo().byKey[getAdeptPowerKey(p)] || null;
+
+    title = `${p.name}${p.perLevel ? ' ' + lvl : ''}${p.target ? ` [${p.target}]` : ''}`;
+    badges.push(`<span class="badge violet">Adept Power</span>`);
+    badges.push(`<span class="badge cyan">${ppCost} PP</span>`);
+    if (act) badges.push(`<span class="badge emerald">Active: ${esc(act.badgeText)}</span>`);
+
+    const stats = [makeStat('PP Cost', `${ppCost} PP${p.perLevel ? ` (${p.cost}/lvl)` : ''}`)];
+    if (p.perLevel) stats.push(makeStat('Level', String(lvl)));
+    if (p.target) stats.push(makeStat('Target', p.target));
+    if (p.name === 'Attribute Boost') {
+      stats.push(makeStat('Activation Pool', `${d.effMAG + lvl}d (MAG+Lvl)`));
+      stats.push(makeStat('Drain', `${lvl}S (BOD+WIL: ${getAttrTotal('BOD', false) + getAttrTotal('WIL')}d)`));
+    } else if (p.name === 'Adrenaline Boost') {
+      stats.push(makeStat('Init Bonus', `+${lvl * 2} (1 Turn)`));
+      stats.push(makeStat('Drain', `${lvl}S`));
+    }
+    parts.push(`<div class="detail-stat-grid">${stats.join('')}</div>`);
+    parts.push(`<div class="detail-desc-box">${esc(desc)}</div>`);
+  } else if (kind === 'complexForm') {
+    const f = charState.complexForms[Number(ref)];
+    if (!f) return;
+    const catRef = COMPLEX_FORMS.find(x => x.name === f.name);
+    const desc = f.desc || (catRef && catRef.desc) || 'No description available.';
+    const durLabel = f.dur === 'I' ? 'Instant (I)' : (f.dur === 'S' ? 'Sustained (S)' : (f.dur === 'P' ? 'Permanent (P)' : (f.dur || '—')));
+    const threadPool = getSkillDicePool('Software', useWound, true).text;
+    const fadePool = getAttrTotal('WIL') + d.effRES;
+
+    title = f.name;
+    badges.push(`<span class="badge violet">Complex Form</span>`);
+    badges.push(`<span class="badge cyan">FV ${esc(f.fv || '—')}</span>`);
+    parts.push(`<div class="detail-stat-grid">
+      ${makeStat('Target', f.target || '—')}
+      ${makeStat('Duration', durLabel)}
+      ${makeStat('Fading Value', f.fv || '—')}
+      ${makeStat('Threading', `${threadPool}d`)}
+      ${makeStat('Fade Resist', `${fadePool}d (WIL+RES)`)}
+    </div>`);
+    parts.push(`<div class="detail-desc-box">${esc(desc)}</div>`);
+  } else if (kind === 'quality') {
+    const q = charState.qualities[Number(ref)];
+    if (!q) return;
+    const catRef = QUALITIES_CATALOG.find(x => x.name === q.name);
+    const desc = q.desc || (catRef && catRef.desc) || 'No description available.';
+    const ek = getQualityEffectiveKarma(q);
+    const karmaStr = ek === 0 ? '0 Karma' : `${q.type === 'Positive' ? '-' : '+'}${ek} Karma`;
+
+    title = `${q.name}${q.perLevel ? ' ' + (q.rating || 1) : ''}${q.target ? ` [${q.target}]` : ''}`;
+    badges.push(`<span class="badge ${q.type === 'Positive' ? 'cyan' : 'amber'}">${esc(q.type)} Quality</span>`);
+    badges.push(`<span class="badge muted">${esc(karmaStr)}</span>`);
+    if (q.gmAwarded) badges.push(`<span class="badge violet">GM Awarded</span>`);
+    else if (q.inCareer) badges.push(`<span class="badge amber">Career 2×</span>`);
+
+    parts.push(`<div class="detail-desc-box">${esc(desc)}</div>`);
+    if (q.note && q.note.trim()) {
+      parts.push(`<div class="kv-row"><span>Notes / Specifics</span><strong>${esc(q.note)}</strong></div>`);
+    }
+  } else if (kind === 'gear') {
+    const g = charState.gear.find(x => String(x.id) === String(ref));
+    if (!g) return;
+    title = g.name;
+    badges.push(`<span class="badge cyan">${esc(g.cat || 'Gear')}</span>`);
+    if (g.sub && g.sub !== g.cat) badges.push(`<span class="badge muted">${esc(g.sub)}</span>`);
+    if (g.cat === 'Armor' && g.equipped) badges.push(`<span class="badge emerald">Equipped</span>`);
+    if (g.cat === 'Magical' && g.sub === 'Focus') badges.push(`<span class="badge ${g.bonded ? 'emerald' : 'muted'}">${g.bonded ? 'Bonded' : 'Unbonded'}</span>`);
+    if (g.cat === 'Augmentations') badges.push(`<span class="badge amber">${esc(g.grade || 'Standard')}</span>`);
+
+    const qty = getGearQty(g);
+    const totalVal = fmtNuyenCeil(getGearValue(g));
+
+    if (isWeaponItem(g)) {
+      const ws = getWeaponComputedStats(g, useWound, true);
+      const stats = [
+        makeStat('Attack Pool', `${ws.poolText}${/^\d+$/.test(ws.poolText) ? 'd' : ''}`),
+        makeStat('Skill', ws.skill),
+        makeStat('Accuracy', ws.accDisplay),
+        makeStat('Damage (DV)', ws.dvDisplay),
+        makeStat('AP', ws.apDisplay)
+      ];
+      if (g.cat === 'Firearms') {
+        stats.push(makeStat('Mode', g.mode || '—'));
+        stats.push(makeStat('Recoil Comp', ws.rcDisplay || '—'));
+        stats.push(makeStat('Ammo', g.ammo || '—'));
+      } else {
+        stats.push(makeStat('Reach', String(ws.meleeReach)));
+      }
+      stats.push(makeStat('Avail', g.avail || '—'));
+      stats.push(makeStat('Value', `${totalVal}¥`));
+      parts.push(`<div class="detail-stat-grid">${stats.join('')}</div>`);
+
+      if (ws.loadedAmmo) {
+        parts.push(`<div class="kv-row"><span>Loaded Ammo</span><strong class="mono">${esc(ws.loadedAmmo.name)} (${getWeaponCurrentAmmo(g)}/${getWeaponMaxAmmo(g)}, ${getGearQty(ws.loadedAmmo)} res)</strong></div>`);
+      }
+      const allMods = [
+        ...ws.stdMods.map(m => `Std: ${m}`),
+        ...ws.attachedMods.map(m => m.name),
+        ...ws.specialTags
+      ];
+      if (allMods.length > 0) {
+        parts.push(`<div class="detail-desc-box"><strong>Mods &amp; Active Bonuses:</strong><div style="margin-top:5px;display:flex;flex-wrap:wrap;gap:4px;">${allMods.map(m => `<span class="badge violet">${esc(m)}</span>`).join('')}</div></div>`);
+      }
+    } else if (g.cat === 'Vehicles') {
+      parts.push(`<div class="detail-stat-grid">
+        ${makeStat('Handling', g.handl || '—')}
+        ${makeStat('Speed', g.spd || '—')}
+        ${makeStat('Accel', g.acc || '—')}
+        ${makeStat('Body', g.bod || '—')}
+        ${makeStat('Armor', g.arm || '—')}
+        ${makeStat('Pilot', g.pilot || '—')}
+        ${makeStat('Sensor', g.sens || '—')}
+        ${makeStat('Seats', g.seats || '—')}
+        ${makeStat('Avail', g.avail || '—')}
+        ${makeStat('Value', `${totalVal}¥`)}
+      </div>`);
+    } else {
+      const stats = [makeStat('Quantity', String(qty))];
+      if (g.cat === 'Armor') {
+        stats.push(makeStat('Armor Rating', String(g.armor || 0)));
+        if (g.cap) stats.push(makeStat('Capacity', String(g.cap)));
+      }
+      if (g.cat === 'Augmentations') {
+        const grInfo = AUG_GRADES[g.grade || 'Standard'] || AUG_GRADES.Standard;
+        const effEss = +((Number(g.ess) || 0) * grInfo.essMult * qty).toFixed(2);
+        stats.push(makeStat('Essence Cost', `-${effEss.toFixed(2)}`));
+      }
+      if (g.cat === 'Magical' && g.sub === 'Focus' && g.bindKarma) {
+        stats.push(makeStat('Bind Cost', `${Number(g.bindKarma) * qty} Karma`));
+      }
+      stats.push(makeStat('Avail', g.avail || '—'));
+      stats.push(makeStat('Value', `${totalVal}¥`));
+      parts.push(`<div class="detail-stat-grid">${stats.join('')}</div>`);
+
+      if (g.stats) {
+        parts.push(`<div class="detail-desc-box">${esc(g.stats)}</div>`);
+      }
+      if (g.attachedTo) {
+        const parentW = charState.gear.find(w => String(w.id) === String(g.attachedTo));
+        if (parentW) {
+          parts.push(`<div class="kv-row"><span>${isAmmoItem(g) ? 'Loaded In' : 'Attached To'}</span><strong>${esc(parentW.name)}</strong></div>`);
+        }
+      }
+    }
+
+    if (g.notes && g.notes.trim()) {
+      parts.push(`<div class="kv-row"><span>Notes</span><strong>${esc(g.notes)}</strong></div>`);
+    }
+  } else {
+    return;
+  }
+
+  titleEl.textContent = title;
+  subEl.innerHTML = badges.join('');
+  bodyEl.innerHTML = parts.join('');
+  document.getElementById('info-detail-modal').classList.add('open');
 }
 
 function openKarmaModal() {
@@ -7933,8 +8205,8 @@ function renderFullSheetTab() {
         <table style="margin-bottom:12px;">
           <tbody>
             ${charState.qualities.length===0 ? '<tr><td style="color:var(--text-dim)">None</td></tr>' :
-              charState.qualities.map(q => `<tr>
-                <td><strong>${esc(q.name)}${q.perLevel?' '+q.rating:''}${q.target?` [${esc(q.target)}]`:''}</strong>${q.note?` (${esc(q.note)})`:''}</td>
+              charState.qualities.map((q, qIdx) => `<tr>
+                <td><strong class="tap-item" title="Tap for details" onclick="openDetailPopup('quality', ${qIdx})">${esc(q.name)}${q.perLevel?' '+q.rating:''}${q.target?` [${esc(q.target)}]`:''}</strong>${q.note?` (${esc(q.note)})`:''}</td>
                 <td class="mono right">${(() => { const ek = getQualityEffectiveKarma(q); return ek === 0 ? '0' : (q.type==='Positive'?'-':'+') + ek; })()}</td>
               </tr>`).join('')}
           </tbody>
@@ -7986,7 +8258,7 @@ function renderFullSheetTab() {
             ${weaponRowsData.map(({ w, ws, modeLabel, modeInfo, ammoBadge, ammoSwapHtml, modPillsHtml }) => `
               <div class="weapon-card">
                 <div class="wc-hdr">
-                  <div class="wc-title">${esc(w.name)}<span class="wc-skill">(${esc(ws.skill)})</span></div>
+                  <div class="wc-title"><span class="tap-item" title="Tap for weapon details" onclick="openDetailPopup('gear', '${w.id}')">${esc(w.name)}</span><span class="wc-skill">(${esc(ws.skill)})</span></div>
                   <div class="wc-pool" title="Attack Dice Pool">${esc(ws.poolText)}${/^\d+$/.test(ws.poolText) ? 'd' : ''}</div>
                 </div>
                 <div class="wc-stats">
@@ -8049,7 +8321,7 @@ function renderFullSheetTab() {
             <thead><tr><th>Spell</th><th class="center">Type</th><th class="center">Range</th><th class="center">Drain</th><th class="center">Duration</th></tr></thead>
             <tbody>
               ${charState.spells.length === 0 ? '<tr><td colspan="5" class="center" style="color:var(--text-dim)">No spells selected.</td></tr>' :
-                charState.spells.map(s => {
+                charState.spells.map((s, sIdx) => {
                   const sustEntry = sustain.byName[s.name] || null;
                   const hitsPart = (sustEntry && sustEntry.hits > 0) ? ` • ${sustEntry.hits}h` : '';
                   const statusBadge = sustEntry
@@ -8065,7 +8337,7 @@ function renderFullSheetTab() {
                         : `<button type="button" class="sustain-btn no-print" onclick="openSustainModal('${s.name.replace(/'/g,"\\'")}')">Sustain</button><span class="print-only">Sustained <span class="print-tick"></span></span>`)
                     : (s.dur === 'I' ? 'Instant' : (s.dur === 'P' ? 'Perm' : esc(s.dur || '—')));
                   return `<tr>
-                    <td><strong>${esc(s.name)}</strong>${statusBadge}</td>
+                    <td><strong class="tap-item" title="Tap for spell description" onclick="openDetailPopup('spell', ${sIdx})">${esc(s.name)}</strong>${statusBadge}</td>
                     <td class="mono center">${esc(s.type || '—')}</td>
                     <td class="mono center" style="white-space:nowrap;">${esc(s.range || '—')}</td>
                     <td class="mono center" style="white-space:nowrap;">${esc(s.drain || '—')}</td>
@@ -8092,7 +8364,7 @@ function renderFullSheetTab() {
             <thead><tr><th>Power</th><th class="center">PP</th><th>Effect</th>${hasAnyActivatable ? '<th class="center no-print">Active</th>' : ''}</tr></thead>
             <tbody>
               ${charState.adeptPowers.length === 0 ? `<tr><td colspan="${hasAnyActivatable?4:3}" class="center" style="color:var(--text-dim)">No adept powers selected.</td></tr>` :
-                charState.adeptPowers.map(p => {
+                charState.adeptPowers.map((p, pIdx) => {
                   const pKey = getAdeptPowerKey(p);
                   const kind = getAdeptPowerActiveKind(p);
                   const act = activeAdept.byKey[pKey] || null;
@@ -8111,7 +8383,7 @@ function renderFullSheetTab() {
                     }
                   }
                   return `<tr>
-                    <td><strong>${esc(p.name)}${p.perLevel?' '+p.level:''}${p.target?` [${esc(p.target)}]`:''}</strong>${badgeHtml}</td>
+                    <td><strong class="tap-item" title="Tap for power details" onclick="openDetailPopup('adept', ${pIdx})">${esc(p.name)}${p.perLevel?' '+p.level:''}${p.target?` [${esc(p.target)}]`:''}</strong>${badgeHtml}</td>
                     <td class="center mono">${(p.cost*p.level).toFixed(2)}</td>
                     <td style="font-size:11px">${p.name === 'Attribute Boost' ? `<strong>Roll ${d.effMAG + (Number(p.level)||1)}d</strong> (MAG+Lvl) • ` : ''}${esc(p.desc)}</td>
                     ${actionCell}
@@ -8136,7 +8408,7 @@ function renderFullSheetTab() {
           <thead><tr><th>Complex Form</th><th>Tgt/Dur</th><th>FV</th><th>Effect</th></tr></thead>
           <tbody>
             ${charState.complexForms.length === 0 ? '<tr><td colspan="4" class="center" style="color:var(--text-dim)">No complex forms selected.</td></tr>' :
-              charState.complexForms.map(f => `<tr><td><strong>${esc(f.name)}</strong></td><td class="mono">${f.target}/${f.dur}</td><td class="mono">${f.fv}</td><td style="font-size:11px">${esc(f.desc)}</td></tr>`).join('')}
+              charState.complexForms.map((f, fIdx) => `<tr><td><strong class="tap-item" title="Tap for complex form details" onclick="openDetailPopup('complexForm', ${fIdx})">${esc(f.name)}</strong></td><td class="mono">${f.target}/${f.dur}</td><td class="mono">${f.fv}</td><td style="font-size:11px">${esc(f.desc)}</td></tr>`).join('')}
           </tbody>
         </table>
       </div>` : ''}
@@ -8284,7 +8556,7 @@ function renderFullSheetTab() {
                       : `<span class="badge violet" style="margin-right:4px;">On: ${esc(parentW.name)}</span>`;
                   }
                   return `<tr>
-                    <td><strong>${esc(g.name)}</strong></td>
+                    <td><strong class="tap-item" title="Tap for item details" onclick="openDetailPopup('gear', '${g.id}')">${esc(g.name)}</strong></td>
                     <td><span class="badge muted">${esc(g.sub || g.cat)}</span></td>
                     <td class="center mono">${getGearQty(g)}${isConsumableGear(g) ? renderConsumableBoxes(getGearQty(g)) : ''}</td>
                     <td style="font-size:12px;color:var(--text-muted)">${detailsHtml}</td>
@@ -8336,7 +8608,7 @@ function renderFullSheetTab() {
           <table>
             <thead><tr><th>Vehicle</th><th>Hndl</th><th>Spd</th><th>Acc</th><th>Bod</th><th>Arm</th><th>Pilot</th><th>Sens</th></tr></thead>
             <tbody>${vehicles.map(v=>`<tr>
-              <td><strong>${esc(v.name)}</strong>${v.notes ? `<div style="font-size:11px;color:var(--text-muted)">${esc(v.notes)}</div>` : ''}</td>
+              <td><strong class="tap-item" title="Tap for vehicle details" onclick="openDetailPopup('gear', '${v.id}')">${esc(v.name)}</strong>${v.notes ? `<div style="font-size:11px;color:var(--text-muted)">${esc(v.notes)}</div>` : ''}</td>
               <td class="mono">${v.handl}</td><td class="mono">${v.spd}</td><td class="mono">${v.acc||'—'}</td>
               <td class="mono">${v.bod}</td><td class="mono">${v.arm}</td><td class="mono">${v.pilot||'—'}</td><td class="mono">${v.sens||'—'}</td>
             </tr>`).join('')}</tbody>
