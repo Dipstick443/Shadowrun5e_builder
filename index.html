@@ -363,6 +363,33 @@
   }
   .toast.show { opacity: 1; transform: translateY(0); }
 
+  .update-banner {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translate(-50%, 16px);
+    background: #0f172a;
+    border: 1px solid var(--cyan);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 8px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    z-index: 950;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    max-width: calc(100% - 24px);
+  }
+  .update-banner.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    pointer-events: auto;
+  }
+
 
 
   /* Touch & Mobile Optimizations */
@@ -1593,6 +1620,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v23</div>
       </div>
     </div>
   </div>
@@ -1982,12 +2010,20 @@
   </div>
 </div>
 
+<div class="update-banner no-print" id="update-banner" role="status" aria-live="polite">
+  <span>Update ready</span>
+  <button class="primary sm" onclick="window.location.reload()">Reload</button>
+  <button class="sm" onclick="dismissUpdateBanner()" aria-label="Dismiss">✕</button>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
 /* ============================================================================
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
+
+const APP_VERSION = 'v23';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -5268,7 +5304,7 @@ function renderHud() {
   document.getElementById('hud-ess').textContent = d.ESS.toFixed(2);
   document.getElementById('hud-init').textContent = `${d.initBase} + ${d.initDice}D6`;
   document.getElementById('hud-subtitle').textContent =
-    `${charState.profile.name || 'Unnamed'} • ${charState.metatype} ${mOpt.label} • Offline Mode`;
+    `${charState.profile.name || 'Unnamed'} • ${charState.metatype} ${mOpt.label} • ${APP_VERSION}`;
 
   const vBtn = document.getElementById('hud-valid-btn');
   if (vBtn) {
@@ -9166,10 +9202,24 @@ activeTab = (isUntouchedBlankChar(charState) && charState.mode !== 'career') ? '
 syncMainTabClasses();
 renderAll();
 
-// Register Offline PWA Service Worker
+function showUpdateBanner() {
+  const b = document.getElementById('update-banner');
+  if (b) b.classList.add('show');
+}
+function dismissUpdateBanner() {
+  const b = document.getElementById('update-banner');
+  if (b) b.classList.remove('show');
+}
+
+// Register Offline PWA Service Worker (Network-First 2s cap + 25s background update)
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'SR5_UPDATE_READY') {
+      showUpdateBanner();
+    }
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
   });
 }
 </script>
