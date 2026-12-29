@@ -1620,7 +1620,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v24</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v25</div>
       </div>
     </div>
   </div>
@@ -2023,7 +2023,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v24';
+const APP_VERSION = 'v25';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -2675,7 +2675,7 @@ const MATRIX_ACTION_OPTIONS = [
   'Matrix Search', 'Reboot Device', 'Set Data Bomb', 'Snoop', 'Spoof Command', 'Trace Icon'
 ];
 const CODE_OF_HONOR_OPTIONS = [
-  "Assassin's Creed", "Warrior's Code", 'Innocent Bystanders', 'Children', 'Metahumans (Specific)', "Mentor's Spirits"
+  "Assassin's Creed", "Warrior's Code", 'Protected Group (Custom)'
 ];
 const IMPROVED_SENSE_OPTIONS = [
   'Direction Sense', 'Flare Compensation', 'Improved Scent', 'Improved Tactile',
@@ -2734,6 +2734,16 @@ function renderChoiceSelect(opts, currentVal, onchangeJs, suffix = '') {
   return `<select style="margin-left:6px;padding:2px 6px;font-size:12px;" onchange="${onchangeJs}">
     ${opts.map(v => `<option value="${esc(v)}" ${(currentVal || opts[0]) === v ? 'selected' : ''}>${esc(v)}${suffix}</option>`).join('')}
   </select>`;
+}
+
+function getQualityTargetDisplay(q) {
+  if (!q) return '';
+  if (q.name === 'Code of Honor') {
+    if (q.target === "Assassin's Creed" || q.target === "Warrior's Code") return q.target;
+    const custom = (q.customTarget || (q.target && q.target !== 'Protected Group (Custom)' ? q.target : '')).trim();
+    return custom || 'Protected Group';
+  }
+  return q.target || '';
 }
 
 /* ============================================================================
@@ -5088,7 +5098,8 @@ function openDetailPopup(kind, ref) {
       karmaStr = ek === 0 ? '0 Karma' : `${q.type === 'Positive' ? '-' : '+'}${ek} Karma`;
     }
 
-    title = `${q.name}${!isCat && q.perLevel ? ' ' + (q.rating || 1) : ''}${q.target ? ` [${q.target}]` : ''}`;
+    const qDispTarget = isCat ? '' : getQualityTargetDisplay(q);
+    title = `${q.name}${!isCat && q.perLevel ? ' ' + (q.rating || 1) : ''}${qDispTarget ? ` [${qDispTarget}]` : ''}`;
     badges.push(`<span class="badge ${q.type === 'Positive' ? 'cyan' : 'amber'}">${esc(q.type)} Quality</span>`);
     badges.push(`<span class="badge muted">${esc(karmaStr)}</span>`);
     if (crb && crb.page) badges.push(`<span class="badge muted">SR5 ${esc(crb.page)}</span>`);
@@ -6448,9 +6459,22 @@ function addQuality(name) {
 }
 
 function setQualityTarget(idx, val) {
-  if (charState.qualities[idx]) charState.qualities[idx].target = val;
+  if (charState.qualities[idx]) {
+    charState.qualities[idx].target = val;
+    if (val === 'Protected Group (Custom)' && !charState.qualities[idx].customTarget) {
+      charState.qualities[idx].customTarget = '';
+    }
+  }
   clampStatsToLimits();
   renderAll();
+}
+
+function setQualityCustomTarget(idx, val, rerender = false) {
+  if (!charState.qualities[idx]) return;
+  charState.qualities[idx].customTarget = val;
+  charState.qualities[idx].target = 'Protected Group (Custom)';
+  if (rerender) renderAll();
+  else saveToLocal();
 }
 
 function removeQuality(idx) {
@@ -6583,7 +6607,18 @@ function renderQualitiesTab() {
                 return `<tr>
                   <td>
                     <strong class="tap-item" title="Tap for quality details" onclick="openDetailPopup('quality', ${i})">${esc(q.name)}</strong>${originBadge}
-                    ${renderChoiceSelect(getQualityChoiceOptions(q.name), q.target, `setQualityTarget(${i}, this.value)`, q.name === 'Indomitable' ? ' Limit' : '')}
+                    ${(() => {
+                      const opts = getQualityChoiceOptions(q.name);
+                      if (!opts) return '';
+                      if (q.name === 'Code of Honor') {
+                        const isPreset = (q.target === "Assassin's Creed" || q.target === "Warrior's Code");
+                        const selVal = isPreset ? q.target : 'Protected Group (Custom)';
+                        const customVal = isPreset ? (q.customTarget || '') : (q.customTarget !== undefined ? q.customTarget : (q.target && q.target !== 'Protected Group (Custom)' ? q.target : ''));
+                        return renderChoiceSelect(opts, selVal, `setQualityTarget(${i}, this.value)`) +
+                          (!isPreset ? `<input type="text" placeholder="Enter protected group..." style="margin-left:6px;margin-top:4px;padding:3px 7px;font-size:12px;width:180px;max-width:100%;" value="${esc(customVal)}" oninput="setQualityCustomTarget(${i}, this.value, false)" onchange="setQualityCustomTarget(${i}, this.value, true)">` : '');
+                      }
+                      return renderChoiceSelect(opts, q.target, `setQualityTarget(${i}, this.value)`, q.name === 'Indomitable' ? ' Limit' : '');
+                    })()}
                     <div style="font-size:11px;color:var(--text-muted)">${esc(q.desc)}</div>
                   </td>
                   <td><span class="badge ${q.type==='Positive'?'cyan':'amber'}">${q.type}</span></td>
@@ -8519,7 +8554,7 @@ function renderFullSheetTab() {
           <tbody>
             ${charState.qualities.length===0 ? '<tr><td style="color:var(--text-dim)">None</td></tr>' :
               charState.qualities.map((q, qIdx) => `<tr>
-                <td><strong class="tap-item" title="Tap for details" onclick="openDetailPopup('quality', ${qIdx})">${esc(q.name)}${q.perLevel?' '+q.rating:''}${q.target?` [${esc(q.target)}]`:''}</strong>${q.note?` (${esc(q.note)})`:''}</td>
+                <td><strong class="tap-item" title="Tap for details" onclick="openDetailPopup('quality', ${qIdx})">${esc(q.name)}${q.perLevel?' '+q.rating:''}${getQualityTargetDisplay(q)?` [${esc(getQualityTargetDisplay(q))}]`:''}</strong>${q.note?` (${esc(q.note)})`:''}</td>
                 <td class="mono right">${(() => { const ek = getQualityEffectiveKarma(q); return ek === 0 ? '0' : (q.type==='Positive'?'-':'+') + ek; })()}</td>
               </tr>`).join('')}
           </tbody>
