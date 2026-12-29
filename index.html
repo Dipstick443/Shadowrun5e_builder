@@ -1285,6 +1285,72 @@
   }
   .notes-print { display: none; white-space: pre-wrap; font-size: 10px; }
   .print-only { display: none; }
+  .print-only-block { display: none; }
+
+  /* Overflow & Matrix Condition Monitor styles */
+  .cm-box.ovfl { border-style: dashed; }
+  .cm-box.matrix-filled { background: var(--cyan); border-color: #a5f3fc; color: #0b0f14; font-weight: 700; }
+
+  /* Initiative tile row (for print rolled-value box) */
+  .init-tile-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+  }
+  .init-tile-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .init-roll-box { display: none; }
+
+  /* Cyberdeck ASDF grid */
+  .deck-grid {
+    display: grid;
+    grid-template-columns: 1.55fr 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  .deck-asdf-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .deck-stat-box {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 6px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .deck-stat-box .ds-lbl {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .deck-stat-box select {
+    width: 100%;
+    text-align: center;
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 14px;
+    padding: 3px 4px;
+    min-height: 30px;
+  }
+  .deck-stat-blank { display: none; }
+  @media screen and (max-width: 720px) {
+    .deck-grid { grid-template-columns: minmax(0, 1fr); }
+    .deck-asdf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
 
   @media screen and (max-width: 720px) {
     .drawer-backdrop { padding: 6px; }
@@ -1334,6 +1400,101 @@
     .notes-area { display: none !important; }
     .notes-print { display: block !important; }
     .print-only { display: inline !important; }
+    .print-only-block { display: block !important; }
+
+    /* Initiative rolled value writable box */
+    .init-roll-box {
+      display: block !important;
+      width: 34px;
+      height: 24px;
+      border: 1px solid #444 !important;
+      border-radius: 3px;
+      background: #fff !important;
+      flex-shrink: 0;
+    }
+
+    /* Overflow & Matrix boxes print cleanly */
+    .cm-box.ovfl { border-style: dashed !important; border-color: #444 !important; }
+    .cm-box.matrix-filled { background: #fff !important; color: #333 !important; }
+
+    /* Sustained spell tick box & consumable use slots */
+    .print-tick {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border: 1px solid #333;
+      border-radius: 2px;
+      background: #fff !important;
+      vertical-align: -1px;
+      margin-left: 3px;
+    }
+    .cons-slots {
+      display: inline-flex !important;
+      flex-wrap: wrap;
+      gap: 2.5px;
+      align-items: center;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+    .cons-box {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border: 1px solid #333;
+      border-radius: 1.5px;
+      background: #fff !important;
+    }
+
+    /* Spirits & Services print table */
+    .spirit-print-tbl td {
+      height: 24px;
+      vertical-align: middle;
+    }
+    .svc-boxes {
+      display: inline-flex;
+      gap: 3px;
+      align-items: center;
+    }
+    .svc-box {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border: 1px solid #333;
+      border-radius: 2px;
+      background: #fff !important;
+    }
+
+    /* Cyberdeck ASDF writable boxes in print */
+    .deck-grid {
+      display: grid !important;
+      grid-template-columns: 1.65fr 1fr !important;
+      gap: 10px !important;
+    }
+    .deck-asdf-grid {
+      display: grid !important;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+      gap: 6px !important;
+    }
+    .deck-stat-box {
+      background: #f8f8f8 !important;
+      border: 1px solid #888 !important;
+      padding: 3px 4px !important;
+    }
+    .deck-stat-box .ds-lbl { color: #333 !important; font-size: 8.5px !important; }
+    .deck-stat-blank {
+      display: block !important;
+      width: 100%;
+      height: 20px;
+      border: 1px solid #444 !important;
+      border-radius: 3px;
+      background: #fff !important;
+    }
+    .deck-prog-line {
+      display: inline-block;
+      min-width: 140px;
+      border-bottom: 1px solid #777;
+      margin-left: 4px;
+    }
   }
 
   .ledger-row {
@@ -2459,7 +2620,8 @@ function createBlankCharacter() {
     gear: [],         // [{ id, cat, sub, name, qty, cost, equipped, ess, armor, acc, dv, ap, mode, rc, ammo, reach, skill, stats, ... }]
     contacts: [],     // [{ name, role, conn, loy }]
     ledger: [],       // [{ id, desc, amount, date }]
-    condition: { phys: 0, stun: 0 },
+    condition: { phys: 0, stun: 0, overflow: 0, matrix: 0 },
+    deckConfig: { A: '', S: '', D: '', F: '', os: 0 },
     currentEdge: null,
     sustainedSpells: [],
     activeAdeptPowers: []
@@ -3017,6 +3179,10 @@ function migrateCharacterState(c) {
       })
       .filter(Boolean);
   }
+  if (!merged.condition) merged.condition = { phys: 0, stun: 0, overflow: 0, matrix: 0 };
+  if (merged.condition.overflow === undefined) merged.condition.overflow = 0;
+  if (merged.condition.matrix === undefined) merged.condition.matrix = 0;
+  if (!merged.deckConfig || typeof merged.deckConfig !== 'object') merged.deckConfig = { A: '', S: '', D: '', F: '', os: 0 };
   if (merged.currentEdge !== null && merged.currentEdge !== undefined) {
     const maxE = Number(merged.attributes && merged.attributes.EDG) || 1;
     merged.currentEdge = Math.max(0, Math.min(maxE, Number(merged.currentEdge) || 0));
@@ -7333,9 +7499,44 @@ function renderNuyenTab() {
    ============================================================================ */
 
 function toggleConditionBox(type, boxNum) {
-  if (charState.condition[type] === boxNum) charState.condition[type] = boxNum - 1;
+  if (!charState.condition) charState.condition = { phys: 0, stun: 0, overflow: 0, matrix: 0 };
+  if ((charState.condition[type] || 0) === boxNum) charState.condition[type] = boxNum - 1;
   else charState.condition[type] = boxNum;
   renderAll();
+}
+
+function setDeckConfig(field, val) {
+  if (!charState.deckConfig) charState.deckConfig = { A: '', S: '', D: '', F: '', os: 0 };
+  if (field === 'os') charState.deckConfig.os = Math.max(0, Math.min(40, parseInt(val, 10) || 0));
+  else charState.deckConfig[field] = val;
+  renderAll();
+}
+
+function parseCyberdeckInfo(deck) {
+  const s = (deck && deck.stats) ? String(deck.stats) : '';
+  const drMatch = s.match(/DR\s*(\d+)/i);
+  const arrMatch = s.match(/(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)/);
+  const progMatch = s.match(/(\d+)\s*Prog/i);
+  const dr = drMatch ? parseInt(drMatch[1], 10) : 1;
+  const spread = arrMatch ? [parseInt(arrMatch[1], 10), parseInt(arrMatch[2], 10), parseInt(arrMatch[3], 10), parseInt(arrMatch[4], 10)] : [];
+  const progs = progMatch ? parseInt(progMatch[1], 10) : 1;
+  const matrixBoxes = 8 + Math.ceil(dr / 2);
+  return { dr, spread, spreadText: spread.length ? spread.join(' / ') : '—', progs, matrixBoxes };
+}
+
+function isConsumableGear(g) {
+  if (!g) return false;
+  if (isAmmoItem(g)) return false;
+  if (g.sub === 'Grenade' || g.sub === 'Thrown') return true;
+  const n = ((g.name || '') + ' ' + (g.sub || '')).toLowerCase();
+  if (/patch|resupply|reagent|grenade|flash-bang|smoke|dose|jazz|cram|kamikaze|novacoke|psyche|bliss|arrow|bolt|credstick/.test(n)) return true;
+  return false;
+}
+
+function renderConsumableBoxes(qty) {
+  const q = Math.max(0, parseInt(qty, 10) || 0);
+  if (q <= 0 || q > 12) return '';
+  return `<span class="cons-slots print-only">${'<span class="cons-box"></span>'.repeat(q)}</span>`;
 }
 
 function addContact() {
@@ -7464,6 +7665,12 @@ function renderFullSheetTab() {
     const filled = n <= charState.condition.stun;
     return `<div class="cm-box ${filled?'stun-filled':''}" onclick="toggleConditionBox('stun',${n})">${cmLabel(n)}</div>`;
   }).join('');
+  const ovflCur = charState.condition.overflow || 0;
+  const ovflBoxesHtml = Array.from({length: d.overflow}, (_, i) => {
+    const n = i + 1;
+    const filled = n <= ovflCur;
+    return `<div class="cm-box ovfl ${filled?'filled':''}" title="Physical Overflow box ${n}" onclick="toggleConditionBox('overflow',${n})"></div>`;
+  }).join('');
 
   // Live Edge Pips
   const maxEdge = Number(charState.attributes.EDG) || 1;
@@ -7578,26 +7785,46 @@ function renderFullSheetTab() {
               const pairDeckVR = (!pairAstral && !pairLivingVR && !!d.deckMatrixInit);
               const hasSecondInit = pairAstral || pairLivingVR || pairDeckVR;
               const initTile = `<div class="combat-tile init-tile ${hasSecondInit ? '' : 'span-2'}">
-                <span class="ct-lbl">Initiative</span>
-                <span class="ct-val">${d.initBase} + ${d.initDice}D6</span>
+                <div class="init-tile-row">
+                  <div class="init-tile-main">
+                    <span class="ct-lbl">Initiative</span>
+                    <span class="ct-val">${d.initBase} + ${d.initDice}D6</span>
+                  </div>
+                  <div class="init-roll-box" title="Rolled Initiative"></div>
+                </div>
               </div>`;
               let secondInitTile = '';
               if (pairAstral) {
                 secondInitTile = `<div class="combat-tile astral-tile">
-                  <span class="ct-lbl">Astral Init</span>
-                  <span class="ct-val">${d.astralInit}</span>
+                  <div class="init-tile-row">
+                    <div class="init-tile-main">
+                      <span class="ct-lbl">Astral Init</span>
+                      <span class="ct-val">${d.astralInit}</span>
+                    </div>
+                    <div class="init-roll-box" title="Rolled Astral Initiative"></div>
+                  </div>
                 </div>`;
               } else if (pairLivingVR) {
                 secondInitTile = `<div class="combat-tile astral-tile">
-                  <span class="ct-lbl">VR Init (Cold)</span>
-                  <span class="ct-val">${d.livingPersona.coldInit}</span>
-                  <span class="ct-sub">Hot: ${d.livingPersona.hotInit}</span>
+                  <div class="init-tile-row">
+                    <div class="init-tile-main">
+                      <span class="ct-lbl">VR Init (Cold)</span>
+                      <span class="ct-val">${d.livingPersona.coldInit}</span>
+                      <span class="ct-sub">Hot: ${d.livingPersona.hotInit}</span>
+                    </div>
+                    <div class="init-roll-box" title="Rolled VR Initiative"></div>
+                  </div>
                 </div>`;
               } else if (pairDeckVR) {
                 secondInitTile = `<div class="combat-tile astral-tile">
-                  <span class="ct-lbl">Deck VR (Cold)</span>
-                  <span class="ct-val">${d.deckMatrixInit.cold}</span>
-                  <span class="ct-sub">Hot: ${d.deckMatrixInit.hot}</span>
+                  <div class="init-tile-row">
+                    <div class="init-tile-main">
+                      <span class="ct-lbl">Deck VR (Cold)</span>
+                      <span class="ct-val">${d.deckMatrixInit.cold}</span>
+                      <span class="ct-sub">Hot: ${d.deckMatrixInit.hot}</span>
+                    </div>
+                    <div class="init-roll-box" title="Rolled Deck VR Initiative"></div>
+                  </div>
                 </div>`;
               }
               return initTile + secondInitTile;
@@ -7653,8 +7880,10 @@ function renderFullSheetTab() {
           </label>
           <div style="display:flex; gap:18px; flex-wrap:wrap;">
             <div>
-              <div style="font-size:11px;color:var(--text-muted)">Physical (${charState.condition.phys}/${d.physBoxes}, Ovfl ${d.overflow})</div>
+              <div style="font-size:11px;color:var(--text-muted)">Physical (${charState.condition.phys}/${d.physBoxes})</div>
               <div class="cm-grid">${physBoxesHtml}</div>
+              <div style="font-size:10px;color:var(--text-muted);margin-top:6px;">Overflow (${ovflCur}/${d.overflow})</div>
+              <div class="cm-grid">${ovflBoxesHtml}</div>
             </div>
             <div>
               <div style="font-size:11px;color:var(--text-muted)">Stun (${charState.condition.stun}/${d.stunBoxes})</div>
@@ -7780,7 +8009,7 @@ function renderFullSheetTab() {
               <tbody>
                 ${weaponRowsData.map(({ w, ws, printModeInfo, ammoBadge, modPillsHtml }) => `<tr>
                   <td>
-                    <strong>${esc(w.name)}</strong> <span style="font-size:11px;color:var(--text-muted)">(${esc(ws.skill)})</span>
+                    <strong>${esc(w.name)}</strong> <span style="font-size:11px;color:var(--text-muted)">(${esc(ws.skill)})</span>${isConsumableGear(w) && getGearQty(w) > 1 ? renderConsumableBoxes(getGearQty(w)) : ''}
                     ${(ammoBadge || modPillsHtml) ? `<div style="margin-top:2px;display:flex;flex-wrap:wrap;gap:3px;align-items:center;">${ammoBadge}${modPillsHtml}</div>` : ''}
                     ${w.notes ? `<div style="font-size:10px;color:var(--text-muted);margin-top:1px;">Note: ${esc(w.notes)}</div>` : ''}
                   </td>
@@ -7832,8 +8061,8 @@ function renderFullSheetTab() {
                     : '';
                   const durCell = s.dur === 'S'
                     ? (sustEntry
-                        ? `<span class="sustain-grp no-print"><button type="button" class="sustain-btn active" title="Edit Force / Hits" onclick="openSustainModal('${s.name.replace(/'/g,"\\'")}')">F${sustEntry.force}${sustEntry.hits>0?'/'+sustEntry.hits+'h':''}</button><button type="button" class="sustain-btn" title="Drop sustained spell" onclick="dropSustainedSpell('${s.name.replace(/'/g,"\\'")}')">×</button></span><span class="print-only">Sustained (F${sustEntry.force}${hitsPart})</span>`
-                        : `<button type="button" class="sustain-btn no-print" onclick="openSustainModal('${s.name.replace(/'/g,"\\'")}')">Sustain</button><span class="print-only">Sustained</span>`)
+                        ? `<span class="sustain-grp no-print"><button type="button" class="sustain-btn active" title="Edit Force / Hits" onclick="openSustainModal('${s.name.replace(/'/g,"\\'")}')">F${sustEntry.force}${sustEntry.hits>0?'/'+sustEntry.hits+'h':''}</button><button type="button" class="sustain-btn" title="Drop sustained spell" onclick="dropSustainedSpell('${s.name.replace(/'/g,"\\'")}')">×</button></span><span class="print-only">Sustained <span class="print-tick"></span></span>`
+                        : `<button type="button" class="sustain-btn no-print" onclick="openSustainModal('${s.name.replace(/'/g,"\\'")}')">Sustain</button><span class="print-only">Sustained <span class="print-tick"></span></span>`)
                     : (s.dur === 'I' ? 'Instant' : (s.dur === 'P' ? 'Perm' : esc(s.dur || '—')));
                   return `<tr>
                     <td><strong>${esc(s.name)}</strong>${statusBadge}</td>
@@ -7913,6 +8142,107 @@ function renderFullSheetTab() {
       </div>` : ''}
     </div>` : ''}
 
+    ${(() => {
+      const sumEff = getEffectiveSkillRating('Summoning');
+      if (sumEff.rating <= 0) return '';
+      const sumPool = getSkillDicePool('Summoning', useWound, true).text;
+      const bindEff = getEffectiveSkillRating('Binding');
+      const bindPool = bindEff.rating > 0 ? getSkillDicePool('Binding', useWound, true).text : '';
+      return `
+      <div class="card sheet-sec print-only-block" id="sheet-sec-spirits">
+        <div class="card-header">
+          <div>
+            <span class="card-title">Summoned Spirits &amp; Services</span>
+            <span class="badge violet" style="margin-left:6px;">Summoning: ${esc(sumPool)}d${bindPool ? ` | Binding: ${esc(bindPool)}d` : ''}</span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="spirit-print-tbl">
+            <thead>
+              <tr>
+                <th style="width:22%;">Spirit Type / Force</th>
+                <th style="width:28%;">Services / Bound</th>
+                <th>Description, Powers &amp; Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${Array.from({length: 4}, () => `<tr>
+                <td></td>
+                <td><span class="svc-boxes">${'<span class="svc-box"></span>'.repeat(6)}</span> <span style="font-size:8.5px;margin-left:5px;">Bound <span class="print-tick"></span></span></td>
+                <td></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+    })()}
+
+    ${(() => {
+      const cyberdecks = charState.gear.filter(g => g.cat === 'Electronics' && g.sub === 'Cyberdeck');
+      if (cyberdecks.length === 0) return '';
+      const deck = cyberdecks[0];
+      const di = parseCyberdeckInfo(deck);
+      const dc = charState.deckConfig || { A: '', S: '', D: '', F: '', os: 0 };
+      const matCur = charState.condition.matrix || 0;
+      const matBoxesHtml = Array.from({length: di.matrixBoxes}, (_, i) => {
+        const n = i + 1;
+        const filled = n <= matCur;
+        const lbl = (n % 3 === 0) ? '-' + (n / 3) : '';
+        return `<div class="cm-box ${filled?'matrix-filled':''}" title="Matrix Damage box ${n}" onclick="toggleConditionBox('matrix',${n})">${lbl}</div>`;
+      }).join('');
+      const spreadOpts = di.spread.length > 0 ? [...new Set(di.spread)].sort((a,b) => b - a) : [1,2,3,4,5,6,7,8,9];
+      const renderDeckSlot = (key, label) => {
+        const curVal = dc[key] !== undefined ? String(dc[key]) : '';
+        return `<div class="deck-stat-box">
+          <span class="ds-lbl">${label}</span>
+          <select class="no-print" onchange="setDeckConfig('${key}', this.value)">
+            <option value="">—</option>
+            ${spreadOpts.map(v => `<option value="${v}" ${curVal === String(v) ? 'selected' : ''}>${v}</option>`).join('')}
+          </select>
+          <div class="deck-stat-blank"></div>
+        </div>`;
+      };
+      return `
+      <div class="card sheet-sec" id="sheet-sec-cyberdeck">
+        <div class="card-header">
+          <div>
+            <span class="card-title">Cyberdeck: ${esc(deck.name)}</span>
+            <span class="badge cyan" style="margin-left:6px;">DR ${di.dr}</span>
+            <span class="badge amber" style="margin-left:4px;">Stat Spread: ${esc(di.spreadText)}</span>
+            <span class="badge muted" style="margin-left:4px;">${di.progs} Prog Slot${di.progs === 1 ? '' : 's'}</span>
+          </div>
+          <button class="sm no-print" onclick="openEditDrawer('gear', 'Electronics')">Edit Deck</button>
+        </div>
+        <div class="deck-grid">
+          <div>
+            <div style="font-size:11px;color:var(--text-muted);">Current ASDF Assignment <span style="opacity:0.85;">(Assign from spread: <strong>${esc(di.spreadText)}</strong>)</span></div>
+            <div class="deck-asdf-grid">
+              ${renderDeckSlot('A', 'Attack (A)')}
+              ${renderDeckSlot('S', 'Sleaze (S)')}
+              ${renderDeckSlot('D', 'Data Proc (D)')}
+              ${renderDeckSlot('F', 'Firewall (F)')}
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:8px;font-size:12px;">
+              <div>
+                <span style="color:var(--text-muted);">Overwatch Score (OS):</span>
+                <input type="number" class="no-print" min="0" max="40" style="width:58px;text-align:center;min-height:28px;padding:3px;margin-left:4px;" value="${dc.os || 0}" onchange="setDeckConfig('os', this.value)">
+                <span class="mono no-print" style="color:var(--text-muted);"> / 40</span>
+                <span class="print-only mono"><span class="ammo-print-blank"></span> / 40</span>
+              </div>
+              <div style="flex:1;min-width:140px;">
+                <span style="color:var(--text-muted);">Active Programs (${di.progs}):</span>
+                <span class="deck-prog-line print-only"></span>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--text-muted);">Matrix Condition Monitor (${matCur}/${di.matrixBoxes})</div>
+            <div class="cm-grid">${matBoxesHtml}</div>
+          </div>
+        </div>
+      </div>`;
+    })()}
+
     ${showGear ? `
     <div class="card sheet-sec ${breakGear}" id="sheet-sec-gear">
       <div class="card-header">
@@ -7937,7 +8267,7 @@ function renderFullSheetTab() {
                 const rows = buckets[grp].map(g => {
                   let detailsHtml = esc(g.stats || '—');
                   if (g.cat === 'Armor') {
-                    detailsHtml = `Armor Rating ${g.armor} <button type="button" class="sm no-print ${g.equipped?'success':''}" style="margin-left:6px;padding:1px 7px;min-height:22px;font-size:11px;" onclick="toggleEquipGear('${g.id}')">${g.equipped?'Equipped':'Equip'}</button><span style="display:none">${g.equipped?' (Equipped)':''}</span>`;
+                    detailsHtml = `Armor Rating ${g.armor} <button type="button" class="sm no-print ${g.equipped?'success':''}" style="margin-left:6px;padding:1px 7px;min-height:22px;font-size:11px;" onclick="toggleEquipGear('${g.id}')">${g.equipped?'Equipped':'Equip'}</button><span class="print-only">${g.equipped?' (Equipped)':''}</span>`;
                   } else if (g.cat === 'Augmentations') {
                     const gr = g.grade || 'Standard';
                     const grInfo = AUG_GRADES[gr] || AUG_GRADES.Standard;
@@ -7956,7 +8286,7 @@ function renderFullSheetTab() {
                   return `<tr>
                     <td><strong>${esc(g.name)}</strong></td>
                     <td><span class="badge muted">${esc(g.sub || g.cat)}</span></td>
-                    <td class="center mono">${getGearQty(g)}</td>
+                    <td class="center mono">${getGearQty(g)}${isConsumableGear(g) ? renderConsumableBoxes(getGearQty(g)) : ''}</td>
                     <td style="font-size:12px;color:var(--text-muted)">${detailsHtml}</td>
                     <td style="font-size:12px;color:var(--text-muted)">${attachedBadge}${esc(g.notes || (attachedBadge ? '' : '—'))}</td>
                   </tr>`;
