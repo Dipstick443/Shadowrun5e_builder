@@ -1684,7 +1684,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v32</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v33</div>
       </div>
     </div>
   </div>
@@ -2087,7 +2087,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v32';
+const APP_VERSION = 'v33';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -2550,7 +2550,7 @@ const GEAR_CATALOG = [
   { cat: 'Firearms', sub: 'Machine Pistol', name: 'Ceska Black Scorpion', stdMods: ['Folding Stock'], skill: 'Automatics', acc: '5', dv: '6P', ap: '—', mode: 'SA/BF', rc: '(1)', ammo: '35(c)', avail: '6R', cost: 270 },
   { cat: 'Firearms', sub: 'Machine Pistol', name: 'Steyr TMP', stdMods: ['Laser Sight'], skill: 'Automatics', acc: '4', dv: '7P', ap: '—', mode: 'SA/BF/FA', rc: '—', ammo: '30(c)', avail: '8R', cost: 350 },
   { cat: 'Firearms', sub: 'SMG', name: 'Colt Cobra TZ-120', stdMods: ['Gas-Vent 2 System', 'Folding Stock', 'Laser Sight'], skill: 'Automatics', acc: '4(5)', dv: '7P', ap: '—', mode: 'SA/BF/FA', rc: '2(3)', ammo: '32(c)', avail: '5R', cost: 660 },
-  { cat: 'Firearms', sub: 'SMG', name: 'FN P93 Praetor', stdMods: ['Gas-Vent 1', 'Folding Stock'], skill: 'Automatics', acc: '6', dv: '8P', ap: '—', mode: 'SA/BF/FA', rc: '1(2)', ammo: '50(c)', avail: '11F', cost: 900 },
+  { cat: 'Firearms', sub: 'SMG', name: 'FN P93 Praetor', stdMods: ['Rigid Stock', 'Flashlight'], skill: 'Automatics', acc: '6', dv: '8P', ap: '—', mode: 'SA/BF/FA', rc: '1(2)', ammo: '50(c)', avail: '11F', cost: 900 },
   { cat: 'Firearms', sub: 'SMG', name: 'HK-227', stdMods: ['Retractable Stock', 'Smartgun System (Internal)', 'Silencer / Suppressor'], skill: 'Automatics', acc: '5(7)', dv: '7P', ap: '—', mode: 'SA/BF/FA', rc: '(1)', ammo: '28(c)', avail: '8R', cost: 730 },
   { cat: 'Firearms', sub: 'SMG', name: 'Ingram Smartgun X', stdMods: ['Gas-Vent 2 System', 'Smartgun System (Internal)', 'Silencer / Suppressor'], skill: 'Automatics', acc: '4(6)', dv: '8P', ap: '—', mode: 'BF/FA', rc: '2', ammo: '32(c)', avail: '6R', cost: 800 },
   { cat: 'Firearms', sub: 'SMG', name: 'SCK Model 100', stdMods: ['Folding Stock', 'Smartgun System (Internal)'], skill: 'Automatics', acc: '5(7)', dv: '8P', ap: '—', mode: 'SA/BF', rc: '(1)', ammo: '30(c)', avail: '6R', cost: 875 },
@@ -2563,13 +2563,13 @@ const GEAR_CATALOG = [
   { cat: 'Firearms', sub: 'Sniper Rifle', name: 'Ares Desert Strike', stdMods: ['Imaging Scope', 'Shock Pad'], skill: 'Longarms', acc: '7', dv: '13P', ap: '-4', mode: 'SA', rc: '(1)', ammo: '14(c)', avail: '10F', cost: 17500 },
   { cat: 'Firearms', sub: 'Sniper Rifle', name: 'Cavalier Arms Crockett EBR', stdMods: ['Imaging Scope', 'Shock Pad'], skill: 'Longarms', acc: '6', dv: '12P', ap: '-3', mode: 'SA/BF', rc: '(1)', ammo: '20(c)', avail: '12F', cost: 10300 },
   { cat: 'Firearms', sub: 'Sniper Rifle', name: 'Ranger Arms SM-5', stdMods: ['Imaging Scope', 'Silencer / Suppressor', 'Shock Pad'], skill: 'Longarms', acc: '8', dv: '14P', ap: '-5', mode: 'SA', rc: '(1)', ammo: '15(c)', avail: '16F', cost: 28000 },
-  { cat: 'Firearms', sub: 'Sniper Rifle', name: 'Remington 950', skill: 'Longarms', acc: '7', dv: '12P', ap: '-4', mode: 'SS', rc: '—', ammo: '5(m)', avail: '4R', cost: 2100 },
+  { cat: 'Firearms', sub: 'Sniper Rifle', name: 'Remington 950', stdMods: ['Imaging Scope'], skill: 'Longarms', acc: '7', dv: '12P', ap: '-4', mode: 'SS', rc: '—', ammo: '5(m)', avail: '4R', cost: 2100 },
   { cat: 'Firearms', sub: 'Sniper Rifle', name: 'Ruger 101', stdMods: ['Imaging Scope', 'Shock Pad'], skill: 'Longarms', acc: '6', dv: '11P', ap: '-3', mode: 'SA', rc: '(1)', ammo: '8(m)', avail: '4R', cost: 1300 },
   { cat: 'Firearms', sub: 'Shotgun', name: 'Defiance T-250', skill: 'Longarms', acc: '4', dv: '10P', ap: '-1', mode: 'SS/SA', rc: '—', ammo: '5(m)', avail: '4R', cost: 450 },
   { cat: 'Firearms', sub: 'Shotgun', name: 'Enfield AS-7', stdMods: ['Laser Sight'], skill: 'Longarms', acc: '4(5)', dv: '13P', ap: '-1', mode: 'SA/BF', rc: '—', ammo: '10(c)/24(d)', avail: '12F', cost: 1100 },
   { cat: 'Firearms', sub: 'Shotgun', name: 'PJSS Model 55', stdMods: ['Shock Pad'], skill: 'Longarms', acc: '6', dv: '11P', ap: '-1', mode: 'SS/BF', rc: '(1)', ammo: '2(b)', avail: '9R', cost: 1000 },
   { cat: 'Firearms', sub: 'Shotgun', name: 'Remington 990', skill: 'Longarms', acc: '5', dv: '10P', ap: '-1', mode: 'SA', rc: '—', ammo: '8(m)', avail: '4R', cost: 500 },
-  { cat: 'Firearms', sub: 'Machine Gun', name: 'Ingram Valiant (LMG)', stdMods: ['Gas-Vent 2 System', 'Laser Sight', 'Smartgun System (Internal)'], skill: 'Heavy Weapons', acc: '5(6)', dv: '9P', ap: '-2', mode: 'BF/FA', rc: '2(3)', ammo: '50(c)/100(belt)', avail: '12F', cost: 5800 },
+  { cat: 'Firearms', sub: 'Machine Gun', name: 'Ingram Valiant (LMG)', stdMods: ['Gas-Vent 2 System', 'Laser Sight', 'Shock Pad'], skill: 'Heavy Weapons', acc: '5(6)', dv: '9P', ap: '-2', mode: 'BF/FA', rc: '2(3)', ammo: '50(c)/100(belt)', avail: '12F', cost: 5800 },
   { cat: 'Firearms', sub: 'Machine Gun', name: 'Stoner-Ares M202 (MMG)', skill: 'Heavy Weapons', acc: '5', dv: '10P', ap: '-3', mode: 'FA', rc: '—', ammo: '50(c)/100(belt)', avail: '12F', cost: 7000 },
   { cat: 'Firearms', sub: 'Cannon', name: 'Panther XXL Assault Cannon', stdMods: ['Smartgun System (Internal)'], skill: 'Heavy Weapons', acc: '5(7)', dv: '17P', ap: '-6', mode: 'SS', rc: '—', ammo: '15(c)', avail: '20F', cost: 7600 },
   { cat: 'Firearms', sub: 'Launcher', name: 'Ares Antioch-2 Grenade Launcher', stdMods: ['Smartgun System (Internal)'], skill: 'Heavy Weapons', acc: '4(6)', dv: 'Grenade', ap: '—', mode: 'SS', rc: '—', ammo: '8(m)', avail: '8F', cost: 3200 },
@@ -3475,7 +3475,7 @@ function migrateCharacterState(c) {
         if (g.ammoClass === undefined) g.ammoClass = '';
       }
     });
-    // Backfill attachedSlot for already-attached weapon mods
+    // Backfill attachedSlot for already-attached weapon mods (respecting factory Std mounted slots)
     const usedSlotsByW = {};
     merged.gear.forEach(g => {
       if (g && isAttachableMod(g) && g.attachedTo) {
@@ -3485,7 +3485,10 @@ function migrateCharacterState(c) {
         if (info.slotless || info.mounts.length === 0) { g.attachedSlot = ''; return; }
         const wMounts = getWeaponMounts(w);
         const wid = String(w.id);
-        if (!usedSlotsByW[wid]) usedSlotsByW[wid] = new Set();
+        if (!usedSlotsByW[wid]) {
+          const stdOcc = getWeaponStdSlotOccupancy(w);
+          usedSlotsByW[wid] = new Set(Object.keys(stdOcc).filter(k => !!stdOcc[k]));
+        }
         if (g.attachedSlot && info.mounts.includes(g.attachedSlot) && wMounts.includes(g.attachedSlot) && !usedSlotsByW[wid].has(g.attachedSlot)) {
           usedSlotsByW[wid].add(g.attachedSlot);
         } else {
@@ -5799,8 +5802,8 @@ function openDetailPopup(kind, ref) {
         if (wMounts.length === 0) {
           parts.push(`<div class="kv-row"><span>Attachment Mounts</span><span style="font-size:12px;color:var(--text-muted);">None (Hold-Out)</span></div>`);
         } else {
-          const occ = isCat ? {} : getWeaponSlotOccupancy(g);
-          parts.push(`<div class="detail-desc-box"><strong>Attachment Mounts</strong> <span style="font-size:11px;color:var(--text-dim);">(1 per slot • Std integral mods don't use slots)</span><div class="detail-stat-grid" style="margin-top:6px;">${wMounts.map(s => makeStat(MOUNT_SLOT_LABELS[s] || s, (occ[s] && occ[s].name) ? occ[s].name : 'Empty')).join('')}</div></div>`);
+          const occ = isCat ? getWeaponStdSlotOccupancy(g) : getWeaponSlotOccupancy(g);
+          parts.push(`<div class="detail-desc-box"><strong>Attachment Mounts</strong> <span style="font-size:11px;color:var(--text-dim);">(1 per slot • Internal/integral mods don't use slots)</span><div class="detail-stat-grid" style="margin-top:6px;">${wMounts.map(s => makeStat(MOUNT_SLOT_LABELS[s] || s, (occ[s] && occ[s].name) ? occ[s].name : 'Empty')).join('')}</div></div>`);
         }
       }
       const stdMods = ws ? ws.stdMods : getWeaponStandardMods(g);
@@ -7292,20 +7295,51 @@ function isAttachableMod(g) {
   return g && (g.sub === 'Weapon Mod' || (g.cat === 'Accessories' && g.sub === 'Custom'));
 }
 
-const MOUNT_SLOT_LABELS = { Top: 'Top', Barrel: 'Barrel', Under: 'Underbarrel' };
+const MOUNT_SLOT_LABELS = { Top: 'Top', Barrel: 'Barrel', Under: 'Underbarrel', Stock: 'Stock' };
 
 function getWeaponMounts(weapon) {
   if (!weapon || weapon.cat !== 'Firearms') return [];
   const sub = weapon.sub || '';
   const name = (weapon.name || '').toLowerCase();
+  const hasStdStock = getWeaponStandardMods(weapon).some(m => /stock|shock pad/i.test(m));
   if (sub === 'Hold-Out') return [];
   if (sub === 'Taser') return ['Top'];
-  if (sub === 'Dart Gun') return name.includes('rifle') ? ['Top', 'Under'] : ['Top'];
-  if (sub === 'Light Pistol' || sub === 'Heavy Pistol' || sub === 'Machine Pistol' || sub === 'SMG') return ['Top', 'Barrel'];
-  if (sub === 'Sniper Rifle') return name.includes('remington 950') ? ['Top', 'Barrel'] : ['Top', 'Barrel', 'Under'];
-  if (sub === 'Assault Rifle' || sub === 'Shotgun' || sub === 'Machine Gun') return ['Top', 'Barrel', 'Under'];
-  if (sub === 'Cannon' || sub === 'Launcher') return ['Top', 'Under'];
-  return ['Top', 'Barrel', 'Under'];
+  if (sub === 'Dart Gun') return name.includes('rifle') ? ['Top', 'Under', 'Stock'] : ['Top'];
+  if (sub === 'Light Pistol' || sub === 'Heavy Pistol' || sub === 'Machine Pistol' || sub === 'SMG') {
+    return hasStdStock ? ['Top', 'Barrel', 'Stock'] : ['Top', 'Barrel'];
+  }
+  if (sub === 'Sniper Rifle') return name.includes('remington 950') ? ['Top', 'Barrel', 'Stock'] : ['Top', 'Barrel', 'Under', 'Stock'];
+  if (sub === 'Assault Rifle' || sub === 'Shotgun' || sub === 'Machine Gun') return ['Top', 'Barrel', 'Under', 'Stock'];
+  if (sub === 'Cannon' || sub === 'Launcher') return ['Top', 'Under', 'Stock'];
+  return ['Top', 'Barrel', 'Under', 'Stock'];
+}
+
+function getWeaponStdSlotOccupancy(weapon) {
+  const stdOcc = { Top: null, Barrel: null, Under: null, Stock: null };
+  if (!weapon || weapon.cat !== 'Firearms') return stdOcc;
+  const wName = (weapon.name || '').toLowerCase();
+  const wMounts = getWeaponMounts(weapon);
+  const stdMods = getWeaponStandardMods(weapon);
+  stdMods.forEach(m => {
+    const ml = String(m || '').toLowerCase();
+    // Internal smartguns & integral silencers (Viper Slivergun, HK-227, Ingram Smartgun X, Yamaha Raiden)
+    // and Taurus Omni-6's integral laser sight do not occupy external rail mounts (SR5 p. 420).
+    if (ml.includes('smartgun')) return;
+    if (ml.includes('imaging scope') && wMounts.includes('Top') && !stdOcc.Top) {
+      stdOcc.Top = { name: `Std: ${m}`, isStd: true };
+    } else if (ml.includes('laser sight') && !wName.includes('taurus omni-6') && wMounts.includes('Top') && !stdOcc.Top) {
+      stdOcc.Top = { name: `Std: ${m}`, isStd: true };
+    } else if ((ml.includes('gas-vent') || ml.includes('gas vent')) && wMounts.includes('Barrel') && !stdOcc.Barrel) {
+      stdOcc.Barrel = { name: `Std: ${m}`, isStd: true };
+    } else if ((ml.includes('silencer') || ml.includes('suppressor')) && wName.includes('ranger arms') && wMounts.includes('Barrel') && !stdOcc.Barrel) {
+      stdOcc.Barrel = { name: `Std: ${m}`, isStd: true };
+    } else if (ml.includes('underbarrel') && wMounts.includes('Under') && !stdOcc.Under) {
+      stdOcc.Under = { name: `Std: ${m}`, isStd: true };
+    } else if ((ml.includes('shock pad') || ml.includes('stock')) && wMounts.includes('Stock') && !stdOcc.Stock) {
+      stdOcc.Stock = { name: `Std: ${m}`, isStd: true };
+    }
+  });
+  return stdOcc;
 }
 
 function getModMountInfo(mod) {
@@ -7320,6 +7354,7 @@ function getModMountInfo(mod) {
         if (w.cat !== 'Firearms') return 'Firearms only';
         if (w.sub === 'Shotgun') return 'No silencer on shotguns';
         if (/\(cy\)/i.test(w.ammo || '')) return 'No silencer on revolvers';
+        if (getWeaponStandardMods(w).some(m => /silencer|suppressor/i.test(m))) return 'Already has Silencer';
         return null;
       }
     };
@@ -7346,7 +7381,7 @@ function getModMountInfo(mod) {
   if (n.includes('shock pad')) {
     const okSubs = ['Assault Rifle', 'Sniper Rifle', 'Shotgun', 'Machine Gun', 'Cannon', 'Launcher'];
     return {
-      mounts: [], slotless: true, label: 'Stock (No mount)',
+      mounts: ['Stock'], slotless: false, label: 'Stock',
       checkWeapon: (w) => (w.cat !== 'Firearms' || !okSubs.includes(w.sub || '')) ? 'Rifles/Shotguns/Heavy only' : null
     };
   }
@@ -7375,7 +7410,7 @@ function getModMountInfo(mod) {
 }
 
 function getWeaponSlotOccupancy(weapon, excludeModId = null) {
-  const occ = { Top: null, Barrel: null, Under: null };
+  const occ = getWeaponStdSlotOccupancy(weapon);
   if (!weapon) return occ;
   const wMounts = getWeaponMounts(weapon);
   charState.gear.forEach(g => {
@@ -7384,8 +7419,8 @@ function getWeaponSlotOccupancy(weapon, excludeModId = null) {
     const info = getModMountInfo(g);
     if (info.slotless || info.mounts.length === 0) return;
     let slot = g.attachedSlot;
-    if (!slot || !info.mounts.includes(slot) || !wMounts.includes(slot)) {
-      slot = info.mounts.find(m => wMounts.includes(m) && !occ[m]) || info.mounts.find(m => wMounts.includes(m)) || '';
+    if (!slot || !info.mounts.includes(slot) || !wMounts.includes(slot) || occ[slot]) {
+      slot = info.mounts.find(m => wMounts.includes(m) && !occ[m]) || '';
     }
     if (slot && occ[slot] === null) occ[slot] = g;
   });
