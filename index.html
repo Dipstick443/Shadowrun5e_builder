@@ -1684,7 +1684,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v27</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v28</div>
       </div>
     </div>
   </div>
@@ -2087,7 +2087,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v27';
+const APP_VERSION = 'v28';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -9743,6 +9743,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
    ============================================================================ */
 let _sheetDrag = null;
 let _suppressSheetClickUntil = 0;
+let _lastSheetTouchTs = 0;
 
 function reorderSheetItems(listKey, fromKey, toKey, placeAfter) {
   if (fromKey === toKey) return false;
@@ -9778,7 +9779,10 @@ function clearSheetDragClasses() {
 }
 
 function cancelSheetDrag() {
-  if (_sheetDrag && _sheetDrag.timer) clearTimeout(_sheetDrag.timer);
+  if (_sheetDrag) {
+    if (_sheetDrag.timer) clearTimeout(_sheetDrag.timer);
+    if (_sheetDrag.autoScrollRaf) cancelAnimationFrame(_sheetDrag.autoScrollRaf);
+  }
   _sheetDrag = null;
   clearSheetDragClasses();
 }
@@ -9787,19 +9791,7 @@ function cancelSheetDrag() {
   const sheetRoot = document.getElementById('tab-sheet');
   if (!sheetRoot) return;
 
-  sheetRoot.addEventListener('click', (e) => {
-    if (Date.now() < _suppressSheetClickUntil) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  }, true);
-
-  sheetRoot.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    if (e.target.closest('button, input, select, textarea, a, label')) return;
-    const item = e.target.closest('.drag-item[data-drag-list]');
-    if (!item) return;
-
+  function beginDrag(mode, touchId, item, clientX, clientY) {
     cancelSheetDrag();
     const listKey = item.dataset.dragList;
     const groupKey = item.dataset.dragGroup || '';
@@ -9807,53 +9799,60 @@ function cancelSheetDrag() {
 
     item.classList.add('drag-holding');
     _sheetDrag = {
-      pointerId: e.pointerId,
+      mode,
+      touchId,
       item,
       listKey,
       groupKey,
       itemKey,
-      startX: e.clientX,
-      startY: e.clientY,
+      startX: clientX,
+      startY: clientY,
+      lastX: clientX,
+      lastY: clientY,
       active: false,
       targetItem: null,
       placeAfter: false,
+      autoScrollRaf: 0,
       timer: setTimeout(() => {
         if (!_sheetDrag || _sheetDrag.item !== item) return;
         _sheetDrag.active = true;
         item.classList.remove('drag-holding');
         item.classList.add('drag-active');
         document.body.classList.add('sheet-dragging');
-        if (navigator.vibrate) { try { navigator.vibrate(20); } catch(_) {} }
+        if (navigator.vibrate) { try { navigator.vibrate(25); } catch(_) {} }
       }, 340)
     };
-  });
+  }
 
-  window.addEventListener('pointermove', (e) => {
-    if (!_sheetDrag || e.pointerId !== _sheetDrag.pointerId) return;
-    if (!_sheetDrag.active) {
-      if (Math.hypot(e.clientX - _sheetDrag.startX, e.clientY - _sheetDrag.startY) > 10) {
-        cancelSheetDrag();
-      }
-      return;
-    }
-    e.preventDefault();
+  function updateDragTarget(clientX, clientY) {
+    if (!_sheetDrag || !_sheetDrag.active) return;
+    _sheetDrag.lastX = clientX;
+    _sheetDrag.lastY = clientY;
 
     const siblings = Array.from(sheetRoot.querySelectorAll(`.drag-item[data-drag-list="${_sheetDrag.listKey}"]`))
       .filter(el => (el.dataset.dragGroup || '') === _sheetDrag.groupKey);
 
     siblings.forEach(el => el.classList.remove('drag-over-top', 'drag-over-bottom'));
     let best = null;
-    let bestDist = Infinity;
+    let bestScore = Infinity;
     let placeAfter = false;
+
     siblings.forEach(el => {
       if (el === _sheetDrag.item) return;
       const r = el.getBoundingClientRect();
+      const midX = r.left + r.width / 2;
       const midY = r.top + r.height / 2;
-      const dist = Math.abs(e.clientY - midY);
-      if (e.clientY >= r.top - 12 && e.clientY <= r.bottom + 12 && dist < bestDist) {
-        bestDist = dist;
-        best = el;
-        placeAfter = e.clientY > midY;
+      const dy = Math.abs(clientY - midY);
+      const dx = Math.abs(clientX - midX);
+      const inY = (clientY >= r.top - 16 && clientY <= r.bottom + 16);
+      const inX = (clientX >= r.left - 24 && clientX <= r.right + 24);
+      if (inY && inX) {
+        const score = dy + dx * 0.25;
+        if (score < bestScore) {
+          bestScore = score;
+          best = el;
+          placeAfter = clientY > midY;
+        }
       }
     });
 
@@ -9864,14 +9863,40 @@ function cancelSheetDrag() {
     } else {
       _sheetDrag.targetItem = null;
     }
-  }, { passive: false });
 
-  window.addEventListener('pointerup', (e) => {
-    if (!_sheetDrag || e.pointerId !== _sheetDrag.pointerId) return;
+    // Gentle viewport edge auto-scroll during drag
+    const edgeZone = 68;
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    let scrollDir = 0;
+    if (clientY < edgeZone) scrollDir = -1;
+    else if (clientY > vh - edgeZone) scrollDir = 1;
+
+    if (scrollDir !== 0 && !_sheetDrag.autoScrollRaf) {
+      const stepScroll = () => {
+        if (!_sheetDrag || !_sheetDrag.active) return;
+        const cy = _sheetDrag.lastY;
+        const curVh = window.innerHeight || document.documentElement.clientHeight;
+        let delta = 0;
+        if (cy < edgeZone) delta = -Math.max(4, Math.round((edgeZone - cy) / 5));
+        else if (cy > curVh - edgeZone) delta = Math.max(4, Math.round((cy - (curVh - edgeZone)) / 5));
+        if (delta !== 0) {
+          window.scrollBy(0, delta);
+          _sheetDrag.autoScrollRaf = requestAnimationFrame(stepScroll);
+        } else {
+          _sheetDrag.autoScrollRaf = 0;
+        }
+      };
+      _sheetDrag.autoScrollRaf = requestAnimationFrame(stepScroll);
+    }
+  }
+
+  function finishDrag() {
+    if (!_sheetDrag) return;
     const st = _sheetDrag;
     if (st.timer) clearTimeout(st.timer);
+    if (st.autoScrollRaf) cancelAnimationFrame(st.autoScrollRaf);
     if (st.active) {
-      _suppressSheetClickUntil = Date.now() + 300;
+      _suppressSheetClickUntil = Date.now() + 350;
       const target = st.targetItem;
       const placeAfter = st.placeAfter;
       const listKey = st.listKey;
@@ -9886,9 +9911,87 @@ function cancelSheetDrag() {
     } else {
       cancelSheetDrag();
     }
+  }
+
+  // Block click opening popup right after a drag completes
+  sheetRoot.addEventListener('click', (e) => {
+    if (Date.now() < _suppressSheetClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
+  // Prevent mobile browser context menu while holding/dragging
+  sheetRoot.addEventListener('contextmenu', (e) => {
+    if (_sheetDrag) {
+      e.preventDefault();
+    }
   });
 
-  window.addEventListener('pointercancel', cancelSheetDrag);
+  // --- TOUCH EVENTS (non-passive touchmove reliably prevents native mobile scrolling) ---
+  sheetRoot.addEventListener('touchstart', (e) => {
+    _lastSheetTouchTs = Date.now();
+    if (e.touches.length !== 1) { cancelSheetDrag(); return; }
+    if (e.target.closest('button, input, select, textarea, a, label')) return;
+    const item = e.target.closest('.drag-item[data-drag-list]');
+    if (!item) return;
+    const t = e.touches[0];
+    beginDrag('touch', t.identifier, item, t.clientX, t.clientY);
+  }, { passive: true });
+
+  window.addEventListener('touchmove', (e) => {
+    if (!_sheetDrag || _sheetDrag.mode !== 'touch') return;
+    let t = null;
+    for (let i = 0; i < e.touches.length; i++) {
+      if (e.touches[i].identifier === _sheetDrag.touchId) { t = e.touches[i]; break; }
+    }
+    if (!t) { cancelSheetDrag(); return; }
+    if (!_sheetDrag.active) {
+      if (Math.hypot(t.clientX - _sheetDrag.startX, t.clientY - _sheetDrag.startY) > 10) {
+        cancelSheetDrag();
+      }
+      return;
+    }
+    e.preventDefault();
+    updateDragTarget(t.clientX, t.clientY);
+  }, { passive: false });
+
+  window.addEventListener('touchend', (e) => {
+    if (!_sheetDrag || _sheetDrag.mode !== 'touch') return;
+    _lastSheetTouchTs = Date.now();
+    finishDrag();
+  }, { passive: true });
+
+  window.addEventListener('touchcancel', () => {
+    if (_sheetDrag && _sheetDrag.mode === 'touch') cancelSheetDrag();
+  }, { passive: true });
+
+  // --- MOUSE EVENTS (desktop) ---
+  sheetRoot.addEventListener('mousedown', (e) => {
+    if (Date.now() - _lastSheetTouchTs < 700) return;
+    if (e.button !== 0) return;
+    if (e.target.closest('button, input, select, textarea, a, label')) return;
+    const item = e.target.closest('.drag-item[data-drag-list]');
+    if (!item) return;
+    beginDrag('mouse', null, item, e.clientX, e.clientY);
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!_sheetDrag || _sheetDrag.mode !== 'mouse') return;
+    if (!_sheetDrag.active) {
+      if (Math.hypot(e.clientX - _sheetDrag.startX, e.clientY - _sheetDrag.startY) > 8) {
+        cancelSheetDrag();
+      }
+      return;
+    }
+    e.preventDefault();
+    updateDragTarget(e.clientX, e.clientY);
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (!_sheetDrag || _sheetDrag.mode !== 'mouse') return;
+    finishDrag();
+  });
 })();
 
 </script>
