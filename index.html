@@ -1684,7 +1684,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v33</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v34</div>
       </div>
     </div>
   </div>
@@ -2087,7 +2087,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v33';
+const APP_VERSION = 'v34';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -5803,7 +5803,24 @@ function openDetailPopup(kind, ref) {
           parts.push(`<div class="kv-row"><span>Attachment Mounts</span><span style="font-size:12px;color:var(--text-muted);">None (Hold-Out)</span></div>`);
         } else {
           const occ = isCat ? getWeaponStdSlotOccupancy(g) : getWeaponSlotOccupancy(g);
-          parts.push(`<div class="detail-desc-box"><strong>Attachment Mounts</strong> <span style="font-size:11px;color:var(--text-dim);">(1 per slot • Internal/integral mods don't use slots)</span><div class="detail-stat-grid" style="margin-top:6px;">${wMounts.map(s => makeStat(MOUNT_SLOT_LABELS[s] || s, (occ[s] && occ[s].name) ? occ[s].name : 'Empty')).join('')}</div></div>`);
+          const slotCells = wMounts.map(s => {
+            const item = occ[s];
+            const valTxt = (item && item.name) ? item.name : 'Empty';
+            const detBtn = (!isCat && item && item.isStd && item.detachable)
+              ? `<button type="button" class="sm" style="margin-top:5px;padding:1px 7px;min-height:22px;font-size:11px;" onclick="toggleDetachStdMod('${g.id}', '${esc(item.modName).replace(/'/g, "\\'")}')">Detach</button>`
+              : '';
+            return `<div class="detail-stat-cell"><span class="ds-k">${esc(MOUNT_SLOT_LABELS[s] || s)}</span><span class="ds-v">${esc(valTxt)}</span>${detBtn}</div>`;
+          }).join('');
+          const removedList = (!isCat && Array.isArray(g.removedStdMods))
+            ? g.removedStdMods.filter(m => getWeaponAllStandardMods(g).includes(m))
+            : [];
+          const restoreRow = removedList.length > 0
+            ? `<div style="margin-top:8px;padding-top:7px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:11px;color:var(--text-muted);">
+                <span>Detached Factory:</span>
+                ${removedList.map(m => `<button type="button" class="sm" style="padding:2px 8px;min-height:24px;font-size:11px;" onclick="toggleDetachStdMod('${g.id}', '${esc(m).replace(/'/g, "\\'")}')">+ Restore ${esc(m)}</button>`).join('')}
+              </div>`
+            : '';
+          parts.push(`<div class="detail-desc-box"><strong>Attachment Mounts</strong> <span style="font-size:11px;color:var(--text-dim);">(1 per slot • Internal/integral mods don't use slots)</span><div class="detail-stat-grid" style="margin-top:6px;">${slotCells}</div>${restoreRow}</div>`);
         }
       }
       const stdMods = ws ? ws.stdMods : getWeaponStandardMods(g);
@@ -7301,7 +7318,7 @@ function getWeaponMounts(weapon) {
   if (!weapon || weapon.cat !== 'Firearms') return [];
   const sub = weapon.sub || '';
   const name = (weapon.name || '').toLowerCase();
-  const hasStdStock = getWeaponStandardMods(weapon).some(m => /stock|shock pad/i.test(m));
+  const hasStdStock = getWeaponAllStandardMods(weapon).some(m => /stock|shock pad/i.test(m));
   if (sub === 'Hold-Out') return [];
   if (sub === 'Taser') return ['Top'];
   if (sub === 'Dart Gun') return name.includes('rifle') ? ['Top', 'Under', 'Stock'] : ['Top'];
@@ -7325,18 +7342,19 @@ function getWeaponStdSlotOccupancy(weapon) {
     // Internal smartguns & integral silencers (Viper Slivergun, HK-227, Ingram Smartgun X, Yamaha Raiden)
     // and Taurus Omni-6's integral laser sight do not occupy external rail mounts (SR5 p. 420).
     if (ml.includes('smartgun')) return;
+    const det = isStdModDetachable(weapon, m);
     if (ml.includes('imaging scope') && wMounts.includes('Top') && !stdOcc.Top) {
-      stdOcc.Top = { name: `Std: ${m}`, isStd: true };
+      stdOcc.Top = { name: `Std: ${m}`, modName: m, isStd: true, detachable: det };
     } else if (ml.includes('laser sight') && !wName.includes('taurus omni-6') && wMounts.includes('Top') && !stdOcc.Top) {
-      stdOcc.Top = { name: `Std: ${m}`, isStd: true };
+      stdOcc.Top = { name: `Std: ${m}`, modName: m, isStd: true, detachable: det };
     } else if ((ml.includes('gas-vent') || ml.includes('gas vent')) && wMounts.includes('Barrel') && !stdOcc.Barrel) {
-      stdOcc.Barrel = { name: `Std: ${m}`, isStd: true };
+      stdOcc.Barrel = { name: `Std: ${m}`, modName: m, isStd: true, detachable: det };
     } else if ((ml.includes('silencer') || ml.includes('suppressor')) && wName.includes('ranger arms') && wMounts.includes('Barrel') && !stdOcc.Barrel) {
-      stdOcc.Barrel = { name: `Std: ${m}`, isStd: true };
+      stdOcc.Barrel = { name: `Std: ${m}`, modName: m, isStd: true, detachable: det };
     } else if (ml.includes('underbarrel') && wMounts.includes('Under') && !stdOcc.Under) {
-      stdOcc.Under = { name: `Std: ${m}`, isStd: true };
+      stdOcc.Under = { name: `Std: ${m}`, modName: m, isStd: true, detachable: det };
     } else if ((ml.includes('shock pad') || ml.includes('stock')) && wMounts.includes('Stock') && !stdOcc.Stock) {
-      stdOcc.Stock = { name: `Std: ${m}`, isStd: true };
+      stdOcc.Stock = { name: `Std: ${m}`, modName: m, isStd: true, detachable: det };
     }
   });
   return stdOcc;
@@ -7578,11 +7596,82 @@ function parseAttachmentEffect(mod) {
   return res;
 }
 
-function getWeaponStandardMods(weapon) {
+function getWeaponAllStandardMods(weapon) {
   if (!weapon) return [];
   if (Array.isArray(weapon.stdMods) && weapon.stdMods.length > 0) return weapon.stdMods;
   const catItem = GEAR_CATALOG.find(g => g.name === weapon.name && Array.isArray(g.stdMods));
   return catItem ? catItem.stdMods : [];
+}
+
+function getWeaponStandardMods(weapon) {
+  const all = getWeaponAllStandardMods(weapon);
+  if (!weapon || !Array.isArray(weapon.removedStdMods) || weapon.removedStdMods.length === 0) return all;
+  return all.filter(m => !weapon.removedStdMods.includes(m));
+}
+
+function isStdModDetachable(weapon, modName) {
+  if (!weapon || !modName) return false;
+  const wName = String(weapon.name || '').toLowerCase();
+  const ml = String(modName || '').toLowerCase();
+  // Explicitly built-in / integral / permanent accessories cannot be detached (SR5 pp. 425-433)
+  if (ml.includes('smartgun') || ml.includes('gas-vent') || ml.includes('gas vent') || ml.includes('shock pad') || ml.includes('underbarrel') || ml.includes('flashlight')) {
+    return false;
+  }
+  // Imaging Scope: detachable on Crockett EBR, Desert Strike, SM-5, Remington 950, Parashield Dart Rifle; built-in on Ruger 101
+  if (ml.includes('imaging scope')) {
+    return !wName.includes('ruger 101');
+  }
+  // Laser Sight: detachable / externally top-mounted on Fichetti 600, Colt Cobra TZ-120, FN HAR, Ingram Valiant; built-in/integral on others
+  if (ml.includes('laser sight')) {
+    return wName.includes('fichetti security 600') || wName.includes('tz-120') || wName.includes('fn har') || wName.includes('ingram valiant');
+  }
+  // Silencer: removable on Ranger Arms SM-5; integral on Viper Slivergun, HK-227, Ingram Smartgun X, Yamaha Raiden
+  if (ml.includes('silencer') || ml.includes('suppressor')) {
+    return wName.includes('ranger arms');
+  }
+  // Folding Stock: explicitly detachable on Beretta 201T and Fichetti Security 600
+  if (ml.includes('folding stock')) {
+    return wName.includes('beretta 201t') || wName.includes('fichetti security 600');
+  }
+  return false;
+}
+
+function getStdModMountSlot(weapon, modName) {
+  if (!weapon || !modName) return '';
+  const wName = String(weapon.name || '').toLowerCase();
+  const ml = String(modName || '').toLowerCase();
+  if (ml.includes('imaging scope')) return 'Top';
+  if (ml.includes('laser sight') && !wName.includes('taurus omni-6')) return 'Top';
+  if (ml.includes('gas-vent') || ml.includes('gas vent')) return 'Barrel';
+  if ((ml.includes('silencer') || ml.includes('suppressor')) && wName.includes('ranger arms')) return 'Barrel';
+  if (ml.includes('underbarrel')) return 'Under';
+  if (ml.includes('shock pad') || ml.includes('stock')) return 'Stock';
+  return '';
+}
+
+function toggleDetachStdMod(weaponId, modName) {
+  const w = charState.gear.find(x => String(x.id) === String(weaponId));
+  if (!w || !isStdModDetachable(w, modName)) return;
+  if (!Array.isArray(w.removedStdMods)) w.removedStdMods = [];
+  const idx = w.removedStdMods.indexOf(modName);
+  if (idx >= 0) {
+    // Restoring: make sure its mount slot isn't currently occupied by another attached accessory
+    const slot = getStdModMountSlot(w, modName);
+    if (slot) {
+      const occ = getWeaponSlotOccupancy(w);
+      if (occ[slot]) {
+        const slotLbl = MOUNT_SLOT_LABELS[slot] || slot;
+        showToast(`${slotLbl} mount is occupied by ${occ[slot].name} — detach or move it first.`);
+        return;
+      }
+    }
+    w.removedStdMods.splice(idx, 1);
+    showToast(`Restored factory ${modName} on ${w.name}`);
+  } else {
+    w.removedStdMods.push(modName);
+    showToast(`Detached factory ${modName} from ${w.name}`);
+  }
+  renderAll();
 }
 
 function getDedicatedAmmoClass(ammo) {
@@ -7721,9 +7810,20 @@ function getWeaponComputedStats(weapon, applyWound = false, applySustain = false
   else if (stdHasLaser && effectiveOpticAcc <= 1) effectiveOpticAcc = 0;
   const totalAccBonus = effectiveOpticAcc + otherAcc;
 
+  const allStdMods = getWeaponAllStandardMods(weapon);
+  const removedStdLaser = allStdMods.some(m => /laser sight/i.test(m)) && !stdHasLaser;
+  const removedStdStock = allStdMods.some(m => /folding stock/i.test(m)) && !stdMods.some(m => /folding stock/i.test(m));
+
   // Compute display Accuracy
   let accDisplay = weapon.acc || '—';
   let accModified = false;
+  if (removedStdLaser && weapon.acc && weapon.acc !== 'Phys' && weapon.acc !== '—') {
+    const baseNumMatch = String(weapon.acc).match(/^(\d+)/);
+    if (baseNumMatch) {
+      accDisplay = baseNumMatch[1];
+      accModified = true;
+    }
+  }
   if (totalAccBonus > 0 && weapon.acc && weapon.acc !== 'Phys' && weapon.acc !== '—') {
     const baseNumMatch = String(weapon.acc).match(/^(\d+)/);
     if (baseNumMatch) {
@@ -7737,8 +7837,13 @@ function getWeaponComputedStats(weapon, applyWound = false, applySustain = false
   // Compute display RC
   let rcDisplay = weapon.rc || '—';
   let rcModified = false;
+  let baseRcStr = String(weapon.rc || '—');
+  if (removedStdStock && /\(1\)/.test(baseRcStr)) {
+    baseRcStr = baseRcStr.replace(/\s*\(1\)/, '').trim() || '—';
+    rcDisplay = baseRcStr;
+    rcModified = true;
+  }
   if (rcBonus > 0) {
-    const baseRcStr = String(weapon.rc || '—');
     const plainRc = baseRcStr.match(/^(\d+)/);
     const parenRc = baseRcStr.match(/\((\d+)\)/);
     const baseRcVal = plainRc ? parseInt(plainRc[1], 10) : 0;
@@ -10141,6 +10246,108 @@ document.getElementById('nav-tabs').addEventListener('click', (e) => {
 });
 
 // Restore multi-character roster from localStorage (migrates legacy single-slot automatically)
+/* ============================================================================
+   ANDROID BACK GESTURE / HARDWARE BACK BUTTON & ESCAPE KEY FOR POPUPS
+   ============================================================================ */
+const OVERLAY_CLOSE_ORDER = [
+  ['app-dialog-modal', closeAppDialog],
+  ['info-detail-modal', closeDetailPopup],
+  ['sustain-spell-modal', closeSustainModal],
+  ['adept-power-modal', closeAdeptPowerModal],
+  ['buy-gear-modal', closeBuyGearModal],
+  ['sell-gear-modal', closeSellGearModal],
+  ['edit-ledger-modal', closeEditLedgerModal],
+  ['merge-ledger-modal', closeMergeLedgerModal],
+  ['karma-modal', closeKarmaModal],
+  ['validation-modal', closeValidationModal],
+  ['essence-modal', closeEssenceModal],
+  ['init-modal', closeInitModal],
+  ['json-modal', closeJsonModal],
+  ['edit-drawer-modal', closeEditDrawer],
+  ['actions-bar', closeMobileMenu]
+];
+
+let _overlayHistoryPushed = false;
+let _closingFromPopstate = false;
+let _ignoringProgrammaticPop = false;
+let _ignorePopTimer = null;
+
+function getOpenOverlays() {
+  return OVERLAY_CLOSE_ORDER.filter(([id]) => {
+    const el = document.getElementById(id);
+    return el && el.classList.contains('open');
+  });
+}
+
+function syncOverlayHistory() {
+  if (_closingFromPopstate) return;
+  const openCount = getOpenOverlays().length;
+  if (openCount > 0 && !_overlayHistoryPushed) {
+    try {
+      history.pushState({ sr5Overlay: true }, '');
+      _overlayHistoryPushed = true;
+    } catch (e) {}
+  } else if (openCount === 0 && _overlayHistoryPushed) {
+    _overlayHistoryPushed = false;
+    _ignoringProgrammaticPop = true;
+    clearTimeout(_ignorePopTimer);
+    _ignorePopTimer = setTimeout(() => { _ignoringProgrammaticPop = false; }, 250);
+    try { history.back(); } catch (e) { _ignoringProgrammaticPop = false; }
+  }
+}
+
+window.addEventListener('popstate', () => {
+  if (_ignoringProgrammaticPop) {
+    _ignoringProgrammaticPop = false;
+    clearTimeout(_ignorePopTimer);
+    if (getOpenOverlays().length > 0 && !_overlayHistoryPushed) {
+      try {
+        history.pushState({ sr5Overlay: true }, '');
+        _overlayHistoryPushed = true;
+      } catch (e) {}
+    }
+    return;
+  }
+  const open = getOpenOverlays();
+  if (open.length === 0) {
+    _overlayHistoryPushed = false;
+    return;
+  }
+  _closingFromPopstate = true;
+  try {
+    const [, closeFn] = open[0];
+    if (typeof closeFn === 'function') closeFn();
+  } finally {
+    const remaining = getOpenOverlays();
+    if (remaining.length > 0) {
+      try {
+        history.pushState({ sr5Overlay: true }, '');
+        _overlayHistoryPushed = true;
+      } catch (e) {}
+    } else {
+      _overlayHistoryPushed = false;
+    }
+    setTimeout(() => { _closingFromPopstate = false; }, 0);
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const open = getOpenOverlays();
+  if (open.length > 0) {
+    const [, closeFn] = open[0];
+    if (typeof closeFn === 'function') closeFn();
+  }
+});
+
+if (typeof MutationObserver !== 'undefined') {
+  const _overlayObs = new MutationObserver(() => syncOverlayHistory());
+  OVERLAY_CLOSE_ORDER.forEach(([id]) => {
+    const el = document.getElementById(id);
+    if (el) _overlayObs.observe(el, { attributes: true, attributeFilter: ['class'] });
+  });
+}
+
 loadRosterFromLocal();
 activeTab = (isUntouchedBlankChar(charState) && charState.mode !== 'career') ? 'priority' : 'sheet';
 syncMainTabClasses();
