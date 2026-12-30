@@ -1323,6 +1323,17 @@
     color: var(--cyan);
     border-bottom-color: var(--cyan);
   }
+  .tap-tile {
+    cursor: pointer;
+    transition: border-color 0.14s, background 0.14s;
+  }
+  .tap-tile:hover {
+    border-color: var(--cyan);
+    background: #1d293a;
+  }
+  tr.tap-tile:hover td {
+    background: rgba(34, 211, 238, 0.08);
+  }
   .detail-desc-box {
     background: var(--bg-elev);
     border: 1px solid var(--border);
@@ -1474,7 +1485,7 @@
     .notes-print { display: block !important; }
     .print-only { display: inline !important; }
     .print-only-block { display: block !important; }
-    .tap-item { border-bottom: none !important; cursor: default !important; }
+    .tap-item, .tap-tile { border-bottom: none !important; cursor: default !important; }
 
     /* Initiative rolled value writable box */
     .init-roll-box {
@@ -1684,7 +1695,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v35</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v36</div>
       </div>
     </div>
   </div>
@@ -2087,7 +2098,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v35';
+const APP_VERSION = 'v36';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -5361,6 +5372,291 @@ function lookupGearRulesRef(g) {
   return null;
 }
 
+function buildDerivedStatDetail(key) {
+  const d = calcDerivedStats();
+  const meta = getMetatypeData();
+  const autoB = getAutoAttrBonuses();
+  const mOpt = getMagicOption();
+  const sustain = getSustainedInfo();
+  const mentor = getMentorSpiritBonuses();
+
+  const kv = (lbl, val, color = '') => `<div class="kv-row"><span>${lbl}</span><strong class="mono"${color ? ` style="color:${color}"` : ''}>${val}</strong></div>`;
+  const kvTotal = (lbl, val, color = 'var(--cyan)') => `<div class="kv-row total"><span>${lbl}</span><strong class="mono" style="color:${color};font-size:15px;">${val}</strong></div>`;
+  const formulaBox = (formula, note = '') => `<div class="detail-desc-box"><strong>Formula:</strong> <span class="mono" style="color:var(--cyan);">${formula}</span>${note ? `<div style="margin-top:5px;font-size:12px;color:var(--text-muted);">${note}</div>` : ''}</div>`;
+  const attrDesc = (k, includeBoost = true) => {
+    const base = Number(charState.attributes[k]) || 1;
+    const tot = getAttrTotal(k, includeBoost);
+    return tot !== base ? `${tot} (base ${base})` : `${tot}`;
+  };
+
+  let title = '';
+  let badges = ['<span class="badge cyan">Derived Stat</span>'];
+  let parts = [];
+
+  if (key === 'init') {
+    title = 'Physical Initiative';
+    badges.push('<span class="badge muted">SR5 p. 159</span>');
+    const rea = getAttrTotal('REA', false);
+    const intl = getAttrTotal('INT');
+    parts.push(kvTotal('Physical Initiative', `${d.initBase} + ${d.initDice}D6`));
+    parts.push(formulaBox('REA + INT + 1D6', 'Attribute Boost does not alter Initiative (SR5 p. 309). Initiative Dice are capped at 5D6 total.'));
+    parts.push('<div class="kv-section">Initiative Score</div>');
+    parts.push(kv(`Reaction (REA)`, attrDesc('REA', false)));
+    parts.push(kv(`Intuition (INT)`, attrDesc('INT')));
+    if (d.spellInitBase > 0) parts.push(kv('Increase Reflexes (Sustained Spell)', `+${d.spellInitBase}`, 'var(--violet)'));
+    if (d.adeptInitBase > 0) parts.push(kv('Adrenaline Boost (Active Adept Power)', `+${d.adeptInitBase}`, 'var(--violet)'));
+    parts.push('<div class="kv-section">Initiative Dice</div>');
+    parts.push(kv('Base Dice', '1D6'));
+    if (autoB.initDiceBonus > 0) {
+      const src = [];
+      charState.gear.forEach(g => {
+        if (g.cat === 'Augmentations' && /wired reflexes|synaptic booster/i.test(g.name || '')) src.push(g.name);
+      });
+      charState.adeptPowers.forEach(p => {
+        if (/^Improved Reflexes/i.test(p.name || '')) src.push(p.name);
+      });
+      parts.push(kv(`Reflex Enhancer (${esc(src.join(', ') || 'Aug/Adept')})`, `+${autoB.initDiceBonus}D6`, 'var(--cyan)'));
+    }
+    if (d.spellInitDice > 0) parts.push(kv('Increase Reflexes (Sustained Spell)', `+${d.spellInitDice}D6`, 'var(--violet)'));
+    if (Number(charState.bonusInitDice) > 0) parts.push(kv('Misc Bonus Init Dice', `+${Number(charState.bonusInitDice)}D6`));
+    if (d.spellInitBlocked) parts.push('<div class="val-item" style="margin-top:4px;">Increase Reflexes does not stack with Wired Reflexes, Synaptic Booster, or Improved Reflexes.</div>');
+    if (d.woundMod < 0) parts.push(kv('Current Wound Modifier (applies to roll)', `${d.woundMod}`, 'var(--rose)'));
+
+  } else if (key === 'astralInit') {
+    title = 'Astral Initiative';
+    badges.push('<span class="badge violet">Astral</span>', '<span class="badge muted">SR5 p. 315</span>');
+    const intl = getAttrTotal('INT');
+    parts.push(kvTotal('Astral Initiative', d.astralInit, 'var(--violet)'));
+    parts.push(formulaBox('(INT × 2) + 2D6', 'Used when Astrally Projecting (or in Astral Combat while projecting).'));
+    parts.push(kv('Intuition (INT)', attrDesc('INT')));
+    parts.push(kv(`INT × 2`, `${intl * 2}`));
+    parts.push(kv('Astral Initiative Dice', '+2D6'));
+
+  } else if (key === 'vrInit') {
+    const isLP = !!d.livingPersona;
+    title = isLP ? 'Matrix VR Initiative (Living Persona)' : `Matrix VR Initiative (${d.deckMatrixInit ? d.deckMatrixInit.deckName : 'Cyberdeck'})`;
+    badges.push('<span class="badge violet">Matrix VR</span>', '<span class="badge muted">SR5 p. 229</span>');
+    const intl = getAttrTotal('INT');
+    if (isLP) {
+      const log = getAttrTotal('LOG');
+      parts.push(kvTotal('Cold-Sim / Hot-Sim', `${d.livingPersona.coldInit} / ${d.livingPersona.hotInit}`, 'var(--violet)'));
+      parts.push(formulaBox('Data Processing (LOG) + INT + 3D6 (Cold) / 4D6 (Hot)', 'Technomancer Living Persona uses Logic as Data Processing.'));
+      parts.push(kv('Data Processing (LOG)', attrDesc('LOG')));
+      parts.push(kv('Intuition (INT)', attrDesc('INT')));
+      parts.push(kv('Cold-Sim VR Dice', '+3D6'));
+      parts.push(kv('Hot-Sim VR Dice (+2 Matrix actions)', '+4D6', 'var(--amber)'));
+    } else if (d.deckMatrixInit) {
+      const deck = charState.gear.find(g => g.cat === 'Electronics' && g.sub === 'Cyberdeck');
+      const m = deck && deck.stats ? deck.stats.match(/(\d+)\/(\d+)\/(\d+)\/(\d+)/) : null;
+      const topAttr = m ? Math.max(+m[1], +m[2], +m[3], +m[4]) : 0;
+      parts.push(kvTotal('Cold-Sim / Hot-Sim', `${d.deckMatrixInit.cold} / ${d.deckMatrixInit.hot}`, 'var(--violet)'));
+      parts.push(formulaBox('Data Processing + INT + 3D6 (Cold) / 4D6 (Hot)', 'Uses the highest available Cyberdeck attribute assigned to Data Processing.'));
+      parts.push(kv(`${esc(d.deckMatrixInit.deckName)} (Top Array Attr)`, `${topAttr}`));
+      parts.push(kv('Intuition (INT)', attrDesc('INT')));
+      parts.push(kv('Cold-Sim VR Dice', '+3D6'));
+      parts.push(kv('Hot-Sim VR Dice (+2 Matrix actions)', '+4D6', 'var(--amber)'));
+    }
+
+  } else if (key === 'defense') {
+    title = 'Defense & Full Defense';
+    badges.push('<span class="badge emerald">Combat Pool</span>', '<span class="badge muted">SR5 p. 188</span>');
+    parts.push(kvTotal('Standard Defense', `${d.defense} dice`, 'var(--emerald)'));
+    parts.push(kvTotal('Full Defense (-10 Init)', `${d.fullDefense} dice`, 'var(--cyan)'));
+    parts.push(formulaBox('Defense = REA + INT • Full Defense = Defense + WIL', 'Full Defense is an Interrupt Action (-10 Initiative Score) lasting the rest of the Combat Turn.'));
+    parts.push('<div class="kv-section">Contributors</div>');
+    parts.push(kv('Reaction (REA)', attrDesc('REA')));
+    parts.push(kv('Intuition (INT)', attrDesc('INT')));
+    if (d.combatSenseLvl > 0) parts.push(kv(`Combat Sense (Adept Power Lvl ${d.combatSenseLvl})`, `+${d.combatSenseLvl}`, 'var(--violet)'));
+    if (d.spellDefense > 0) parts.push(kv('Combat Sense (Sustained Spell)', `+${d.spellDefense}`, 'var(--violet)'));
+    if (Number(charState.bonusDefense) !== 0) parts.push(kv('Misc Defense Bonus', `${Number(charState.bonusDefense) > 0 ? '+' : ''}${Number(charState.bonusDefense)}`));
+    parts.push(kv('Full Defense Bonus — Willpower (WIL)', `+${getAttrTotal('WIL')}`, 'var(--cyan)'));
+
+  } else if (key === 'soak') {
+    title = 'Damage Resistance (Soak)';
+    badges.push('<span class="badge amber">Armor &amp; Soak</span>', '<span class="badge muted">SR5 p. 173</span>');
+    parts.push(kvTotal('Total Damage Soak', `${d.soak} dice`));
+    parts.push(formulaBox('BOD + Total Armor (+ Soak Bonuses)', 'Armor Penetration (AP) reduces Total Armor before rolling; if modified Armor is less than net DV, damage becomes Physical.'));
+    parts.push('<div class="kv-section">Body &amp; Soak Bonuses</div>');
+    parts.push(kv('Body (BOD)', attrDesc('BOD')));
+    if (autoB.augSoak > 0) parts.push(kv('Bone Lacing (Soak Bonus)', `+${autoB.augSoak}`, 'var(--cyan)'));
+    if (charState.qualities.some(q => q.name === 'Toughness')) parts.push(kv('Toughness (Quality)', '+1', 'var(--emerald)'));
+    if (mentor.soakBonus > 0) parts.push(kv(`Mentor Spirit (${esc(mentor.name)})`, `+${mentor.soakBonus}`, 'var(--violet)'));
+    if (Number(charState.bonusSoak) !== 0) parts.push(kv('Misc Soak Bonus', `${Number(charState.bonusSoak) > 0 ? '+' : ''}${Number(charState.bonusSoak)}`));
+
+    parts.push(`<div class="kv-section">Total Armor (${d.totalArmor})</div>`);
+    let bestBase = null;
+    const addons = [];
+    charState.gear.forEach(g => {
+      if (g.cat === 'Armor' && g.equipped) {
+        if (g.sub === 'Addon') addons.push(g);
+        else if (!bestBase || (Number(g.armor) || 0) > (Number(bestBase.armor) || 0)) bestBase = g;
+      }
+    });
+    if (bestBase) parts.push(kv(`Equipped Base Armor (${esc(bestBase.name)})`, `+${Number(bestBase.armor) || 0}`));
+    else parts.push(kv('Equipped Base Armor', '0 (none equipped)', 'var(--text-dim)'));
+    addons.forEach(a => parts.push(kv(`Equipped Add-on (${esc(a.name)})`, `+${Number(a.armor) || 0}`)));
+    if (meta.dermalArmor > 0) parts.push(kv(`${esc(charState.metatype)} Dermal Deposits`, `+${meta.dermalArmor}`));
+    if (autoB.augArmor > 0) parts.push(kv('Augmentation Armor (Dermal/Orthoskin/Bone Lacing)', `+${autoB.augArmor}`, 'var(--cyan)'));
+    if (d.mysticArmorLvl > 0) parts.push(kv(`Mystic Armor (Adept Power Lvl ${d.mysticArmorLvl})`, `+${d.mysticArmorLvl}`, 'var(--violet)'));
+    if (d.spellArmor > 0) parts.push(kv('Armor (Sustained Spell)', `+${d.spellArmor}`, 'var(--violet)'));
+    if (d.encumbrance.penalty > 0) {
+      parts.push(`<div class="val-item" style="margin-top:4px;">Armor Encumbrance: Add-ons (+${d.encumbrance.addonArmor}) exceed STR (${d.encumbrance.effSTR}) → -${d.encumbrance.penalty} AGI &amp; REA.</div>`);
+    }
+
+  } else if (key === 'physLimit') {
+    title = 'Physical Limit';
+    badges.push('<span class="badge cyan">Inherent Limit</span>', '<span class="badge muted">SR5 p. 47</span>');
+    const str = getAttrTotal('STR', false), bod = getAttrTotal('BOD', false), rea = getAttrTotal('REA', false);
+    const sum = str * 2 + bod + rea;
+    const baseLim = Math.ceil(sum / 3);
+    parts.push(kvTotal('Physical Limit', `${d.physLimit}`));
+    parts.push(formulaBox('⌈(STR × 2 + BOD + REA) / 3⌉', `⌈(${str}×2 + ${bod} + ${rea}) / 3⌉ = ⌈${sum} / 3⌉ = ${baseLim}. Attribute Boost does not raise Physical Limit (SR5 p. 309).`));
+    parts.push(kv('Strength × 2', `${str * 2} (STR ${str})`));
+    parts.push(kv('Body (BOD)', `${bod}`));
+    parts.push(kv('Reaction (REA)', `${rea}`));
+    parts.push(kv('Base Physical Limit', `${baseLim}`));
+    charState.qualities.filter(q => q.name === 'Indomitable' && q.target === 'Physical').forEach(q => parts.push(kv('Indomitable (Physical)', `+${Number(q.rating) || 1}`, 'var(--emerald)')));
+    charState.adeptPowers.filter(p => p.name === 'Improved Potential' && p.target === 'Physical').forEach(() => parts.push(kv('Improved Potential (Physical)', '+1', 'var(--violet)')));
+
+  } else if (key === 'mentLimit') {
+    title = 'Mental Limit';
+    badges.push('<span class="badge cyan">Inherent Limit</span>', '<span class="badge muted">SR5 p. 47</span>');
+    const log = getAttrTotal('LOG'), intl = getAttrTotal('INT'), wil = getAttrTotal('WIL');
+    const sum = log * 2 + intl + wil;
+    const baseLim = Math.ceil(sum / 3);
+    parts.push(kvTotal('Mental Limit', `${d.mentLimit}`));
+    parts.push(formulaBox('⌈(LOG × 2 + INT + WIL) / 3⌉', `⌈(${log}×2 + ${intl} + ${wil}) / 3⌉ = ⌈${sum} / 3⌉ = ${baseLim}.`));
+    parts.push(kv('Logic × 2', `${log * 2} (LOG ${log})`));
+    parts.push(kv('Intuition (INT)', `${intl}`));
+    parts.push(kv('Willpower (WIL)', `${wil}`));
+    parts.push(kv('Base Mental Limit', `${baseLim}`));
+    charState.qualities.filter(q => q.name === 'Indomitable' && q.target === 'Mental').forEach(q => parts.push(kv('Indomitable (Mental)', `+${Number(q.rating) || 1}`, 'var(--emerald)')));
+    charState.adeptPowers.filter(p => p.name === 'Improved Potential' && p.target === 'Mental').forEach(() => parts.push(kv('Improved Potential (Mental)', '+1', 'var(--violet)')));
+
+  } else if (key === 'socLimit') {
+    title = 'Social Limit';
+    badges.push('<span class="badge cyan">Inherent Limit</span>', '<span class="badge muted">SR5 p. 47</span>');
+    const cha = getAttrTotal('CHA'), wil = getAttrTotal('WIL'), essCeil = Math.ceil(d.ESS);
+    const sum = cha * 2 + wil + essCeil;
+    const baseLim = Math.ceil(sum / 3);
+    parts.push(kvTotal('Social Limit', `${d.socLimit}`));
+    parts.push(formulaBox('⌈(CHA × 2 + WIL + ⌈ESS⌉) / 3⌉', `⌈(${cha}×2 + ${wil} + ${essCeil}) / 3⌉ = ⌈${sum} / 3⌉ = ${baseLim}.`));
+    parts.push(kv('Charisma × 2', `${cha * 2} (CHA ${cha})`));
+    parts.push(kv('Willpower (WIL)', `${wil}`));
+    parts.push(kv(`Essence (rounded up from ${d.ESS.toFixed(2)})`, `${essCeil}`));
+    parts.push(kv('Base Social Limit', `${baseLim}`));
+    if (autoB.socialLimitBonus > 0) parts.push(kv('Tailored Pheromones / Voice Control', `+${autoB.socialLimitBonus}`, 'var(--cyan)'));
+    charState.qualities.filter(q => q.name === 'Indomitable' && q.target === 'Social').forEach(q => parts.push(kv('Indomitable (Social)', `+${Number(q.rating) || 1}`, 'var(--emerald)')));
+    charState.adeptPowers.filter(p => p.name === 'Improved Potential' && p.target === 'Social').forEach(() => parts.push(kv('Improved Potential (Social)', '+1', 'var(--violet)')));
+
+  } else if (key === 'composure') {
+    title = 'Composure';
+    badges.push('<span class="badge muted">SR5 p. 152</span>');
+    parts.push(kvTotal('Composure Pool', `${d.composure} dice`));
+    parts.push(formulaBox('CHA + WIL', 'Used to keep cool under pressure, resist fear, intimidation, and social shock.'));
+    parts.push(kv('Charisma (CHA)', attrDesc('CHA')));
+    parts.push(kv('Willpower (WIL)', attrDesc('WIL')));
+
+  } else if (key === 'judgeIntentions') {
+    title = 'Judge Intentions';
+    badges.push('<span class="badge muted">SR5 p. 152</span>');
+    parts.push(kvTotal('Judge Intentions Pool', `${d.judgeIntentions} dice`));
+    parts.push(formulaBox('CHA + INT', 'Used to read someone\'s motives, gauge honesty, and detect bluffs or hidden hostility.'));
+    parts.push(kv('Charisma (CHA)', attrDesc('CHA')));
+    parts.push(kv('Intuition (INT)', attrDesc('INT')));
+
+  } else if (key === 'memory') {
+    title = 'Memory';
+    badges.push('<span class="badge muted">SR5 p. 152</span>');
+    const hasPM = charState.qualities.some(q => q.name === 'Photographic Memory');
+    parts.push(kvTotal('Memory Pool', `${d.memory} dice`));
+    parts.push(formulaBox('LOG + WIL' + (hasPM ? ' + 2 (Photographic Memory)' : ''), 'Used to recall faces, dates, details, or facts experienced earlier.'));
+    parts.push(kv('Logic (LOG)', attrDesc('LOG')));
+    parts.push(kv('Willpower (WIL)', attrDesc('WIL')));
+    if (hasPM) parts.push(kv('Photographic Memory (Quality)', '+2', 'var(--emerald)'));
+
+  } else if (key === 'movement') {
+    title = 'Movement Rates';
+    badges.push('<span class="badge muted">SR5 p. 161</span>');
+    const agi = getAttrTotal('AGI');
+    const sprintStep = charState.metatype === 'Dwarf' ? 1 : 2;
+    parts.push(kvTotal('Walk / Run (per Combat Turn)', `${d.walk}m / ${d.run}m`));
+    parts.push(formulaBox('Walk = AGI × 2 m • Run = AGI × 4 m', `Sprinting (Complex Action: Running + STR [Physical]) adds +${sprintStep}m per hit for a ${esc(charState.metatype)}.`));
+    parts.push(kv('Agility (AGI)', attrDesc('AGI')));
+    parts.push(kv(`Walk (${agi} × 2)`, `${d.walk}m`));
+    parts.push(kv(`Run (${agi} × 4)`, `${d.run}m`));
+
+  } else if (key === 'liftCarry') {
+    title = 'Lift & Carry';
+    badges.push('<span class="badge muted">SR5 p. 152</span>');
+    const str = getAttrTotal('STR'), bod = getAttrTotal('BOD');
+    parts.push(kvTotal('Lift / Carry', `${d.liftKg}kg / ${d.carryKg}kg (${d.liftCarryPool}d)`));
+    parts.push(formulaBox('Lift = STR × 15 kg • Carry = STR × 10 kg • Test = BOD + STR', 'Each hit on a Lifting/Carrying test increases max weight by +15 kg (lift) or +10 kg (carry).'));
+    parts.push(kv('Strength (STR)', attrDesc('STR')));
+    parts.push(kv('Body (BOD)', attrDesc('BOD')));
+    parts.push(kv('Max Lift (STR × 15)', `${d.liftKg} kg`));
+    parts.push(kv('Max Carry (STR × 10)', `${d.carryKg} kg`));
+    parts.push(kv('Lift / Carry Test Pool (BOD + STR)', `${d.liftCarryPool} dice`));
+
+  } else if (key === 'livingPersona' && d.livingPersona) {
+    title = 'Living Persona';
+    badges.push('<span class="badge violet">Technomancer</span>', '<span class="badge muted">SR5 p. 250</span>');
+    parts.push(formulaBox('Attack = CHA • Sleaze = INT • Data Proc = LOG • Firewall = WIL • DR = RES'));
+    parts.push(kv('Attack (CHA)', `${d.livingPersona.attack}`));
+    parts.push(kv('Sleaze (INT)', `${d.livingPersona.sleaze}`));
+    parts.push(kv('Data Processing (LOG)', `${d.livingPersona.dataProcessing}`));
+    parts.push(kv('Firewall (WIL)', `${d.livingPersona.firewall}`));
+    parts.push(kv('Device Rating (Effective RES)', `${d.livingPersona.deviceRating}`, 'var(--violet)'));
+
+  } else if (key === 'lifestyle') {
+    title = 'Lifestyle Upkeep';
+    badges.push('<span class="badge emerald">Monthly Cost</span>', '<span class="badge muted">SR5 p. 369</span>');
+    const ls = getLifestyleCost();
+    parts.push(kvTotal(`${esc(charState.lifestyleKey)} Lifestyle`, `${fmtNum(ls.total)}¥ / month`, 'var(--emerald)'));
+    parts.push(formulaBox('Base Lifestyle × (1 + Metatype % + Dependents %)', `Starting Cash roll: ${ls.dice}D6 × ${fmtNum(ls.mult)}¥.`));
+    parts.push(kv(`Base (${esc(charState.lifestyleKey)})`, `${fmtNum(ls.base)}¥`));
+    if (charState.metatype === 'Dwarf') parts.push(kv('Dwarf Metatype Modifier', '+20%', 'var(--amber)'));
+    if (charState.metatype === 'Troll') parts.push(kv('Troll Metatype Modifier', '+100%', 'var(--amber)'));
+    charState.qualities.forEach(q => {
+      if (q.name === 'Dependents (Nuisance)') parts.push(kv(esc(q.name), '+10%', 'var(--amber)'));
+      else if (q.name === 'Dependents (Inconvenience)') parts.push(kv(esc(q.name), '+20%', 'var(--amber)'));
+      else if (q.name === 'Dependents (Demanding)') parts.push(kv(esc(q.name), '+30%', 'var(--amber)'));
+    });
+
+  } else if (key === 'reputation') {
+    title = 'Reputation';
+    badges.push('<span class="badge muted">SR5 p. 372</span>');
+    const qn = getQualityNotorietyMod();
+    parts.push(kvTotal('Street Cred / Notoriety / Public Awareness', `${d.streetCred} / ${d.notoriety} / ${d.publicAwareness}`));
+    parts.push(formulaBox('Notoriety = max(0, Base Notoriety + Quality Modifiers)', 'Street Cred is earned at 1 per 10 Career Karma (or GM awards).'));
+    parts.push(kv('Street Cred', `${d.streetCred}`));
+    parts.push(kv('Base Notoriety', `${Number(charState.profile.notoriety) || 0}`));
+    if (qn.details.length > 0) {
+      qn.details.forEach(det => parts.push(kv('Quality Modifier', esc(det), det.includes('-') ? 'var(--emerald)' : 'var(--amber)')));
+    }
+    parts.push(kv('Effective Notoriety', `${d.notoriety}`));
+    parts.push(kv('Public Awareness', `${d.publicAwareness}`));
+
+  } else if (key === 'condition') {
+    title = 'Condition Monitors & Wound Modifiers';
+    badges.push('<span class="badge muted">SR5 p. 169</span>');
+    const bod = getAttrTotal('BOD', false), wil = getAttrTotal('WIL');
+    const wtlQ = charState.qualities.find(q => q.name === 'Will to Live');
+    const wtl = wtlQ ? (Number(wtlQ.rating) || 1) : 0;
+    parts.push(kvTotal('Tracks', `${d.physBoxes}P / ${d.stunBoxes}S (Overflow ${d.overflow})`));
+    parts.push(formulaBox('Physical = 8 + ⌈BOD/2⌉ • Stun = 8 + ⌈WIL/2⌉ • Overflow = BOD', `Wound Modifier: -1 per ${d.woundStep} boxes on each track${d.painIgnore > 0 ? ` (first ${d.painIgnore} box${d.painIgnore>1?'es':''} ignored per track)` : ''}.`));
+    parts.push(kv(`Physical Base (8 + ⌈${bod}/2⌉)`, `${8 + Math.ceil(bod / 2)} boxes`));
+    if (autoB.cyberPhysBoxes > 0) parts.push(kv('Obvious Cyberlimbs', `+${autoB.cyberPhysBoxes} box${autoB.cyberPhysBoxes>1?'es':''}`, 'var(--cyan)'));
+    parts.push(kv(`Stun (8 + ⌈${wil}/2⌉)`, `${d.stunBoxes} boxes`));
+    parts.push(kv(`Physical Overflow (BOD ${bod}${wtl ? ` + Will to Live ${wtl}` : ''})`, `${d.overflow} boxes`));
+    parts.push(kv('Current Wound Modifier', `${d.woundMod}`, d.woundMod < 0 ? 'var(--rose)' : 'var(--emerald)'));
+  } else {
+    return null;
+  }
+
+  return { title, badges, parts };
+}
+
 function openDetailPopup(kind, ref) {
   const titleEl = document.getElementById('info-detail-title');
   const subEl = document.getElementById('info-detail-subtitle');
@@ -5999,6 +6295,12 @@ function openDetailPopup(kind, ref) {
         </div>
       </div>`);
     }
+  } else if (kind === 'derived') {
+    const res = buildDerivedStatDetail(String(ref));
+    if (!res) { closeDetailPopup(); return; }
+    title = res.title;
+    badges = res.badges;
+    parts = res.parts;
   } else {
     return;
   }
@@ -6499,23 +6801,23 @@ function renderAttributesTab() {
         <div class="card">
           <div class="card-header"><span class="card-title">Derived Stats &amp; Dice Pools</span></div>
           <div class="stat-grid">
-            <div class="stat-box"><div class="s-lbl">Initiative</div><div class="s-val">${d.initBase} + ${d.initDice}D6</div><div class="s-sub">REA + INT</div></div>
-            ${mOpt.attr==='MAG' ? `<div class="stat-box"><div class="s-lbl">Astral Init</div><div class="s-val">${d.astralInit}</div><div class="s-sub">INT × 2 + 2D6</div></div>` : ''}
-            ${d.livingPersona ? `<div class="stat-box"><div class="s-lbl">VR Init (Cold/Hot)</div><div class="s-val">${d.livingPersona.coldInit}</div><div class="s-sub">Hot: ${d.livingPersona.hotInit}</div></div>` : ''}
-            ${d.deckMatrixInit ? `<div class="stat-box"><div class="s-lbl">Deck VR Init</div><div class="s-val">${d.deckMatrixInit.cold}</div><div class="s-sub">Hot: ${d.deckMatrixInit.hot}</div></div>` : ''}
-            <div class="stat-box"><div class="s-lbl">Physical Limit</div><div class="s-val">${d.physLimit}</div><div class="s-sub">⌈(2STR+BOD+REA)/3⌉</div></div>
-            <div class="stat-box"><div class="s-lbl">Mental Limit</div><div class="s-val">${d.mentLimit}</div><div class="s-sub">⌈(2LOG+INT+WIL)/3⌉</div></div>
-            <div class="stat-box"><div class="s-lbl">Social Limit</div><div class="s-val">${d.socLimit}</div><div class="s-sub">⌈(2CHA+WIL+⌈ESS⌉)/3⌉</div></div>
-            <div class="stat-box"><div class="s-lbl">Standard Defense</div><div class="s-val">${d.defense} dice</div><div class="s-sub">REA + INT${d.combatSenseLvl?' + CS':''}</div></div>
-            <div class="stat-box"><div class="s-lbl">Full Defense</div><div class="s-val">${d.fullDefense} dice</div><div class="s-sub">Def + WIL (-10 Init)</div></div>
-            <div class="stat-box"><div class="s-lbl">Damage Soak</div><div class="s-val">${d.soak} dice</div><div class="s-sub">BOD + Armor (${d.totalArmor})</div></div>
-            <div class="stat-box"><div class="s-lbl">Condition Monitors</div><div class="s-val">${d.physBoxes}P / ${d.stunBoxes}S</div><div class="s-sub">Overflow: ${d.overflow}</div></div>
-            <div class="stat-box"><div class="s-lbl">Composure</div><div class="s-val">${d.composure} dice</div><div class="s-sub">CHA + WIL</div></div>
-            <div class="stat-box"><div class="s-lbl">Judge Intentions</div><div class="s-val">${d.judgeIntentions} dice</div><div class="s-sub">CHA + INT</div></div>
-            <div class="stat-box"><div class="s-lbl">Memory</div><div class="s-val">${d.memory} dice</div><div class="s-sub">LOG + WIL</div></div>
-            <div class="stat-box"><div class="s-lbl">Lift / Carry</div><div class="s-val">${d.liftKg}/${d.carryKg}kg</div><div class="s-sub">Pool: ${d.liftCarryPool} dice</div></div>
-            <div class="stat-box"><div class="s-lbl">Movement</div><div class="s-val">${d.walk} / ${d.run} m</div><div class="s-sub">Walk / Run</div></div>
-            <div class="stat-box"><div class="s-lbl">Essence</div><div class="s-val">${d.ESS.toFixed(2)}</div><div class="s-sub">6.00 - Augs</div></div>
+            <div class="stat-box tap-tile" onclick="openDetailPopup('derived','init')"><div class="s-lbl">Initiative</div><div class="s-val">${d.initBase} + ${d.initDice}D6</div><div class="s-sub">REA + INT</div></div>
+            ${mOpt.attr==='MAG' ? `<div class="stat-box tap-tile" onclick="openDetailPopup('derived','astralInit')"><div class="s-lbl">Astral Init</div><div class="s-val">${d.astralInit}</div><div class="s-sub">INT × 2 + 2D6</div></div>` : ''}
+            ${d.livingPersona ? `<div class="stat-box tap-tile" onclick="openDetailPopup('derived','vrInit')"><div class="s-lbl">VR Init (Cold/Hot)</div><div class="s-val">${d.livingPersona.coldInit}</div><div class="s-sub">Hot: ${d.livingPersona.hotInit}</div></div>` : ''}
+            ${d.deckMatrixInit ? `<div class="stat-box tap-tile" onclick="openDetailPopup('derived','vrInit')"><div class="s-lbl">Deck VR Init</div><div class="s-val">${d.deckMatrixInit.cold}</div><div class="s-sub">Hot: ${d.deckMatrixInit.hot}</div></div>` : ''}
+            <div class="stat-box tap-tile" onclick="openDetailPopup('derived','physLimit')"><div class="s-lbl">Physical Limit</div><div class="s-val">${d.physLimit}</div><div class="s-sub">⌈(2STR+BOD+REA)/3⌉</div></div>
+            <div class="stat-box tap-tile" onclick="openDetailPopup('derived','mentLimit')"><div class="s-lbl">Mental Limit</div><div class="s-val">${d.mentLimit}</div><div class="s-sub">⌈(2LOG+INT+WIL)/3⌉</div></div>
+            <div class="stat-box tap-tile" onclick="openDetailPopup('derived','socLimit')"><div class="s-lbl">Social Limit</div><div class="s-val">${d.socLimit}</div><div class="s-sub">⌈(2CHA+WIL+⌈ESS⌉)/3⌉</div></div>
+            <div class="stat-box tap-tile" onclick="openDetailPopup('derived','defense')"><div class="s-lbl">Standard Defense</div><div class="s-val">${d.defense} dice</div><div class="s-sub">REA + INT${d.combatSenseLvl?' + CS':''}</div></div>
+            <div class="stat-box tap-tile" onclick="openDetailPopup('derived','defense')"><div class="s-lbl">Full Defense</div><div class="s-val">${d.fullDefense} dice</div><div class="s-sub">Def + WIL (-10 Init)</div></div>
+            <div class="stat-box tap-tile" onclick="openDetailPopup('derived','soak')"><div class="s-lbl">Damage Soak</div><div class="s-val">${d.soak} dice</div><div class="s-sub">BOD + Armor (${d.totalArmor})</div></div>
+            <div class="stat-box tap-tile" onclick="openDetailPopup('derived','condition')"><div class="s-lbl">Condition Monitors</div><div class="s-val">${d.physBoxes}P / ${d.stunBoxes}S</div><div class="s-sub">Overflow: ${d.overflow}</div></div>
+            <div class="stat-box tap-tile" onclick="openDetailPopup('derived','composure')"><div class="s-lbl">Composure</div><div class="s-val">${d.composure} dice</div><div class="s-sub">CHA + WIL</div></div>
+            <div class="stat-box tap-tile" onclick="openDetailPopup('derived','judgeIntentions')"><div class="s-lbl">Judge Intentions</div><div class="s-val">${d.judgeIntentions} dice</div><div class="s-sub">CHA + INT</div></div>
+            <div class="stat-box tap-tile" onclick="openDetailPopup('derived','memory')"><div class="s-lbl">Memory</div><div class="s-val">${d.memory} dice</div><div class="s-sub">LOG + WIL</div></div>
+            <div class="stat-box tap-tile" onclick="openDetailPopup('derived','liftCarry')"><div class="s-lbl">Lift / Carry</div><div class="s-val">${d.liftKg}/${d.carryKg}kg</div><div class="s-sub">Pool: ${d.liftCarryPool} dice</div></div>
+            <div class="stat-box tap-tile" onclick="openDetailPopup('derived','movement')"><div class="s-lbl">Movement</div><div class="s-val">${d.walk} / ${d.run} m</div><div class="s-sub">Walk / Run</div></div>
+            <div class="stat-box tap-tile" onclick="openEssenceModal()"><div class="s-lbl">Essence</div><div class="s-val">${d.ESS.toFixed(2)}</div><div class="s-sub">6.00 - Augs</div></div>
           </div>
           ${d.livingPersona ? `
           <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
@@ -9439,7 +9741,7 @@ function renderFullSheetTab() {
               const pairLivingVR = (!pairAstral && !!d.livingPersona);
               const pairDeckVR = (!pairAstral && !pairLivingVR && !!d.deckMatrixInit);
               const hasSecondInit = pairAstral || pairLivingVR || pairDeckVR;
-              const initTile = `<div class="combat-tile init-tile ${hasSecondInit ? '' : 'span-2'}">
+              const initTile = `<div class="combat-tile init-tile tap-tile ${hasSecondInit ? '' : 'span-2'}" title="Tap for Initiative formula &amp; breakdown" onclick="openDetailPopup('derived','init')">
                 <div class="init-tile-row">
                   <div class="init-tile-main">
                     <span class="ct-lbl">Initiative</span>
@@ -9450,7 +9752,7 @@ function renderFullSheetTab() {
               </div>`;
               let secondInitTile = '';
               if (pairAstral) {
-                secondInitTile = `<div class="combat-tile astral-tile">
+                secondInitTile = `<div class="combat-tile astral-tile tap-tile" title="Tap for Astral Initiative formula" onclick="openDetailPopup('derived','astralInit')">
                   <div class="init-tile-row">
                     <div class="init-tile-main">
                       <span class="ct-lbl">Astral Init</span>
@@ -9460,7 +9762,7 @@ function renderFullSheetTab() {
                   </div>
                 </div>`;
               } else if (pairLivingVR) {
-                secondInitTile = `<div class="combat-tile astral-tile">
+                secondInitTile = `<div class="combat-tile astral-tile tap-tile" title="Tap for Matrix VR Initiative formula" onclick="openDetailPopup('derived','vrInit')">
                   <div class="init-tile-row">
                     <div class="init-tile-main">
                       <span class="ct-lbl">VR Init (Cold)</span>
@@ -9471,7 +9773,7 @@ function renderFullSheetTab() {
                   </div>
                 </div>`;
               } else if (pairDeckVR) {
-                secondInitTile = `<div class="combat-tile astral-tile">
+                secondInitTile = `<div class="combat-tile astral-tile tap-tile" title="Tap for Matrix VR Initiative formula" onclick="openDetailPopup('derived','vrInit')">
                   <div class="init-tile-row">
                     <div class="init-tile-main">
                       <span class="ct-lbl">Deck VR (Cold)</span>
@@ -9484,38 +9786,38 @@ function renderFullSheetTab() {
               }
               return initTile + secondInitTile;
             })()}
-            <div class="combat-tile def-tile">
+            <div class="combat-tile def-tile tap-tile" title="Tap for Defense formula &amp; breakdown" onclick="openDetailPopup('derived','defense')">
               <span class="ct-lbl"><span>Defense</span>${d.spellDefense ? `<span class="badge violet">+${d.spellDefense} Spell</span>` : ''}</span>
               <span class="ct-val">${d.defense}</span>
               <span class="ct-sub">${d.fullDefense} Full (-10 Init)</span>
             </div>
-            <div class="combat-tile">
+            <div class="combat-tile tap-tile" title="Tap for Damage Soak &amp; Armor breakdown" onclick="openDetailPopup('derived','soak')">
               <span class="ct-lbl"><span>Damage Soak</span>${d.spellArmor ? `<span class="badge violet">+${d.spellArmor} Spell</span>` : ''}</span>
               <span class="ct-val">${d.soak}</span>
               <span class="ct-sub">Armor ${d.totalArmor}</span>
             </div>
           </div>
 
-          <div class="mini-strip" title="Inherent Limits: Physical / Mental / Social">
-            <div class="mini-pill"><span class="mp-lbl">PHY Lim</span><span class="mp-val">${d.physLimit}</span></div>
-            <div class="mini-pill"><span class="mp-lbl">MEN Lim</span><span class="mp-val">${d.mentLimit}</span></div>
-            <div class="mini-pill"><span class="mp-lbl">SOC Lim</span><span class="mp-val">${d.socLimit}</span></div>
+          <div class="mini-strip" title="Tap any Limit for formula &amp; breakdown">
+            <div class="mini-pill tap-tile" onclick="openDetailPopup('derived','physLimit')"><span class="mp-lbl">PHY Lim</span><span class="mp-val">${d.physLimit}</span></div>
+            <div class="mini-pill tap-tile" onclick="openDetailPopup('derived','mentLimit')"><span class="mp-lbl">MEN Lim</span><span class="mp-val">${d.mentLimit}</span></div>
+            <div class="mini-pill tap-tile" onclick="openDetailPopup('derived','socLimit')"><span class="mp-lbl">SOC Lim</span><span class="mp-val">${d.socLimit}</span></div>
           </div>
 
-          <div class="mini-strip" title="Mental &amp; Social Resistance Pools: Composure / Judge Intentions / Memory">
-            <div class="mini-pill"><span class="mp-lbl">COMP</span><span class="mp-val">${d.composure}</span></div>
-            <div class="mini-pill"><span class="mp-lbl">JUDGE</span><span class="mp-val">${d.judgeIntentions}</span></div>
-            <div class="mini-pill"><span class="mp-lbl">MEM</span><span class="mp-val">${d.memory}</span></div>
+          <div class="mini-strip" title="Tap any pool for formula &amp; breakdown">
+            <div class="mini-pill tap-tile" onclick="openDetailPopup('derived','composure')"><span class="mp-lbl">COMP</span><span class="mp-val">${d.composure}</span></div>
+            <div class="mini-pill tap-tile" onclick="openDetailPopup('derived','judgeIntentions')"><span class="mp-lbl">JUDGE</span><span class="mp-val">${d.judgeIntentions}</span></div>
+            <div class="mini-pill tap-tile" onclick="openDetailPopup('derived','memory')"><span class="mp-lbl">MEM</span><span class="mp-val">${d.memory}</span></div>
           </div>
 
           <table class="derived-sec-tbl">
             <tbody>
-              <tr><td>Movement (Walk / Run)</td><td class="mono right"><strong>${d.walk}m / ${d.run}m</strong></td></tr>
-              <tr><td>Lift / Carry</td><td class="mono right"><strong>${d.liftKg} / ${d.carryKg}kg (${d.liftCarryPool}d)</strong></td></tr>
-              ${d.livingPersona?`<tr><td>Living Persona (A/S/D/F)</td><td class="mono right"><strong>${d.livingPersona.attack}/${d.livingPersona.sleaze}/${d.livingPersona.dataProcessing}/${d.livingPersona.firewall} (DR ${d.livingPersona.deviceRating})</strong></td></tr>`:''}
-              ${(mOpt.attr === 'MAG' && d.deckMatrixInit)?`<tr><td>Deck VR Init (Cold / Hot)</td><td class="mono right"><strong>${d.deckMatrixInit.cold} / ${d.deckMatrixInit.hot}</strong></td></tr>`:''}
-              <tr><td>Lifestyle</td><td class="mono right"><strong>${esc(charState.lifestyleKey)} (${fmtNum(getLifestyleCost().total)}¥/mo)</strong></td></tr>
-              <tr><td>Reputation (SC / Not / PA)</td><td class="mono right"><strong>${d.streetCred} / ${d.notoriety} / ${d.publicAwareness}</strong></td></tr>
+              <tr class="tap-tile" title="Tap for Movement formula" onclick="openDetailPopup('derived','movement')"><td>Movement (Walk / Run)</td><td class="mono right"><strong>${d.walk}m / ${d.run}m</strong></td></tr>
+              <tr class="tap-tile" title="Tap for Lift / Carry formula" onclick="openDetailPopup('derived','liftCarry')"><td>Lift / Carry</td><td class="mono right"><strong>${d.liftKg} / ${d.carryKg}kg (${d.liftCarryPool}d)</strong></td></tr>
+              ${d.livingPersona?`<tr class="tap-tile" title="Tap for Living Persona breakdown" onclick="openDetailPopup('derived','livingPersona')"><td>Living Persona (A/S/D/F)</td><td class="mono right"><strong>${d.livingPersona.attack}/${d.livingPersona.sleaze}/${d.livingPersona.dataProcessing}/${d.livingPersona.firewall} (DR ${d.livingPersona.deviceRating})</strong></td></tr>`:''}
+              ${(mOpt.attr === 'MAG' && d.deckMatrixInit)?`<tr class="tap-tile" title="Tap for Deck VR Initiative formula" onclick="openDetailPopup('derived','vrInit')"><td>Deck VR Init (Cold / Hot)</td><td class="mono right"><strong>${d.deckMatrixInit.cold} / ${d.deckMatrixInit.hot}</strong></td></tr>`:''}
+              <tr class="tap-tile" title="Tap for Lifestyle cost breakdown" onclick="openDetailPopup('derived','lifestyle')"><td>Lifestyle</td><td class="mono right"><strong>${esc(charState.lifestyleKey)} (${fmtNum(getLifestyleCost().total)}¥/mo)</strong></td></tr>
+              <tr class="tap-tile" title="Tap for Reputation breakdown" onclick="openDetailPopup('derived','reputation')"><td>Reputation (SC / Not / PA)</td><td class="mono right"><strong>${d.streetCred} / ${d.notoriety} / ${d.publicAwareness}</strong></td></tr>
               <tr><td>Karma (Avail / Total)</td><td class="mono right"><strong>${k.available} / ${k.totalEarned}</strong></td></tr>
               <tr><td>Nuyen Balance</td><td class="mono right"><strong>${fmtNuyenBal(nb.balance)}¥</strong> <button type="button" class="sm no-print" style="margin-left:6px;padding:1px 6px;min-height:22px;font-size:11px;" onclick="openEditDrawer('nuyen')">Ledger</button></td></tr>
             </tbody>
