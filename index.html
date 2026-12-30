@@ -1579,6 +1579,70 @@
   }
   .ledger-row.holding td { background: rgba(34, 211, 238, 0.09); }
   .ledger-row.selected td { background: var(--cyan-dim); }
+
+  /* v27 Popup Edit Controls & Hold-and-Drag Reordering */
+  .popup-edit-sec {
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-bright);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .popup-edit-hdr {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--cyan);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .popup-edit-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+  }
+  .popup-edit-actions {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 2px;
+  }
+  .drag-item {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .drag-item.drag-holding {
+    background: rgba(34, 211, 238, 0.08) !important;
+  }
+  .drag-item.drag-active {
+    outline: 2px solid var(--cyan);
+    background: rgba(34, 211, 238, 0.16) !important;
+    opacity: 0.92;
+    position: relative;
+    z-index: 5;
+  }
+  .drag-item.drag-over-top {
+    box-shadow: inset 0 3px 0 var(--cyan);
+  }
+  .drag-item.drag-over-bottom {
+    box-shadow: inset 0 -3px 0 var(--cyan);
+  }
+  body.sheet-dragging {
+    touch-action: none;
+    overscroll-behavior: contain;
+    cursor: grabbing;
+  }
+
   .ledger-select-bar {
     display: flex;
     flex-wrap: wrap;
@@ -1620,7 +1684,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v26</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v27</div>
       </div>
     </div>
   </div>
@@ -2023,7 +2087,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v26';
+const APP_VERSION = 'v27';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -4779,11 +4843,11 @@ function renderReorderBtns(listKey, idx, len) {
 const DRAWER_PANELS = {
   attributes: 'Edit Attributes & Derived Stats',
   skills:     'Edit Skills, Groups & Knowledge',
-  magic:      'Edit Magic, Spells & Adept Powers',
-  qualities:  'Edit Qualities',
-  gear:       'Edit Gear, Weapons & Augmentations',
+  magic:      'Add Magic, Spells & Adept Powers',
+  qualities:  'Add Qualities',
+  gear:       'Add Gear, Weapons & Augmentations',
   nuyen:      'Nuyen Balance & Transaction Ledger',
-  contacts:   'Edit Contacts'
+  contacts:   'Add Contacts'
 };
 
 function renderDrawerPanel(panel) {
@@ -4913,6 +4977,7 @@ function renderAll() {
     if (activeTab === 'sheet') renderFullSheetTab();
     else if (activeTab === 'priority') renderPriorityTab();
     if (activeDrawer) renderDrawerPanel(activeDrawer);
+    refreshDetailPopupIfOpen();
   });
 }
 
@@ -5114,9 +5179,68 @@ function closeInitModal() {
   document.getElementById('init-modal').classList.remove('open');
 }
 
+let _detailPopupCtx = null;
+
 function closeDetailPopup() {
+  _detailPopupCtx = null;
   const m = document.getElementById('info-detail-modal');
   if (m) m.classList.remove('open');
+}
+
+function refreshDetailPopupIfOpen() {
+  const m = document.getElementById('info-detail-modal');
+  if (!_detailPopupCtx || !m || !m.classList.contains('open')) return;
+  const activeEl = document.activeElement;
+  if (activeEl && m.contains(activeEl) && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) return;
+  openDetailPopup(_detailPopupCtx.kind, _detailPopupCtx.ref);
+}
+
+function stepKnowledgeRating(idx, delta) {
+  const k = charState.knowledgeSkills[idx];
+  if (!k || k.native) return;
+  const maxR = charState.mode === 'career' ? 12 : 6;
+  k.rating = Math.max(1, Math.min(maxR, (Number(k.rating) || 1) + delta));
+  renderAll();
+}
+
+function toggleKnowledgeNative(idx, checked) {
+  const k = charState.knowledgeSkills[idx];
+  if (!k) return;
+  k.native = !!checked;
+  if (k.native) { k.rating = 0; k.spec = ''; }
+  else if (!k.rating) k.rating = 1;
+  renderAll();
+}
+
+function stepGearQtyBy(id, delta) {
+  const g = charState.gear.find(x => String(x.id) === String(id));
+  if (!g) return;
+  setGearQty(id, getGearQty(g) + delta);
+}
+
+function popupRemoveGear(id, refund) {
+  closeDetailPopup();
+  removeGear(id, refund);
+}
+
+function popupSellGear(id) {
+  closeDetailPopup();
+  openSellGearModal(id);
+}
+
+function popupRemoveList(fnName, idx) {
+  closeDetailPopup();
+  if (fnName === 'spell') removeSpell(idx);
+  else if (fnName === 'adept') { charState.adeptPowers.splice(idx, 1); renderAll(); }
+  else if (fnName === 'complexForm') removeComplexForm(idx);
+  else if (fnName === 'quality') removeQuality(idx);
+  else if (fnName === 'contact') removeContact(idx);
+  else if (fnName === 'knowledge') removeKnowledgeSkill(idx);
+}
+
+function popupBuyOffQuality(idx) {
+  closeDetailPopup();
+  buyOffQuality(idx);
 }
 
 function lookupGearRulesRef(g) {
@@ -5159,18 +5283,173 @@ function openDetailPopup(kind, ref) {
   const bodyEl = document.getElementById('info-detail-body');
   if (!titleEl || !subEl || !bodyEl) return;
 
+  _detailPopupCtx = { kind, ref };
   const useWound = !!charState.applyWoundModToSheet;
   const d = calcDerivedStats();
+  const isCareer = charState.mode === 'career';
   const makeStat = (k, v) => `<div class="detail-stat-cell"><span class="ds-k">${esc(k)}</span><span class="ds-v">${esc(v)}</span></div>`;
 
   let title = '';
   let badges = [];
   let parts = [];
 
-  if (kind === 'spell' || kind === 'spellCat') {
+  if (kind === 'skill') {
+    const sName = String(ref);
+    const sDef = ACTIVE_SKILLS.find(x => x.name === sName);
+    if (!sDef) { closeDetailPopup(); return; }
+    const eff = getEffectiveSkillRating(sName);
+    const pool = getSkillDicePool(sName, useWound, true);
+    const blocked = isSkillBlockedForChar(sName);
+    const maxS = getSkillMax(sName);
+    const attrVal = (sDef.attr === 'MAG' || sDef.attr === 'RES') ? getEffectiveMagicOrRes(sDef.attr) : getAttrTotal(sDef.attr);
+    const safeName = sName.replace(/'/g, "\\'");
+
+    title = sName;
+    badges.push(`<span class="badge cyan">${esc(sDef.attr)} (${attrVal})</span>`);
+    badges.push(`<span class="badge muted">${esc(sDef.cat)}</span>`);
+    if (sDef.group) badges.push(`<span class="badge ${eff.groupR > 0 ? 'amber' : 'muted'}">${esc(sDef.group)} Group${eff.groupR > 0 ? ' R' + eff.groupR : ''}</span>`);
+    if (blocked) badges.push(`<span class="badge rose">${esc(blocked)}</span>`);
+
+    const breakdown = [];
+    if (eff.rating > 0) {
+      breakdown.push(`Skill ${eff.rating}`);
+      breakdown.push(`${sDef.attr} ${attrVal}`);
+    } else {
+      breakdown.push(`${sDef.attr} ${attrVal} - 1 (Default)`);
+    }
+    if (pool.bonusNotes && pool.bonusNotes.length) breakdown.push(...pool.bonusNotes);
+    if (useWound && d.woundMod < 0) breakdown.push(`Wound ${d.woundMod}`);
+    const sustPen = getSustainedInfo().penalty;
+    if (sustPen < 0) breakdown.push(`Sustain ${sustPen}`);
+
+    parts.push(`<div class="detail-stat-grid">
+      ${makeStat('Rating', String(eff.rating))}
+      ${makeStat('Dice Pool', pool.text)}
+      ${makeStat('Defaultable', sDef.def ? 'Yes' : 'No')}
+      ${makeStat('Source', eff.source || 'Untrained')}
+    </div>`);
+    if (!blocked) {
+      parts.push(`<div class="kv-row"><span>Pool Breakdown</span><strong class="mono" style="font-size:12px;color:var(--emerald);text-align:right;">${esc(breakdown.join(' + '))} = ${pool.pool}d${eff.spec ? ` (${pool.pool + 2}d spec)` : ''}</strong></div>`);
+    }
+    if (sName === 'Counterspelling' && eff.rating > 0 && !blocked) {
+      parts.push(`<div class="kv-row"><span>Spell Defense / Dispelling</span><strong class="mono" style="font-size:12px;color:var(--violet);">+${eff.rating}d (max ${d.effMAG} targets) / ${pool.text}</strong></div>`);
+    }
+
+    parts.push(`<div class="popup-edit-sec">
+      <div class="popup-edit-hdr"><span>Edit Skill</span><button type="button" class="sm" onclick="closeDetailPopup(); openEditDrawer('skills')">Bulk Skills Editor →</button></div>
+      <div class="popup-edit-row">
+        <span>Rating (Min ${eff.base}, Max ${maxS})</span>
+        <div class="stepper">
+          <button type="button" ${blocked || eff.rating <= eff.base ? 'disabled' : ''} onclick="stepSkill('${safeName}',-1)">-</button>
+          <span class="num">${eff.rating}</span>
+          <button type="button" ${blocked || eff.rating >= maxS ? 'disabled' : ''} onclick="stepSkill('${safeName}',1)">+</button>
+        </div>
+      </div>
+      <div class="popup-edit-row">
+        <span>Specialization (+2)</span>
+        <input type="text" placeholder="e.g., Semi-Automatics, Health..." style="flex:1;min-width:150px;" ${blocked ? 'disabled' : ''} value="${esc(eff.spec || '')}" onchange="setSkillSpec('${safeName}', this.value)">
+      </div>
+    </div>`);
+
+  } else if (kind === 'knowledge') {
+    const idx = Number(ref);
+    const ks = charState.knowledgeSkills[idx];
+    if (!ks) { closeDetailPopup(); return; }
+    const attrVal = getAttrTotal(ks.attr || 'INT');
+    const poolVal = (Number(ks.rating) || 0) + attrVal;
+    const maxR = isCareer ? 12 : 6;
+
+    title = ks.name;
+    badges.push(`<span class="badge cyan">${esc(ks.cat)} (${esc(ks.attr || 'INT')})</span>`);
+    badges.push(`<span class="badge emerald">${ks.native ? 'Native (N)' : `${poolVal}d${ks.spec ? ` (${poolVal + 2}d)` : ''}`}</span>`);
+
+    parts.push(`<div class="detail-stat-grid">
+      ${makeStat('Category', ks.cat || 'Street')}
+      ${makeStat('Attribute', `${ks.attr || 'INT'} (${attrVal})`)}
+      ${makeStat('Rating', ks.native ? 'Native' : String(ks.rating || 0))}
+      ${makeStat('Dice Pool', ks.native ? 'Native' : `${poolVal}d`)}
+    </div>`);
+
+    parts.push(`<div class="popup-edit-sec">
+      <div class="popup-edit-hdr"><span>Edit Knowledge / Language</span></div>
+      ${ks.cat === 'Language' ? `<label class="popup-edit-row" style="cursor:pointer;"><span>Native Language</span><input type="checkbox" ${ks.native ? 'checked' : ''} onchange="toggleKnowledgeNative(${idx}, this.checked)"></label>` : ''}
+      ${!ks.native ? `
+        <div class="popup-edit-row">
+          <span>Rating (1–${maxR})</span>
+          <div class="stepper">
+            <button type="button" ${(ks.rating || 1) <= 1 ? 'disabled' : ''} onclick="stepKnowledgeRating(${idx},-1)">-</button>
+            <span class="num">${ks.rating || 1}</span>
+            <button type="button" ${(ks.rating || 1) >= maxR ? 'disabled' : ''} onclick="stepKnowledgeRating(${idx},1)">+</button>
+          </div>
+        </div>
+        <div class="popup-edit-row">
+          <span>Specialization (+2)</span>
+          <input type="text" placeholder="Optional specialization..." style="flex:1;min-width:150px;" value="${esc(ks.spec || '')}" onchange="setKnowledgeSpec(${idx}, this.value)">
+        </div>` : ''}
+      <div class="popup-edit-actions">
+        <button type="button" class="danger sm" onclick="popupRemoveList('knowledge', ${idx})">Remove</button>
+      </div>
+    </div>`);
+
+  } else if (kind === 'contact') {
+    const idx = Number(ref);
+    const c = charState.contacts[idx];
+    if (!c) { closeDetailPopup(); return; }
+    const pts = (Number(c.conn) || 1) + (Number(c.loy) || 1);
+
+    title = c.name || 'Unnamed Contact';
+    badges.push(`<span class="badge cyan">${esc(c.role || 'Contact')}</span>`);
+    badges.push(`<span class="badge emerald">Conn ${c.conn} / Loy ${c.loy} (${pts} pts)</span>`);
+
+    parts.push(`<div class="detail-stat-grid">
+      ${makeStat('Connection', String(c.conn))}
+      ${makeStat('Loyalty', String(c.loy))}
+      ${makeStat('Total Cost', `${pts} pts`)}
+    </div>`);
+    if (c.notes && c.notes.trim()) {
+      parts.push(`<div class="detail-desc-box">${esc(c.notes)}</div>`);
+    }
+
+    parts.push(`<div class="popup-edit-sec">
+      <div class="popup-edit-hdr"><span>Edit Contact</span></div>
+      <div class="popup-edit-row">
+        <span>Name</span>
+        <input type="text" style="flex:1;min-width:160px;" value="${esc(c.name || '')}" onchange="updateContactField(${idx},'name',this.value); renderAll()">
+      </div>
+      <div class="popup-edit-row">
+        <span>Role / Archetype</span>
+        <input type="text" placeholder="Fixer, Street Doc..." style="flex:1;min-width:160px;" value="${esc(c.role || '')}" onchange="updateContactField(${idx},'role',this.value); renderAll()">
+      </div>
+      <div class="popup-edit-row">
+        <span>Connection (1–12)</span>
+        <div class="stepper">
+          <button type="button" onclick="stepContact(${idx},'conn',-1)">-</button>
+          <span class="num">${c.conn}</span>
+          <button type="button" onclick="stepContact(${idx},'conn',1)">+</button>
+        </div>
+      </div>
+      <div class="popup-edit-row">
+        <span>Loyalty (1–6)</span>
+        <div class="stepper">
+          <button type="button" onclick="stepContact(${idx},'loy',-1)">-</button>
+          <span class="num">${c.loy}</span>
+          <button type="button" onclick="stepContact(${idx},'loy',1)">+</button>
+        </div>
+      </div>
+      <div class="popup-edit-row">
+        <span>Notes</span>
+        <input type="text" placeholder="Turf, specialty, favors..." style="flex:1;min-width:160px;" value="${esc(c.notes || '')}" onchange="updateContactField(${idx},'notes',this.value); renderAll()">
+      </div>
+      <div class="popup-edit-actions">
+        <button type="button" class="danger sm" onclick="popupRemoveList('contact', ${idx})">Remove Contact</button>
+      </div>
+    </div>`);
+
+  } else if (kind === 'spell' || kind === 'spellCat') {
     const isCat = (kind === 'spellCat');
-    const s = isCat ? SPELL_CATALOG[Number(ref)] : charState.spells[Number(ref)];
-    if (!s) return;
+    const idx = Number(ref);
+    const s = isCat ? SPELL_CATALOG[idx] : charState.spells[idx];
+    if (!s) { closeDetailPopup(); return; }
     const catRef = SPELL_CATALOG.find(x => x.name === s.name);
     const crb = SR5_RULES_REF.spells[s.name] || null;
     const desc = (crb && crb.text) || s.desc || (catRef && catRef.desc) || 'No description available.';
@@ -5210,16 +5489,34 @@ function openDetailPopup(kind, ref) {
     if (sustEntry && sustEntry.effectLabel) {
       parts.push(`<div class="kv-row total"><span>Active Effect</span><span class="mono">${esc(sustEntry.effectLabel)}</span></div>`);
     }
+
+    if (!isCat) {
+      const spOpts = getSpellChoiceOptions(s.name);
+      const safeSp = s.name.replace(/'/g, "\\'");
+      parts.push(`<div class="popup-edit-sec">
+        <div class="popup-edit-hdr"><span>Manage Spell</span></div>
+        ${spOpts ? `<div class="popup-edit-row"><span>Target Attribute</span>${renderChoiceSelect(spOpts, s.target, `setSpellTarget(${idx}, this.value)`)}</div>` : ''}
+        <div class="popup-edit-actions">
+          ${s.dur === 'S' ? `<button type="button" class="primary sm" onclick="closeDetailPopup(); openSustainModal('${safeSp}')">${sustEntry ? 'Edit Sustained' : 'Sustain Spell'}</button>` : ''}
+          ${sustEntry ? `<button type="button" class="amber sm" onclick="dropSustainedSpell('${safeSp}')">Drop Sustained</button>` : ''}
+          <button type="button" class="danger sm" onclick="popupRemoveList('spell', ${idx})">Remove Spell</button>
+        </div>
+      </div>`);
+    }
+
   } else if (kind === 'adept' || kind === 'adeptCat') {
     const isCat = (kind === 'adeptCat');
-    const p = isCat ? ADEPT_POWERS[Number(ref)] : charState.adeptPowers[Number(ref)];
-    if (!p) return;
+    const idx = Number(ref);
+    const p = isCat ? ADEPT_POWERS[idx] : charState.adeptPowers[idx];
+    if (!p) { closeDetailPopup(); return; }
     const catRef = ADEPT_POWERS.find(x => x.name === p.name);
     const crb = SR5_RULES_REF.adept[p.name] || null;
     const desc = (crb && crb.text) || p.desc || (catRef && catRef.desc) || 'No description available.';
     const lvl = isCat ? 1 : (Number(p.level) || 1);
     const ppCost = (Number(p.cost) * lvl).toFixed(2);
-    const act = isCat ? null : (getActiveAdeptPowersInfo().byKey[getAdeptPowerKey(p)] || null);
+    const pKey = isCat ? '' : getAdeptPowerKey(p);
+    const act = isCat ? null : (getActiveAdeptPowersInfo().byKey[pKey] || null);
+    const actKind = isCat ? null : getAdeptPowerActiveKind(p);
 
     title = `${p.name}${!isCat && p.perLevel ? ' ' + lvl : ''}${p.target ? ` [${p.target}]` : ''}`;
     badges.push(`<span class="badge violet">Adept Power</span>`);
@@ -5240,10 +5537,35 @@ function openDetailPopup(kind, ref) {
     }
     parts.push(`<div class="detail-stat-grid">${stats.join('')}</div>`);
     parts.push(`<div class="detail-desc-box">${esc(desc)}</div>`);
+
+    if (!isCat) {
+      const aOpts = getAdeptChoiceOptions(p.name);
+      const safeKey = pKey.replace(/'/g, "\\'");
+      parts.push(`<div class="popup-edit-sec">
+        <div class="popup-edit-hdr"><span>Manage Adept Power</span></div>
+        ${p.perLevel ? `<div class="popup-edit-row">
+          <span>Level (${p.cost} PP/lvl)</span>
+          <div class="stepper">
+            <button type="button" ${lvl <= 1 ? 'disabled' : ''} onclick="stepAdeptPower(${idx},-1)">-</button>
+            <span class="num">${lvl}</span>
+            <button type="button" onclick="stepAdeptPower(${idx},1)">+</button>
+          </div>
+        </div>` : ''}
+        ${aOpts ? `<div class="popup-edit-row"><span>Selection</span>${renderChoiceSelect(aOpts, p.target, `setAdeptPowerTarget(${idx}, this.value)`, p.name === 'Improved Potential' ? ' Limit' : '')}</div>` : ''}
+        <div class="popup-edit-actions">
+          ${actKind === 'attrBoost' ? `<button type="button" class="primary sm" onclick="closeDetailPopup(); openAdeptPowerModal('${safeKey}')">${act ? 'Edit Boost' : 'Activate Boost'}</button>` : ''}
+          ${actKind && actKind !== 'attrBoost' ? `<button type="button" class="${act ? 'amber' : 'primary'} sm" onclick="toggleActiveAdeptPower('${safeKey}')">${act ? 'Deactivate' : 'Activate'}</button>` : ''}
+          ${actKind === 'attrBoost' && act ? `<button type="button" class="amber sm" onclick="dropActiveAdeptPower('${safeKey}')">Drop Boost</button>` : ''}
+          <button type="button" class="danger sm" onclick="popupRemoveList('adept', ${idx})">Remove Power</button>
+        </div>
+      </div>`);
+    }
+
   } else if (kind === 'complexForm' || kind === 'complexFormCat') {
     const isCat = (kind === 'complexFormCat');
-    const f = isCat ? COMPLEX_FORMS[Number(ref)] : charState.complexForms[Number(ref)];
-    if (!f) return;
+    const idx = Number(ref);
+    const f = isCat ? COMPLEX_FORMS[idx] : charState.complexForms[idx];
+    if (!f) { closeDetailPopup(); return; }
     const catRef = COMPLEX_FORMS.find(x => x.name === f.name);
     const crb = SR5_RULES_REF.complexForms[f.name] || null;
     const desc = (crb && crb.text) || f.desc || (catRef && catRef.desc) || 'No description available.';
@@ -5266,10 +5588,23 @@ function openDetailPopup(kind, ref) {
       parts.push(`<div class="kv-row"><span>Threading Test</span><strong class="mono" style="font-size:12px;text-align:right;">${esc(crb.test)}</strong></div>`);
     }
     parts.push(`<div class="detail-desc-box">${esc(desc)}</div>`);
+
+    if (!isCat) {
+      const cfOpts = getComplexFormChoiceOptions(f.name);
+      parts.push(`<div class="popup-edit-sec">
+        <div class="popup-edit-hdr"><span>Manage Complex Form</span></div>
+        ${cfOpts ? `<div class="popup-edit-row"><span>Matrix Attribute</span>${renderChoiceSelect(cfOpts, f.choice, `setComplexFormChoice(${idx}, this.value)`)}</div>` : ''}
+        <div class="popup-edit-actions">
+          <button type="button" class="danger sm" onclick="popupRemoveList('complexForm', ${idx})">Remove Form</button>
+        </div>
+      </div>`);
+    }
+
   } else if (kind === 'quality' || kind === 'qualityCat') {
     const isCat = (kind === 'qualityCat');
-    const q = isCat ? QUALITIES_CATALOG[Number(ref)] : charState.qualities[Number(ref)];
-    if (!q) return;
+    const idx = Number(ref);
+    const q = isCat ? QUALITIES_CATALOG[idx] : charState.qualities[idx];
+    if (!q) { closeDetailPopup(); return; }
     const catRef = QUALITIES_CATALOG.find(x => x.name === q.name);
     const crb = SR5_RULES_REF.qualities[q.name] || null;
     const desc = (crb && crb.text) || q.desc || (catRef && catRef.desc) || 'No description available.';
@@ -5305,27 +5640,65 @@ function openDetailPopup(kind, ref) {
       }
     }
     if (q.name === 'Code of Honor' && SR5_RULES_REF.codeOfHonor) {
-      const cohLookup = ((q.target || '') + ' ' + (q.note || '')).toLowerCase().replace(/[‘’]/g, "'");
+      const cohLookup = ((q.target || '') + ' ' + (q.note || '')).toLowerCase().replace(/[\u2018\u2019]/g, "'");
       const cohKey = Object.keys(SR5_RULES_REF.codeOfHonor).find(k => cohLookup.includes(k));
       if (cohKey) {
         const coh = SR5_RULES_REF.codeOfHonor[cohKey];
         parts.push(`<div class="detail-desc-box" style="border-color:rgba(245,158,11,0.5);"><strong style="color:var(--amber);">${esc(coh.name)} (SR5 ${esc(coh.page)})</strong><div style="margin-top:4px;">${esc(coh.text)}</div></div>`);
       }
     }
-    if (q.note && q.note.trim()) {
-      parts.push(`<div class="kv-row"><span>Notes / Specifics</span><strong>${esc(q.note)}</strong></div>`);
+
+    if (!isCat) {
+      const qOpts = getQualityChoiceOptions(q.name);
+      const buyOffK = (Number(q.cost) || 0) * (Number(q.rating) || 1) * 2;
+      let choiceRow = '';
+      if (qOpts) {
+        if (q.name === 'Code of Honor') {
+          const isPreset = (q.target === "Assassin's Creed" || q.target === "Warrior's Code");
+          const selVal = isPreset ? q.target : 'Protected Group (Custom)';
+          const customVal = isPreset ? (q.customTarget || '') : (q.customTarget !== undefined ? q.customTarget : (q.target && q.target !== 'Protected Group (Custom)' ? q.target : ''));
+          choiceRow = `<div class="popup-edit-row"><span>Code Type</span>${renderChoiceSelect(qOpts, selVal, `setQualityTarget(${idx}, this.value)`)}</div>`
+            + (!isPreset ? `<div class="popup-edit-row"><span>Protected Group</span><input type="text" placeholder="Enter protected group..." style="flex:1;min-width:150px;" value="${esc(customVal)}" onchange="setQualityCustomTarget(${idx}, this.value, true)"></div>` : '');
+        } else {
+          choiceRow = `<div class="popup-edit-row"><span>Selection</span>${renderChoiceSelect(qOpts, q.target, `setQualityTarget(${idx}, this.value)`, q.name === 'Indomitable' ? ' Limit' : '')}</div>`;
+        }
+      }
+      parts.push(`<div class="popup-edit-sec">
+        <div class="popup-edit-hdr"><span>Manage Quality</span></div>
+        ${q.perLevel ? `<div class="popup-edit-row">
+          <span>Rating (1–${q.maxR || 6})</span>
+          <div class="stepper">
+            <button type="button" ${(q.rating || 1) <= 1 ? 'disabled' : ''} onclick="stepQuality(${idx},-1)">-</button>
+            <span class="num">${q.rating || 1}</span>
+            <button type="button" ${(q.rating || 1) >= (q.maxR || 6) ? 'disabled' : ''} onclick="stepQuality(${idx},1)">+</button>
+          </div>
+        </div>` : ''}
+        ${choiceRow}
+        <div class="popup-edit-row">
+          <span>Notes / Specifics</span>
+          <input type="text" placeholder="Allergen, prejudice, details..." style="flex:1;min-width:150px;" value="${esc(q.note || '')}" onchange="charState.qualities[${idx}].note=this.value; renderAll()">
+        </div>
+        <div class="popup-edit-actions">
+          ${isCareer && q.type === 'Negative' ? `<button type="button" class="amber sm" onclick="popupBuyOffQuality(${idx})">Buy Off (-${buyOffK} Karma)</button>` : ''}
+          <button type="button" class="danger sm" onclick="popupRemoveList('quality', ${idx})">Remove Quality</button>
+        </div>
+      </div>`);
     }
+
   } else if (kind === 'gear' || kind === 'gearCat') {
     const isCat = (kind === 'gearCat');
     const g = isCat ? getResolvedCatalogItem(Number(ref)) : charState.gear.find(x => String(x.id) === String(ref));
-    if (!g) return;
+    if (!g) { closeDetailPopup(); return; }
     const crb = lookupGearRulesRef(g);
     title = `${g.name}${g.target ? ` [${g.target}]` : ''}`;
     badges.push(`<span class="badge cyan">${esc(g.cat || 'Gear')}</span>`);
     if (g.sub && g.sub !== g.cat) badges.push(`<span class="badge muted">${esc(g.sub)}</span>`);
     if (crb && crb.page) badges.push(`<span class="badge muted">SR5 ${esc(crb.page)}</span>`);
     if (!isCat && g.cat === 'Armor' && g.equipped) badges.push(`<span class="badge emerald">Equipped</span>`);
-    if (!isCat && g.cat === 'Magical' && g.sub === 'Focus') badges.push(`<span class="badge ${g.bonded ? 'emerald' : 'muted'}">${g.bonded ? 'Bonded' : 'Unbonded'}</span>`);
+    if (!isCat && g.cat === 'Magical' && g.sub === 'Focus') {
+      badges.push(`<span class="badge ${g.bonded ? 'emerald' : 'muted'}">${g.bonded ? 'Bonded' : 'Unbonded'}</span>`);
+      if (g.bonded && g.active) badges.push(`<span class="badge violet">Active</span>`);
+    }
     const augGrade = isCat ? (g.cat === 'Augmentations' ? (uiFilters.augGrade || 'Standard') : '') : (g.grade || '');
     if (g.cat === 'Augmentations') badges.push(`<span class="badge amber">${esc(augGrade || 'Standard')}</span>`);
 
@@ -5409,19 +5782,63 @@ function openDetailPopup(kind, ref) {
       if (g.stats && (!crb || !crb.text)) {
         parts.push(`<div class="detail-desc-box">${esc(g.stats)}</div>`);
       }
-      if (!isCat && g.attachedTo) {
-        const parentW = charState.gear.find(w => String(w.id) === String(g.attachedTo));
-        if (parentW) {
-          parts.push(`<div class="kv-row"><span>${isAmmoItem(g) ? 'Loaded In' : 'Attached To'}</span><strong>${esc(parentW.name)}</strong></div>`);
-        }
-      }
     }
 
     if (crb && crb.text) {
       parts.push(`<div class="detail-desc-box">${esc(crb.text)}${crb.wireless ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border);font-size:12px;"><strong style="color:var(--cyan);">Wireless Bonus:</strong> ${esc(crb.wireless)}</div>` : ''}</div>`);
     }
-    if (!isCat && g.notes && g.notes.trim()) {
-      parts.push(`<div class="kv-row"><span>Notes</span><strong>${esc(g.notes)}</strong></div>`);
+
+    if (!isCat) {
+      const ownedWeapons = charState.gear.filter(isWeaponItem);
+      const isAmmo = isAmmoItem(g);
+      const isMod = isAttachableMod(g);
+      const focusOpts = getFocusChoiceOptions(g);
+      const bk = (Number(g.bindKarma) || 0) * qty;
+
+      let attachRow = '';
+      if (isMod || isAmmo) {
+        const targets = isAmmo ? ownedWeapons.filter(w => w.cat === 'Firearms') : ownedWeapons;
+        attachRow = `<div class="popup-edit-row">
+          <span>${isAmmo ? 'Loaded In Firearm' : 'Attached To Weapon'}</span>
+          ${targets.length === 0 ? `<span style="font-size:12px;color:var(--text-dim);">No ${isAmmo ? 'firearms' : 'weapons'} owned</span>` : `
+          <select style="flex:1;min-width:140px;" onchange="assignAttachment('${g.id}', this.value)">
+            <option value="">${isAmmo ? '-- Unloaded --' : '-- Unassigned --'}</option>
+            ${targets.map(w => `<option value="${w.id}" ${String(g.attachedTo) === String(w.id) ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}
+          </select>`}
+        </div>`;
+      }
+
+      parts.push(`<div class="popup-edit-sec">
+        <div class="popup-edit-hdr"><span>Manage Item</span><span class="mono" style="color:var(--emerald);">${totalVal}¥</span></div>
+        <div class="popup-edit-row">
+          <span>Quantity${isAmmo ? ' (Rounds)' : ''}</span>
+          <div class="stepper">
+            <button type="button" ${qty <= (isAmmo ? 0 : 1) ? 'disabled' : ''} onclick="stepGearQtyBy('${g.id}', ${isAmmo ? -10 : -1})">${isAmmo ? '-10' : '-'}</button>
+            <input type="number" min="${isAmmo ? 0 : 1}" style="width:64px;text-align:center;min-height:30px;padding:3px;" value="${qty}" onchange="setGearQty('${g.id}', this.value)">
+            <button type="button" onclick="stepGearQtyBy('${g.id}', ${isAmmo ? 10 : 1})">${isAmmo ? '+10' : '+'}</button>
+          </div>
+        </div>
+        ${g.cat === 'Armor' ? `<div class="popup-edit-row"><span>Armor Status</span><button type="button" class="${g.equipped ? 'success' : ''} sm" onclick="toggleEquipGear('${g.id}')">${g.equipped ? 'Equipped ✓' : 'Equip Armor'}</button></div>` : ''}
+        ${g.cat === 'Magical' && g.sub === 'Focus' ? `
+          <div class="popup-edit-row">
+            <span>Focus Bonding &amp; State</span>
+            <span style="display:inline-flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="${g.bonded ? 'success' : ''} sm" onclick="toggleBondFocus('${g.id}')">${g.bonded ? `Bonded (-${bk}K)` : `Bond (${bk}K)`}</button>
+              ${g.bonded ? `<button type="button" class="sustain-btn ${g.active ? 'active' : ''}" onclick="toggleFocusActive('${g.id}')">${g.active ? 'Active: ON' : 'Active: Off'}</button>` : ''}
+            </span>
+          </div>
+          ${focusOpts ? `<div class="popup-edit-row"><span>Spell Category</span>${renderChoiceSelect(focusOpts, g.target || getFocusCategory(g), `setGearTarget('${g.id}', this.value)`)}</div>` : ''}
+        ` : ''}
+        ${attachRow}
+        <div class="popup-edit-row">
+          <span>Notes</span>
+          <input type="text" placeholder="License details, location, mods..." style="flex:1;min-width:150px;" value="${esc(g.notes || '')}" onchange="setGearNotes('${g.id}', this.value); renderAll()">
+        </div>
+        <div class="popup-edit-actions">
+          ${isCareer ? `<button type="button" class="amber sm" onclick="popupSellGear('${g.id}')">Sell / Fence</button>` : `<button type="button" class="amber sm" onclick="popupRemoveGear('${g.id}', true)">Refund &amp; Remove</button>`}
+          <button type="button" class="danger sm" onclick="popupRemoveGear('${g.id}', false)">Remove (No Refund)</button>
+        </div>
+      </div>`);
     }
   } else {
     return;
@@ -5432,6 +5849,7 @@ function openDetailPopup(kind, ref) {
   bodyEl.innerHTML = parts.join('');
   document.getElementById('info-detail-modal').classList.add('open');
 }
+
 function openKarmaModal() {
   const k = calcKarmaSummary();
   const camp = getCampaign();
@@ -6432,23 +6850,12 @@ function renderMagicTab() {
   const drainAttr = charState.profile.tradition.includes('CHA') ? 'CHA' : 'LOG';
   const drainPool = getAttrTotal('WIL') + getAttrTotal(drainAttr);
 
-  const knownSpellsHtml = charState.spells.length === 0
-    ? `<tr><td colspan="6" class="center" style="color:var(--text-dim)">No spells selected yet.</td></tr>`
-    : charState.spells.map((s, idx) => `<tr>
-        <td><strong class="tap-item" title="Tap for spell details" onclick="openDetailPopup('spell', ${idx})">${esc(s.name)}</strong>${renderChoiceSelect(getSpellChoiceOptions(s.name), s.target, `setSpellTarget(${idx}, this.value)`)}</td>
-        <td><span class="badge violet">${s.cat}</span></td>
-        <td class="mono">${s.type} / ${s.range} / ${s.dur}</td>
-        <td class="mono">${s.drain}</td>
-        <td style="font-size:12px;color:var(--text-muted)">${esc(s.desc)}</td>
-        <td class="right" style="white-space:nowrap;">${renderReorderBtns('spells', idx, charState.spells.length)}<button class="danger sm" onclick="removeSpell(${idx})">Remove</button></td>
-      </tr>`).join('');
-
-    const catalogSpellsHtml = buildSpellCatalogRows();
+  const catalogSpellsHtml = buildSpellCatalogRows();
 
   const adeptSection = (mOpt.id === 'adept' || mOpt.id === 'mystic_adept') ? `
     <div class="card">
       <div class="card-header">
-        <span class="card-title">Adept Powers</span>
+        <span class="card-title">Add Adept Powers</span>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <span class="badge ${mc.ppSpent > mc.ppAvailable ? 'rose' : 'emerald'}">PP Spent: ${mc.ppSpent.toFixed(2)} / ${mc.ppAvailable.toFixed(2)}</span>
           ${mOpt.id === 'mystic_adept' ? `
@@ -6463,48 +6870,17 @@ function renderMagicTab() {
           ` : ''}
         </div>
       </div>
-      <div class="grid-2">
-        <div>
-          <h4 style="font-size:12px;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;">Selected Adept Powers</h4>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>Power</th><th class="center">Lvl</th><th class="center">PP</th><th class="right">Action</th></tr></thead>
-              <tbody>
-                ${charState.adeptPowers.length === 0 ? '<tr><td colspan="4" class="center" style="color:var(--text-dim)">None selected</td></tr>' :
-                  charState.adeptPowers.map((p, i) => `<tr>
-                    <td>
-                      <strong class="tap-item" title="Tap for power details" onclick="openDetailPopup('adept', ${i})">${esc(p.name)}</strong>
-                      ${renderChoiceSelect(getAdeptChoiceOptions(p.name), p.target, `setAdeptPowerTarget(${i}, this.value)`, p.name === 'Improved Potential' ? ' Limit' : '')}
-                      ${p.name === 'Attribute Boost' ? `<span class="badge cyan" style="margin-left:4px;">Roll: ${getEffectiveMagicOrRes('MAG') + (Number(p.level)||1)}d</span>` : ''}
-                      <div style="font-size:11px;color:var(--text-muted)">${esc(p.desc)}</div>
-                    </td>
-                    <td class="center mono">${p.level}</td>
-                    <td class="center mono">${(p.cost*p.level).toFixed(2)}</td>
-                    <td class="right" style="white-space:nowrap;">
-                      ${renderReorderBtns('adeptPowers', i, charState.adeptPowers.length)}
-                      ${p.perLevel ? `<button class="sm" onclick="stepAdeptPower(${i},1)">+</button>` : ''}
-                      <button class="danger sm" onclick="stepAdeptPower(${i},-1)">-</button>
-                    </td>
-                  </tr>`).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div>
-          <h4 style="font-size:12px;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;">Adept Powers Catalogue</h4>
-          <div class="table-wrap scroll-list" style="max-height:280px;">
-            <table>
-              <thead><tr><th>Power</th><th class="center">Cost</th><th class="right">Add</th></tr></thead>
-              <tbody>
-                ${ADEPT_POWERS.map((p, idx) => `<tr>
-                  <td><strong class="tap-item" title="Tap for power details" onclick="openDetailPopup('adeptCat', ${idx})">${esc(p.name)}</strong><div style="font-size:11px;color:var(--text-muted)">${esc(p.desc)}</div></td>
-                  <td class="center mono">${p.cost}${p.perLevel?'/lvl':''}</td>
-                  <td class="right"><button class="primary sm" onclick="addAdeptPower('${p.name.replace(/'/g,"\\'")}')">Add</button></td>
-                </tr>`).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
+      <div class="table-wrap scroll-list" style="max-height:320px;">
+        <table>
+          <thead><tr><th>Power</th><th class="center">Cost</th><th class="right">Add</th></tr></thead>
+          <tbody>
+            ${ADEPT_POWERS.map((p, idx) => `<tr>
+              <td><strong class="tap-item" title="Tap for power details" onclick="openDetailPopup('adeptCat', ${idx})">${esc(p.name)}</strong><div style="font-size:11px;color:var(--text-muted)">${esc(p.desc)}</div></td>
+              <td class="center mono">${p.cost}${p.perLevel?'/lvl':''}</td>
+              <td class="right"><button class="primary sm" onclick="addAdeptPower('${p.name.replace(/'/g,"\\'")}')">+ Add</button></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
       </div>
     </div>
   ` : '';
@@ -6512,37 +6888,23 @@ function renderMagicTab() {
   const technoSection = (mOpt.id === 'technomancer') ? `
     <div class="card">
       <div class="card-header">
-        <span class="card-title">Complex Forms (Technomancer)</span>
+        <span class="card-title">Add Complex Forms (Technomancer)</span>
         <div>
-          <span class="badge cyan">Free: ${mc.freeForms}</span>
+          <span class="badge cyan">Known: ${charState.complexForms.length} / ${mc.freeForms} Free</span>
           ${mc.extraForms>0 ? `<span class="badge rose">Extra (${mc.extraForms}): -${mc.formKarma} Karma</span>` : ''}
         </div>
       </div>
-      <div class="grid-2">
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Known Form</th><th>FV</th><th>Effect</th><th class="right">Del</th></tr></thead>
-            <tbody>
-              ${charState.complexForms.length===0 ? '<tr><td colspan="4" class="center" style="color:var(--text-dim)">None</td></tr>' :
-                charState.complexForms.map((f,i)=>`<tr>
-                  <td><strong class="tap-item" title="Tap for complex form details" onclick="openDetailPopup('complexForm', ${i})">${esc(f.name)}</strong>${renderChoiceSelect(getComplexFormChoiceOptions(f.name), f.choice, `setComplexFormChoice(${i}, this.value)`)}</td><td class="mono">${f.fv}</td><td style="font-size:12px">${esc(f.desc)}</td>
-                  <td class="right" style="white-space:nowrap;">${renderReorderBtns('complexForms', i, charState.complexForms.length)}<button class="danger sm" onclick="removeComplexForm(${i})">X</button></td>
-                </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>
-        <div class="table-wrap scroll-list" style="max-height:260px;">
-          <table>
-            <thead><tr><th>Catalogue</th><th>FV</th><th class="right">Add</th></tr></thead>
-            <tbody>
-              ${COMPLEX_FORMS.map((f, idx)=>`<tr>
-                <td><strong class="tap-item" title="Tap for complex form details" onclick="openDetailPopup('complexFormCat', ${idx})">${esc(f.name)}</strong><div style="font-size:11px;color:var(--text-muted)">${esc(f.desc)}</div></td>
-                <td class="mono">${f.fv}</td>
-                <td class="right"><button class="primary sm" onclick="addComplexForm('${f.name.replace(/'/g,"\\'")}')">Add</button></td>
-              </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>
+      <div class="table-wrap scroll-list" style="max-height:320px;">
+        <table>
+          <thead><tr><th>Complex Form</th><th>FV</th><th class="right">Add</th></tr></thead>
+          <tbody>
+            ${COMPLEX_FORMS.map((f, idx)=>`<tr>
+              <td><strong class="tap-item" title="Tap for complex form details" onclick="openDetailPopup('complexFormCat', ${idx})">${esc(f.name)}</strong><div style="font-size:11px;color:var(--text-muted)">${esc(f.desc)}</div></td>
+              <td class="mono">${f.fv}</td>
+              <td class="right"><button class="primary sm" onclick="addComplexForm('${f.name.replace(/'/g,"\\'")}')">+ Add</button></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
       </div>
     </div>
   ` : '';
@@ -6552,37 +6914,27 @@ function renderMagicTab() {
       <div class="card-header">
         <span class="card-title">Magic / Resonance Summary (${mOpt.label})</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <span class="badge violet">Spellcasting: ${spellPool} dice</span>
-          <span class="badge violet" title="Add Counterspelling skill rating dice to Spell Resistance tests (covers up to MAG targets)">Spell Defense: +${counterRating}d (max ${effMAG} targets)</span>
-          <span class="badge violet" title="Opposed Counterspelling + Magic [Astral] to dispel sustained spells/rituals">Dispelling: ${counterPool}d</span>
-          <span class="badge cyan">Drain Resist (WIL+${drainAttr}): ${drainPool} dice</span>
+          <span class="badge violet">Spellcasting: ${spellPool}d</span>
+          <span class="badge violet">Spell Defense: +${counterRating}d</span>
+          <span class="badge violet">Dispelling: ${counterPool}d</span>
+          <span class="badge cyan">Drain (WIL+${drainAttr}): ${drainPool}d</span>
         </div>
       </div>
-      ${mOpt.id === 'mundane' ? '<div class="banner-warn">Current Priority E is Mundane. Change Magic/Resonance Priority on Tab 1 to enable Awakened/Emerged abilities.</div>' : ''}${mOpt.id === 'aspected' && charState.priorityFreeGroup && charState.priorityFreeGroup !== 'Sorcery' ? `<div class="banner-warn">Aspected Magician (${esc(charState.priorityFreeGroup)}) cannot cast spells (SR5 p. 68).</div>` : ''}
+      <div class="banner-info" style="margin-bottom:0;">Tap any owned spell, adept power, or complex form on the <strong>Sheet</strong> to edit, sustain, activate, or remove it. Hold &amp; drag rows on the Sheet to reorder.</div>
+      ${mOpt.id === 'mundane' ? '<div class="banner-warn" style="margin-top:8px;margin-bottom:0;">Current Priority E is Mundane. Change Magic/Resonance Priority on Setup &amp; Priority to enable Awakened/Emerged abilities.</div>' : ''}${mOpt.id === 'aspected' && charState.priorityFreeGroup && charState.priorityFreeGroup !== 'Sorcery' ? `<div class="banner-warn" style="margin-top:8px;margin-bottom:0;">Aspected Magician (${esc(charState.priorityFreeGroup)}) cannot cast spells (SR5 p. 68).</div>` : ''}
     </div>
 
     ${adeptSection}
     ${technoSection}
 
+    ${mc.canCastSpells || mOpt.id === 'mundane' ? `
     <div class="card">
       <div class="card-header">
-        <span class="card-title">Known Spells</span>
+        <span class="card-title">Add Spells (${SPELL_CATALOG.length} Core Spells)</span>
         <div>
-          <span class="badge ${mc.extraSpells>0?'amber':'cyan'}">Spells: ${charState.spells.length} / ${mc.freeSpells} Free</span>
+          <span class="badge ${mc.extraSpells>0?'amber':'cyan'}">Known: ${charState.spells.length} / ${mc.freeSpells} Free</span>
           ${mc.extraSpells>0 ? `<span class="badge rose">Extra (${mc.extraSpells} × 5): -${mc.spellKarma} Karma</span>` : ''}
         </div>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Spell</th><th>Category</th><th>Type / Range / Dur</th><th>Drain</th><th>Effect</th><th class="right">Action</th></tr></thead>
-          <tbody>${knownSpellsHtml}</tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">Core Rulebook Spell Catalogue (${SPELL_CATALOG.length} Spells)</span>
       </div>
       <div class="filter-bar">
         <input type="search" placeholder="Search spells by name or effect..." value="${esc(uiFilters.spellSearch)}"
@@ -6599,7 +6951,7 @@ function renderMagicTab() {
           <tbody id="spells-catalog-tbody">${catalogSpellsHtml}</tbody>
         </table>
       </div>
-    </div>
+    </div>` : ''}
   `;
 }
 
@@ -6765,89 +7117,21 @@ function renderQualitiesTab() {
   document.getElementById('tab-qualities').innerHTML = `
     <div class="card">
       <div class="card-header">
-        <span class="card-title">Selected Qualities</span>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <span class="card-title">Add Qualities (${QUALITIES_CATALOG.length} Core Qualities)</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <span class="badge ${!isCareer && qc.posKarma>25?'rose':'cyan'}">Positive: -${qc.posKarma}${isCareer?'':' / 25 Max'}</span>
           <span class="badge ${!isCareer && qc.negKarma>25?'rose':'emerald'}">Negative: +${qc.negKarma}${isCareer?'':' / 25 Max'}</span>
           ${qc.boughtOffKarma > 0 ? `<span class="badge rose">Bought Off: -${qc.boughtOffKarma}</span>` : ''}
-        </div>
-      </div>
-      ${isCareer ? '<div class="banner-info"><strong>Career Mode Qualities:</strong> New Positive Qualities cost <strong>2× Karma</strong> (existing CharGen qualities keep 1×). Use <strong>Buy Off</strong> to remove a Negative Quality for 2× its listed Karma, or check <strong>GM Awarded</strong> below for 0-Karma story qualities.</div>' : ''}
-      ${!isCareer && (qc.posKarma>25 || qc.negKarma>25) ? '<div class="banner-warn">SR5 Core Rulebook caps Positive Qualities at 25 Karma and Negative Qualities at 25 Karma during character creation.</div>' : ''}
-      ${getQualityWarnings().map(w => `<div class="banner-warn">${esc(w)}</div>`).join('')}
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Quality</th><th>Type</th><th class="center">Rating</th><th class="center">Karma</th><th>Notes / Details</th><th class="right">Action</th></tr></thead>
-          <tbody>
-            ${charState.qualities.length===0 ? '<tr><td colspan="6" class="center" style="color:var(--text-dim)">No qualities selected.</td></tr>' :
-              charState.qualities.map((q, i) => {
-                const effK = getQualityEffectiveKarma(q);
-                const buyOffK = (Number(q.cost) || 0) * (Number(q.rating) || 1) * 2;
-                const originBadge = q.gmAwarded
-                  ? ' <span class="badge violet">GM Awarded</span>'
-                  : (q.inCareer ? ' <span class="badge amber">Career 2×</span>' : (q.chargenRating !== undefined && (q.rating||1) > q.chargenRating ? ' <span class="badge amber">Upgraded 2×</span>' : ''));
-                const karmaText = effK === 0 ? '0' : `${q.type==='Positive'?'-':'+'}${effK}`;
-                return `<tr>
-                  <td>
-                    <strong class="tap-item" title="Tap for quality details" onclick="openDetailPopup('quality', ${i})">${esc(q.name)}</strong>${originBadge}
-                    ${(() => {
-                      const opts = getQualityChoiceOptions(q.name);
-                      if (!opts) return '';
-                      if (q.name === 'Code of Honor') {
-                        const isPreset = (q.target === "Assassin's Creed" || q.target === "Warrior's Code");
-                        const selVal = isPreset ? q.target : 'Protected Group (Custom)';
-                        const customVal = isPreset ? (q.customTarget || '') : (q.customTarget !== undefined ? q.customTarget : (q.target && q.target !== 'Protected Group (Custom)' ? q.target : ''));
-                        return renderChoiceSelect(opts, selVal, `setQualityTarget(${i}, this.value)`) +
-                          (!isPreset ? `<input type="text" placeholder="Enter protected group..." style="margin-left:6px;margin-top:4px;padding:3px 7px;font-size:12px;width:180px;max-width:100%;" value="${esc(customVal)}" oninput="setQualityCustomTarget(${i}, this.value, false)" onchange="setQualityCustomTarget(${i}, this.value, true)">` : '');
-                      }
-                      return renderChoiceSelect(opts, q.target, `setQualityTarget(${i}, this.value)`, q.name === 'Indomitable' ? ' Limit' : '');
-                    })()}
-                    <div style="font-size:11px;color:var(--text-muted)">${esc(q.desc)}</div>
-                  </td>
-                  <td><span class="badge ${q.type==='Positive'?'cyan':'amber'}">${q.type}</span></td>
-                  <td class="center">
-                    ${q.perLevel ? `<div class="stepper"><button onclick="stepQuality(${i},-1)">-</button><span class="num">${q.rating}</span><button onclick="stepQuality(${i},1)">+</button></div>` : '—'}
-                  </td>
-                  <td class="center mono" style="font-weight:700; color:${effK===0?'var(--text-dim)':(q.type==='Positive'?'var(--rose)':'var(--emerald)')}">${karmaText}</td>
-                  <td><input type="text" placeholder="Specifics..." style="width:150px" value="${esc(q.note||'')}" onchange="charState.qualities[${i}].note=this.value; saveToLocal()"></td>
-                  <td class="right" style="white-space:nowrap;">
-                    ${renderReorderBtns('qualities', i, charState.qualities.length)}
-                    ${isCareer && q.type === 'Negative' ? `<button class="amber sm" title="Buy off Negative Quality in play for 2× Karma" onclick="buyOffQuality(${i})">Buy Off (-${buyOffK}K)</button>` : ''}
-                    <button class="danger sm" onclick="removeQuality(${i})">Remove</button>
-                  </td>
-                </tr>`;
-              }).join('')}
-          </tbody>
-        </table>
-      </div>
-      ${boughtOff.length > 0 ? `
-      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
-        <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;font-weight:700;margin-bottom:6px;">Bought-Off Negative Qualities</div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Quality</th><th class="center">Orig. Bonus</th><th class="center">Buy-Off Paid</th><th class="right">Action</th></tr></thead>
-            <tbody>
-              ${boughtOff.map((bo, bi) => `<tr>
-                <td><strong>${esc(bo.name)}</strong>${bo.note ? ` (${esc(bo.note)})` : ''}</td>
-                <td class="center mono" style="color:var(--emerald)">+${bo.origBonus||0}</td>
-                <td class="center mono" style="color:var(--rose)">-${bo.buyOffCost||0}</td>
-                <td class="right"><button class="sm" onclick="undoBuyOffQuality(${bi})">Undo</button></td>
-              </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>` : ''}
-    </div>
-
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">Core Rulebook Qualities Catalogue</span>
-        ${isCareer ? `
-          <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--violet);cursor:pointer;">
-            <input type="checkbox" ${uiFilters.gmAwardedQuality?'checked':''} onchange="uiFilters.gmAwardedQuality=this.checked; updateQualitiesTable()">
+          ${isCareer ? `<label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--violet);cursor:pointer;" title="Add a story/event quality at 0 Karma cost">
+            <input type="checkbox" ${uiFilters.gmAwardedQuality?'checked':''} onchange="uiFilters.gmAwardedQuality=this.checked; renderQualitiesTab()">
             GM Awarded (0 Karma)
           </label>` : ''}
+        </div>
       </div>
+      <div class="banner-info">Tap any quality on the <strong>Sheet</strong> to change its rating, target, notes, buy it off (Career 2×), or remove it. Hold &amp; drag qualities on the Sheet to reorder.</div>
+      ${isCareer ? '<div class="banner-info"><strong>Career Mode:</strong> New Positive Qualities cost <strong>2× Karma</strong>; Negative Qualities gained in play grant 0 Karma.</div>' : ''}
+      ${!isCareer && (qc.posKarma>25 || qc.negKarma>25) ? '<div class="banner-warn">SR5 Core Rulebook caps Positive Qualities at 25 Karma and Negative Qualities at 25 Karma during character creation.</div>' : ''}
+      ${getQualityWarnings().map(w => `<div class="banner-warn">${esc(w)}</div>`).join('')}
       <div class="filter-bar">
         <input type="search" placeholder="Search qualities..." value="${esc(uiFilters.qualitySearch)}"
           oninput="uiFilters.qualitySearch=this.value; updateQualitiesTable()">
@@ -6864,6 +7148,28 @@ function renderQualitiesTab() {
         </table>
       </div>
     </div>
+
+    ${boughtOff.length > 0 ? `
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Bought-Off Negative Qualities (${boughtOff.length})</span>
+        <span class="badge rose">Total Spent: -${qc.boughtOffKarma} Karma</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Quality</th><th class="center">Orig Bonus</th><th class="center">Buy-Off Paid</th><th>Date</th><th class="right">Undo</th></tr></thead>
+          <tbody>
+            ${boughtOff.map((bo, idx) => `<tr>
+              <td><strong>${esc(bo.name)}${bo.rating > 1 ? ' ' + bo.rating : ''}</strong></td>
+              <td class="mono center">+${bo.origBonus}</td>
+              <td class="mono center" style="color:var(--rose)">-${bo.buyOffCost}</td>
+              <td style="font-size:11px;color:var(--text-muted)">${esc(bo.date || '')}</td>
+              <td class="right"><button class="sm" onclick="undoBuyOffQuality(${idx})">Restore</button></td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>` : ''}
   `;
 }
 
@@ -7903,23 +8209,16 @@ function renderGearTab() {
   document.getElementById('tab-gear').innerHTML = `
     <div class="card">
       <div class="card-header">
-        <span class="card-title">Owned Inventory &amp; Equipment (${charState.gear.length} items)</span>
-        <span class="badge emerald">Balance: ${fmtNuyenBal(calcNuyenBalance().balance)}¥</span>
-      </div>
-      <div class="banner-info">
-        Add <strong>Notes</strong> to any item (e.g., list what Fake Licenses cover), or use the <strong>Equip / Attach</strong> column on Weapon Mods and Ammunition to assign them to a weapon and automatically update its stats.
-      </div>
-      ${groupedInvHtml}
-    </div>
-
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">Core Rulebook Gear Catalogue</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="card-title">Add Gear (${GEAR_CATALOG.length} Core Items)</span>
+          <span class="badge emerald">Balance: ${fmtNuyenBal(calcNuyenBalance().balance)}¥</span>
+        </div>
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--emerald);cursor:pointer;">
           <input type="checkbox" ${uiFilters.deductOnAdd?'checked':''} onchange="uiFilters.deductOnAdd=this.checked">
           Auto-deduct price from Nuyen Ledger when adding gear
         </label>
       </div>
+      <div class="banner-info">Tap any owned weapon, armor, focus, or gear item on the <strong>Sheet</strong> to change quantity, equip, bond, attach, sell, or remove it. Hold &amp; drag items on the Sheet to reorder.</div>
       <div class="chip-strip">
         ${cats.map(c => `<button class="${uiFilters.gearCat===c?'primary':''} sm" onclick="uiFilters.gearCat='${c}'; withPreservedScroll(['tab-gear'], () => renderGearTab())">${c}</button>`).join('')}
         <button class="${uiFilters.gearCat==='All'?'primary':''} sm" onclick="uiFilters.gearCat='All'; withPreservedScroll(['tab-gear'], () => renderGearTab())">All</button>
@@ -8393,38 +8692,16 @@ function renderContactsTab() {
   const cc = calcContactCosts();
   const chaMult = charState.campaignLevel === 'prime' ? 6 : 3;
 
-  const rows = charState.contacts.length === 0
-    ? '<tr><td colspan="6" class="center" style="color:var(--text-dim)">No contacts added yet. Use the form above to add Fixers, Street Docs, Talismongers, etc.</td></tr>'
-    : charState.contacts.map((c, i) => `<tr>
-        <td><input type="text" style="width:100%;min-width:110px" value="${esc(c.name)}" onchange="updateContactField(${i},'name',this.value)"></td>
-        <td><input type="text" style="width:100%;min-width:110px" placeholder="Fixer, Street Doc..." value="${esc(c.role||'')}" onchange="updateContactField(${i},'role',this.value)"></td>
-        <td class="center">
-          <div class="stepper">
-            <button onclick="stepContact(${i},'conn',-1)">-</button>
-            <span class="num">${c.conn}</span>
-            <button onclick="stepContact(${i},'conn',1)">+</button>
-          </div>
-        </td>
-        <td class="center">
-          <div class="stepper">
-            <button onclick="stepContact(${i},'loy',-1)">-</button>
-            <span class="num">${c.loy}</span>
-            <button onclick="stepContact(${i},'loy',1)">+</button>
-          </div>
-        </td>
-        <td><input type="text" style="width:100%;min-width:140px" placeholder="Location, favors, notes..." value="${esc(c.notes||'')}" onchange="updateContactField(${i},'notes',this.value)"></td>
-        <td class="right" style="white-space:nowrap;">${renderReorderBtns('contacts', i, charState.contacts.length)}<button class="danger sm" onclick="removeContact(${i})">Remove</button></td>
-      </tr>`).join('');
-
   document.getElementById('tab-contacts').innerHTML = `
     <div class="card">
       <div class="card-header">
-        <span class="card-title">Contacts Budget &amp; Karma Overflow</span>
+        <span class="card-title">Add Contact</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <span class="badge ${cc.totalPoints>cc.freePoints?'amber':'cyan'}">Free Pts (CHA × ${chaMult}): ${Math.min(cc.totalPoints, cc.freePoints)} / ${cc.freePoints} (Used: ${cc.totalPoints})</span>
           ${cc.karmaSpent > 0 ? `<span class="badge rose">Overflow: -${cc.karmaSpent} Karma</span>` : ''}
         </div>
       </div>
+      <div class="banner-info">Tap any existing contact on the <strong>Sheet</strong> to edit Connection, Loyalty, Notes, or remove them. Hold &amp; drag contacts on the Sheet to reorder.</div>
       ${cc.karmaSpent > 0 ? `<div class="banner-warn">Contact points exceed your free CHA × ${chaMult} allowance by ${cc.karmaSpent}. <strong>-${cc.karmaSpent} Karma</strong> is deducted automatically from Total Karma.</div>` : ''}
       <div class="form-row">
         <div class="field"><label>Name</label><input type="text" id="ct-name" placeholder="e.g., James"></div>
@@ -8433,19 +8710,6 @@ function renderContactsTab() {
         <div class="field" style="flex:0 0 85px"><label>Loy (1–6)</label><input type="number" id="ct-loy" min="1" max="6" value="1"></div>
         <div class="field" style="flex:1;min-width:160px"><label>Notes</label><input type="text" id="ct-notes" placeholder="Turf, specialty, favors..."></div>
         <button class="primary" onclick="addContact()">+ Add Contact</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">Contact Roster (${charState.contacts.length})</span>
-        <span style="font-size:12px;color:var(--text-muted)">Cost per contact = Connection + Loyalty</span>
-      </div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Name</th><th>Role</th><th class="center">Connection</th><th class="center">Loyalty</th><th>Notes</th><th class="right">Action</th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
       </div>
     </div>
   `;
@@ -8725,7 +8989,7 @@ function renderFullSheetTab() {
           <tbody>
             ${ownedSkills.length===0 ? '<tr><td colspan="4" class="center" style="color:var(--text-dim)">No active skills ranked.</td></tr>' :
               ownedSkills.map(s => `<tr>
-                <td><strong>${s.name}</strong></td>
+                <td><strong class="tap-item" title="Tap for skill breakdown &amp; edit" onclick="openDetailPopup('skill', '${s.name.replace(/'/g,"\\'")}')">${s.name}</strong></td>
                 <td class="center mono">${s.rating}</td>
                 <td class="center mono" style="color:var(--emerald);font-weight:700">${s.poolText}</td>
                 <td style="font-size:11px;color:var(--text-muted)">${s.spec ? 'Spec: '+esc(s.spec) : s.source}${s.name === 'Counterspelling' ? ` • Spell Def: +${s.rating}d (${d.effMAG} targets) / Dispel: ${s.poolText}` : ''}</td>
@@ -8738,16 +9002,16 @@ function renderFullSheetTab() {
         <div class="card-header">
           <span class="card-title">Qualities &amp; Knowledge</span>
           <div class="no-print" style="display:flex;gap:4px;">
-            <button class="sm" onclick="openEditDrawer('qualities')">Qualities</button>
-            <button class="sm" onclick="openEditDrawer('skills')">Knowledge</button>
+            <button class="sm" onclick="openEditDrawer('qualities')">+ Add Quality</button>
+            <button class="sm" onclick="openEditDrawer('skills')">Edit Knowledge</button>
           </div>
         </div>
         <h4 style="font-size:11px;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px;">Qualities</h4>
         <table style="margin-bottom:12px;">
           <tbody>
             ${charState.qualities.length===0 ? '<tr><td style="color:var(--text-dim)">None</td></tr>' :
-              charState.qualities.map((q, qIdx) => `<tr>
-                <td><strong class="tap-item" title="Tap for details" onclick="openDetailPopup('quality', ${qIdx})">${esc(q.name)}${q.perLevel?' '+q.rating:''}${getQualityTargetDisplay(q)?` [${esc(getQualityTargetDisplay(q))}]`:''}</strong>${q.note?` (${esc(q.note)})`:''}</td>
+              charState.qualities.map((q, qIdx) => `<tr class="drag-item" data-drag-list="qualities" data-drag-key="${qIdx}">
+                <td><strong class="tap-item" title="Tap for details &amp; edit" onclick="openDetailPopup('quality', ${qIdx})">${esc(q.name)}${q.perLevel?' '+q.rating:''}${getQualityTargetDisplay(q)?` [${esc(getQualityTargetDisplay(q))}]`:''}</strong>${q.note?` (${esc(q.note)})`:''}</td>
                 <td class="mono right">${(() => { const ek = getQualityEffectiveKarma(q); return ek === 0 ? '0' : (q.type==='Positive'?'-':'+') + ek; })()}</td>
               </tr>`).join('')}
           </tbody>
@@ -8755,8 +9019,8 @@ function renderFullSheetTab() {
         <h4 style="font-size:11px;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px;">Knowledge &amp; Languages</h4>
         <table>
           <tbody>
-            ${charState.knowledgeSkills.map(ks => `<tr>
-              <td>${esc(ks.name)} <span style="font-size:11px;color:var(--text-dim)">(${ks.cat})</span></td>
+            ${charState.knowledgeSkills.map((ks, kIdx) => `<tr class="drag-item" data-drag-list="knowledgeSkills" data-drag-key="${kIdx}">
+              <td><strong class="tap-item" title="Tap to edit knowledge skill" onclick="openDetailPopup('knowledge', ${kIdx})">${esc(ks.name)}</strong> <span style="font-size:11px;color:var(--text-dim)">(${ks.cat})</span></td>
               <td class="mono right">${ks.native ? 'Native' : `R${ks.rating} (${ks.rating+getAttrTotal(ks.attr)}${ks.spec?`/${ks.rating+getAttrTotal(ks.attr)+2}`:''}d)${ks.spec?` [${esc(ks.spec)}]`:''}`}</td>
             </tr>`).join('')}
           </tbody>
@@ -8768,7 +9032,7 @@ function renderFullSheetTab() {
     <div class="card sheet-sec ${breakWeapons}" id="sheet-sec-weapons">
       <div class="card-header">
         <span class="card-title">Weapons &amp; Attack Dice Pools</span>
-        <button class="sm no-print" onclick="openEditDrawer('gear', 'Firearms')">Edit Weapons &amp; Ammo</button>
+        <button class="sm no-print" onclick="openEditDrawer('gear', 'Firearms')">+ Add Weapon / Ammo</button>
       </div>
       ${(() => {
         const weaponRowsData = weapons.map(w => {
@@ -8797,7 +9061,7 @@ function renderFullSheetTab() {
         const cardsHtml = `
           <div class="weapon-cards-grid ${weaponRowsData.length === 1 ? 'single-col' : ''}">
             ${weaponRowsData.map(({ w, ws, modeLabel, modeInfo, ammoBadge, ammoSwapHtml, modPillsHtml }) => `
-              <div class="weapon-card">
+              <div class="weapon-card drag-item" data-drag-list="gear" data-drag-group="Weapons" data-drag-key="${w.id}">
                 <div class="wc-hdr">
                   <div class="wc-title"><span class="tap-item" title="Tap for weapon details" onclick="openDetailPopup('gear', '${w.id}')">${esc(w.name)}</span><span class="wc-skill">(${esc(ws.skill)})</span></div>
                   <div class="wc-pool" title="Attack Dice Pool">${esc(ws.poolText)}${/^\d+$/.test(ws.poolText) ? 'd' : ''}</div>
@@ -8849,7 +9113,7 @@ function renderFullSheetTab() {
             <span class="card-title">Spellbook (${charState.spells.length})</span>
             <span class="badge violet" style="margin-left:6px;">Cast: ${getSkillDicePool('Spellcasting', useWound, true).pool}d | Drain: ${drainPool}d${getEffectiveSkillRating('Counterspelling').rating > 0 ? ` | Def: +${getEffectiveSkillRating('Counterspelling').rating}d` : ''}</span>
           </div>
-          <button class="sm no-print" onclick="openEditDrawer('magic')">Edit Magic</button>
+          <button class="sm no-print" onclick="openEditDrawer('magic')">+ Add Magic</button>
         </div>
         ${(() => {
           const foci = getActiveFociInfo();
@@ -8891,8 +9155,8 @@ function renderFullSheetTab() {
                         ? `<span class="sustain-grp no-print"><button type="button" class="sustain-btn active" title="Edit Force / Hits" onclick="openSustainModal('${s.name.replace(/'/g,"\\'")}')">F${sustEntry.force}${sustEntry.hits>0?'/'+sustEntry.hits+'h':''}</button><button type="button" class="sustain-btn" title="Drop sustained spell" onclick="dropSustainedSpell('${s.name.replace(/'/g,"\\'")}')">×</button></span><span class="print-only">Sustained <span class="print-tick"></span></span>`
                         : `<button type="button" class="sustain-btn no-print" onclick="openSustainModal('${s.name.replace(/'/g,"\\'")}')">Sustain</button><span class="print-only">Sustained <span class="print-tick"></span></span>`)
                     : (s.dur === 'I' ? 'Instant' : (s.dur === 'P' ? 'Perm' : esc(s.dur || '—')));
-                  return `<tr>
-                    <td><strong class="tap-item" title="Tap for spell description" onclick="openDetailPopup('spell', ${sIdx})">${esc(s.name)}${s.target ? ` [${esc(s.target)}]` : ''}</strong>${statusBadge}</td>
+                  return `<tr class="drag-item" data-drag-list="spells" data-drag-key="${sIdx}">
+                    <td><strong class="tap-item" title="Tap for spell details &amp; edit" onclick="openDetailPopup('spell', ${sIdx})">${esc(s.name)}${s.target ? ` [${esc(s.target)}]` : ''}</strong>${statusBadge}</td>
                     <td class="mono center" style="font-weight:700;color:${hasBonus?'var(--emerald)':'var(--text)'};" title="${esc(poolTitle)}">${spPool.pool > 0 ? spPool.pool + 'd' : '—'}</td>
                     <td class="mono center">${esc(s.type || '—')}</td>
                     <td class="mono center" style="white-space:nowrap;">${esc(s.range || '—')}</td>
@@ -8912,7 +9176,7 @@ function renderFullSheetTab() {
       <div class="card">
         <div class="card-header">
           <span class="card-title">Adept Powers</span>
-          <button class="sm no-print" onclick="openEditDrawer('magic')">Edit Powers</button>
+          <button class="sm no-print" onclick="openEditDrawer('magic')">+ Add Power</button>
         </div>
         ${activeAdept.count > 0 ? `<div class="banner-info" style="margin-bottom:8px;">Active: <strong>${activeAdept.entries.map(e => esc(e.summaryText)).join('</strong> • <strong>')}</strong></div>` : ''}
         <div class="table-wrap">
@@ -8938,8 +9202,8 @@ function renderFullSheetTab() {
                       actionCell = `<td class="center no-print" style="color:var(--text-dim)">—</td>`;
                     }
                   }
-                  return `<tr>
-                    <td><strong class="tap-item" title="Tap for power details" onclick="openDetailPopup('adept', ${pIdx})">${esc(p.name)}${p.perLevel?' '+p.level:''}${p.target?` [${esc(p.target)}]`:''}</strong>${badgeHtml}</td>
+                  return `<tr class="drag-item" data-drag-list="adeptPowers" data-drag-key="${pIdx}">
+                    <td><strong class="tap-item" title="Tap for power details &amp; edit" onclick="openDetailPopup('adept', ${pIdx})">${esc(p.name)}${p.perLevel?' '+p.level:''}${p.target?` [${esc(p.target)}]`:''}</strong>${badgeHtml}</td>
                     <td class="center mono">${(p.cost*p.level).toFixed(2)}</td>
                     <td style="font-size:11px">${p.name === 'Attribute Boost' ? `<strong>Roll ${d.effMAG + (Number(p.level)||1)}d</strong> (MAG+Lvl) • ` : ''}${esc(p.desc)}</td>
                     ${actionCell}
@@ -8958,13 +9222,13 @@ function renderFullSheetTab() {
             <span class="card-title">Complex Forms (${charState.complexForms.length})</span>
             <span class="badge violet" style="margin-left:6px;">Thread: ${getSkillDicePool('Software', useWound, true).pool}d | Fade: ${getAttrTotal('WIL') + d.effRES}d</span>
           </div>
-          <button class="sm no-print" onclick="openEditDrawer('magic')">Edit Forms</button>
+          <button class="sm no-print" onclick="openEditDrawer('magic')">+ Add Form</button>
         </div>
         <table>
           <thead><tr><th>Complex Form</th><th>Tgt/Dur</th><th>FV</th><th>Effect</th></tr></thead>
           <tbody>
             ${charState.complexForms.length === 0 ? '<tr><td colspan="4" class="center" style="color:var(--text-dim)">No complex forms selected.</td></tr>' :
-              charState.complexForms.map((f, fIdx) => `<tr><td><strong class="tap-item" title="Tap for complex form details" onclick="openDetailPopup('complexForm', ${fIdx})">${esc(f.name)}${f.choice ? ` [${esc(f.choice)}]` : ''}</strong></td><td class="mono">${f.target}/${f.dur}</td><td class="mono">${f.fv}</td><td style="font-size:11px">${esc(f.desc)}</td></tr>`).join('')}
+              charState.complexForms.map((f, fIdx) => `<tr class="drag-item" data-drag-list="complexForms" data-drag-key="${fIdx}"><td><strong class="tap-item" title="Tap for complex form details &amp; edit" onclick="openDetailPopup('complexForm', ${fIdx})">${esc(f.name)}${f.choice ? ` [${esc(f.choice)}]` : ''}</strong></td><td class="mono">${f.target}/${f.dur}</td><td class="mono">${f.fv}</td><td style="font-size:11px">${esc(f.desc)}</td></tr>`).join('')}
           </tbody>
         </table>
       </div>` : ''}
@@ -9075,7 +9339,7 @@ function renderFullSheetTab() {
     <div class="card sheet-sec ${breakGear}" id="sheet-sec-gear">
       <div class="card-header">
         <span class="card-title">Armor, Gear &amp; Augmentations</span>
-        <button class="sm no-print" onclick="openEditDrawer('gear')">Edit Gear</button>
+        <button class="sm no-print" onclick="openEditDrawer('gear')">+ Add Gear</button>
       </div>
       <div class="table-wrap">
         <table>
@@ -9111,8 +9375,8 @@ function renderFullSheetTab() {
                       ? `<span class="badge amber" style="margin-right:4px;">Loaded: ${esc(parentW.name)}</span>`
                       : `<span class="badge violet" style="margin-right:4px;">On: ${esc(parentW.name)}</span>`;
                   }
-                  return `<tr>
-                    <td><strong class="tap-item" title="Tap for item details" onclick="openDetailPopup('gear', '${g.id}')">${esc(g.name)}${g.target ? ` [${esc(g.target)}]` : ''}</strong></td>
+                  return `<tr class="drag-item" data-drag-list="gear" data-drag-group="${esc(grp)}" data-drag-key="${g.id}">
+                    <td><strong class="tap-item" title="Tap for item details &amp; edit" onclick="openDetailPopup('gear', '${g.id}')">${esc(g.name)}${g.target ? ` [${esc(g.target)}]` : ''}</strong></td>
                     <td><span class="badge muted">${esc(g.sub || g.cat)}</span></td>
                     <td class="center mono">${getGearQty(g)}${isConsumableGear(g) ? renderConsumableBoxes(getGearQty(g)) : ''}</td>
                     <td style="font-size:12px;color:var(--text-muted)">${detailsHtml}</td>
@@ -9135,15 +9399,15 @@ function renderFullSheetTab() {
             <span class="card-title">Contacts</span>
             <span class="badge cyan" style="margin-left:6px;">Pts: ${cc.totalPoints}/${cc.freePoints}${cc.karmaSpent>0?` (-${cc.karmaSpent} Karma)`:''}</span>
           </div>
-          <button class="sm no-print" onclick="openEditDrawer('contacts')">Edit Contacts</button>
+          <button class="sm no-print" onclick="openEditDrawer('contacts')">+ Add Contact</button>
         </div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Name</th><th>Role</th><th class="center">Conn</th><th class="center">Loy</th><th>Notes</th></tr></thead>
             <tbody>
               ${charState.contacts.length===0 ? '<tr><td colspan="5" class="center" style="color:var(--text-dim)">No contacts added.</td></tr>' :
-                charState.contacts.map(c => `<tr>
-                  <td><strong>${esc(c.name)}</strong></td>
+                charState.contacts.map((c, cIdx) => `<tr class="drag-item" data-drag-list="contacts" data-drag-key="${cIdx}">
+                  <td><strong class="tap-item" title="Tap to edit contact" onclick="openDetailPopup('contact', ${cIdx})">${esc(c.name)}</strong></td>
                   <td>${esc(c.role || '—')}</td>
                   <td class="center mono">${c.conn}</td>
                   <td class="center mono">${c.loy}</td>
@@ -9158,13 +9422,13 @@ function renderFullSheetTab() {
       <div class="card">
         <div class="card-header">
           <span class="card-title">Vehicles &amp; Drones</span>
-          <button class="sm no-print" onclick="openEditDrawer('gear', 'Vehicles')">Edit Vehicles</button>
+          <button class="sm no-print" onclick="openEditDrawer('gear', 'Vehicles')">+ Add Vehicle</button>
         </div>
         <div class="table-wrap">
           <table>
             <thead><tr><th>Vehicle</th><th>Hndl</th><th>Spd</th><th>Acc</th><th>Bod</th><th>Arm</th><th>Pilot</th><th>Sens</th></tr></thead>
-            <tbody>${vehicles.map(v=>`<tr>
-              <td><strong class="tap-item" title="Tap for vehicle details" onclick="openDetailPopup('gear', '${v.id}')">${esc(v.name)}</strong>${v.notes ? `<div style="font-size:11px;color:var(--text-muted)">${esc(v.notes)}</div>` : ''}</td>
+            <tbody>${vehicles.map(v=>`<tr class="drag-item" data-drag-list="gear" data-drag-group="Vehicles" data-drag-key="${v.id}">
+              <td><strong class="tap-item" title="Tap for vehicle details &amp; edit" onclick="openDetailPopup('gear', '${v.id}')">${esc(v.name)}</strong>${v.notes ? `<div style="font-size:11px;color:var(--text-muted)">${esc(v.notes)}</div>` : ''}</td>
               <td class="mono">${v.handl}</td><td class="mono">${v.spd}</td><td class="mono">${v.acc||'—'}</td>
               <td class="mono">${v.bod}</td><td class="mono">${v.arm}</td><td class="mono">${v.pilot||'—'}</td><td class="mono">${v.sens||'—'}</td>
             </tr>`).join('')}</tbody>
@@ -9473,6 +9737,160 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {});
   });
 }
+
+/* ============================================================================
+   HOLD-AND-DRAG SHEET REORDERING (Mobile Touch & Desktop Mouse)
+   ============================================================================ */
+let _sheetDrag = null;
+let _suppressSheetClickUntil = 0;
+
+function reorderSheetItems(listKey, fromKey, toKey, placeAfter) {
+  if (fromKey === toKey) return false;
+  if (listKey === 'gear') {
+    const fromIdx = charState.gear.findIndex(g => String(g.id) === String(fromKey));
+    const toIdx = charState.gear.findIndex(g => String(g.id) === String(toKey));
+    if (fromIdx < 0 || toIdx < 0) return false;
+    const [item] = charState.gear.splice(fromIdx, 1);
+    let insertAt = charState.gear.findIndex(g => String(g.id) === String(toKey));
+    if (insertAt < 0) { charState.gear.push(item); return true; }
+    if (placeAfter) insertAt += 1;
+    charState.gear.splice(insertAt, 0, item);
+    return true;
+  } else {
+    const arr = charState[listKey];
+    if (!Array.isArray(arr)) return false;
+    const fromIdx = parseInt(fromKey, 10);
+    const toIdx = parseInt(toKey, 10);
+    if (isNaN(fromIdx) || isNaN(toIdx) || fromIdx < 0 || toIdx < 0 || fromIdx >= arr.length || toIdx >= arr.length) return false;
+    const [item] = arr.splice(fromIdx, 1);
+    let insertAt = toIdx;
+    if (fromIdx < toIdx) insertAt -= 1;
+    if (placeAfter) insertAt += 1;
+    arr.splice(insertAt, 0, item);
+    return true;
+  }
+}
+
+function clearSheetDragClasses() {
+  document.querySelectorAll('.drag-item.drag-holding, .drag-item.drag-active, .drag-item.drag-over-top, .drag-item.drag-over-bottom')
+    .forEach(el => el.classList.remove('drag-holding', 'drag-active', 'drag-over-top', 'drag-over-bottom'));
+  document.body.classList.remove('sheet-dragging');
+}
+
+function cancelSheetDrag() {
+  if (_sheetDrag && _sheetDrag.timer) clearTimeout(_sheetDrag.timer);
+  _sheetDrag = null;
+  clearSheetDragClasses();
+}
+
+(function initSheetHoldDrag() {
+  const sheetRoot = document.getElementById('tab-sheet');
+  if (!sheetRoot) return;
+
+  sheetRoot.addEventListener('click', (e) => {
+    if (Date.now() < _suppressSheetClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
+  sheetRoot.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (e.target.closest('button, input, select, textarea, a, label')) return;
+    const item = e.target.closest('.drag-item[data-drag-list]');
+    if (!item) return;
+
+    cancelSheetDrag();
+    const listKey = item.dataset.dragList;
+    const groupKey = item.dataset.dragGroup || '';
+    const itemKey = item.dataset.dragKey;
+
+    item.classList.add('drag-holding');
+    _sheetDrag = {
+      pointerId: e.pointerId,
+      item,
+      listKey,
+      groupKey,
+      itemKey,
+      startX: e.clientX,
+      startY: e.clientY,
+      active: false,
+      targetItem: null,
+      placeAfter: false,
+      timer: setTimeout(() => {
+        if (!_sheetDrag || _sheetDrag.item !== item) return;
+        _sheetDrag.active = true;
+        item.classList.remove('drag-holding');
+        item.classList.add('drag-active');
+        document.body.classList.add('sheet-dragging');
+        if (navigator.vibrate) { try { navigator.vibrate(20); } catch(_) {} }
+      }, 340)
+    };
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!_sheetDrag || e.pointerId !== _sheetDrag.pointerId) return;
+    if (!_sheetDrag.active) {
+      if (Math.hypot(e.clientX - _sheetDrag.startX, e.clientY - _sheetDrag.startY) > 10) {
+        cancelSheetDrag();
+      }
+      return;
+    }
+    e.preventDefault();
+
+    const siblings = Array.from(sheetRoot.querySelectorAll(`.drag-item[data-drag-list="${_sheetDrag.listKey}"]`))
+      .filter(el => (el.dataset.dragGroup || '') === _sheetDrag.groupKey);
+
+    siblings.forEach(el => el.classList.remove('drag-over-top', 'drag-over-bottom'));
+    let best = null;
+    let bestDist = Infinity;
+    let placeAfter = false;
+    siblings.forEach(el => {
+      if (el === _sheetDrag.item) return;
+      const r = el.getBoundingClientRect();
+      const midY = r.top + r.height / 2;
+      const dist = Math.abs(e.clientY - midY);
+      if (e.clientY >= r.top - 12 && e.clientY <= r.bottom + 12 && dist < bestDist) {
+        bestDist = dist;
+        best = el;
+        placeAfter = e.clientY > midY;
+      }
+    });
+
+    if (best) {
+      best.classList.add(placeAfter ? 'drag-over-bottom' : 'drag-over-top');
+      _sheetDrag.targetItem = best;
+      _sheetDrag.placeAfter = placeAfter;
+    } else {
+      _sheetDrag.targetItem = null;
+    }
+  }, { passive: false });
+
+  window.addEventListener('pointerup', (e) => {
+    if (!_sheetDrag || e.pointerId !== _sheetDrag.pointerId) return;
+    const st = _sheetDrag;
+    if (st.timer) clearTimeout(st.timer);
+    if (st.active) {
+      _suppressSheetClickUntil = Date.now() + 300;
+      const target = st.targetItem;
+      const placeAfter = st.placeAfter;
+      const listKey = st.listKey;
+      const fromKey = st.itemKey;
+      cancelSheetDrag();
+      if (target && target.dataset.dragKey !== fromKey) {
+        if (reorderSheetItems(listKey, fromKey, target.dataset.dragKey, placeAfter)) {
+          renderAll();
+          showToast('Order updated');
+        }
+      }
+    } else {
+      cancelSheetDrag();
+    }
+  });
+
+  window.addEventListener('pointercancel', cancelSheetDrag);
+})();
+
 </script>
 </body>
 </html>
