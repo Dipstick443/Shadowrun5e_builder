@@ -1620,7 +1620,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v25</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v26</div>
       </div>
     </div>
   </div>
@@ -2023,7 +2023,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v25';
+const APP_VERSION = 'v26';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -3716,7 +3716,8 @@ function calcDerivedStats() {
 
   const defense = REA + INT + combatSenseLvl + sustEff.defense + (Number(charState.bonusDefense) || 0);
   const fullDefense = defense + WIL;
-  const soak = BOD + totalArmor + autoB.augSoak + (hasToughness ? 1 : 0) + (Number(charState.bonusSoak) || 0);
+  const mentorB = getMentorSpiritBonuses();
+  const soak = BOD + totalArmor + autoB.augSoak + (hasToughness ? 1 : 0) + mentorB.soakBonus + (Number(charState.bonusSoak) || 0);
 
   // Technomancer Living Persona & Matrix VR Initiative
   const mOpt = getMagicOption();
@@ -3785,6 +3786,174 @@ function getEffectiveSkillRating(skillName) {
   return { rating, spec, source, base: b.base, prioSkillR: b.prioSkillR, groupR: b.groupR, groupName: b.groupName };
 }
 
+function getFocusForce(g) {
+  if (!g) return 1;
+  if (Number(g.rating) > 0) return Number(g.rating);
+  const m = String(g.name || '').match(/Force\s*(\d+)/i);
+  return m ? parseInt(m[1], 10) : 1;
+}
+
+function getFocusKind(g) {
+  const n = String((g && g.name) || '').toLowerCase();
+  if (n.includes('power focus')) return 'power';
+  if (n.includes('spellcasting focus')) return 'spellcasting';
+  if (n.includes('sustaining focus')) return 'sustaining';
+  if (n.includes('weapon focus')) return 'weapon';
+  return 'other';
+}
+
+function getFocusCategory(g) {
+  if (!g) return '';
+  if (g.target) return g.target;
+  const txt = ((g.name || '') + ' ' + (g.notes || '') + ' ' + (g.stats || '')).toLowerCase();
+  if (txt.includes('health') || txt.includes('healing')) return 'Health';
+  if (txt.includes('combat')) return 'Combat';
+  if (txt.includes('detection')) return 'Detection';
+  if (txt.includes('illusion')) return 'Illusion';
+  if (txt.includes('manipulation')) return 'Manipulation';
+  return '';
+}
+
+function getActiveFociInfo() {
+  const effMAG = getEffectiveMagicOrRes('MAG');
+  const bonded = [];
+  const active = [];
+  let totalActiveForce = 0;
+  let powerForce = 0;
+  let weaponForce = 0;
+  const spellCatForce = {};
+
+  charState.gear.forEach(g => {
+    if (g.cat !== 'Magical' || g.sub !== 'Focus' || !g.bonded) return;
+    const force = getFocusForce(g);
+    const kind = getFocusKind(g);
+    const cat = getFocusCategory(g);
+    const qty = Math.max(1, Number(g.qty) || 1);
+    const entry = { g, id: g.id, name: g.name, force, kind, cat, active: !!g.active, qty };
+    bonded.push(entry);
+    if (g.active) {
+      active.push(entry);
+      totalActiveForce += force * qty;
+      if (kind === 'power') powerForce = Math.max(powerForce, force);
+      else if (kind === 'weapon') weaponForce = Math.max(weaponForce, force);
+      else if (kind === 'spellcasting' && cat) {
+        spellCatForce[cat] = Math.max(spellCatForce[cat] || 0, force);
+      }
+    }
+  });
+
+  return {
+    bonded,
+    active,
+    totalActiveForce,
+    powerForce,
+    weaponForce,
+    spellCatForce,
+    overAddiction: effMAG > 0 && totalActiveForce > effMAG,
+    overMax: effMAG > 0 && (totalActiveForce > effMAG * 2 || active.length > effMAG)
+  };
+}
+
+function toggleFocusActive(id) {
+  const g = charState.gear.find(x => String(x.id) === String(id));
+  if (!g) return;
+  if (!g.bonded) {
+    showToast('Bond this focus first before activating it.');
+    return;
+  }
+  g.active = !g.active;
+  renderAll();
+}
+
+function getMentorSpiritBonuses() {
+  const res = { name: '', soakBonus: 0, skillBonuses: {}, spellCatBonus: {} };
+  const mq = charState.qualities.find(q => q.name === 'Mentor Spirit');
+  if (!mq) return res;
+  const lookup = ((mq.target || '') + ' ' + (mq.note || '')).toLowerCase();
+  const key = Object.keys(SR5_RULES_REF.mentorSpirits).find(k => lookup.includes(k));
+  if (!key) return res;
+  res.name = SR5_RULES_REF.mentorSpirits[key].name;
+
+  const mOpt = getMagicOption();
+  const canCast = (mOpt.id === 'magician' || mOpt.id === 'mystic_adept' || (mOpt.id === 'aspected' && (!charState.priorityFreeGroup || charState.priorityFreeGroup === 'Sorcery')));
+
+  if (key === 'bear') { res.soakBonus = 2; if (canCast) res.spellCatBonus.Health = 2; }
+  else if (key === 'cat') { if (canCast) res.spellCatBonus.Illusion = 2; }
+  else if (key === 'dog') { res.skillBonuses['Tracking'] = 2; if (canCast) res.spellCatBonus.Detection = 2; }
+  else if (key === 'dragonslayer') { if (canCast) res.spellCatBonus.Combat = 2; }
+  else if (key === 'eagle') { res.skillBonuses['Perception'] = 2; }
+  else if (key === 'fire-bringer') { if (canCast) res.spellCatBonus.Manipulation = 2; }
+  else if (key === 'mountain') { res.skillBonuses['Survival'] = 2; if (canCast) res.skillBonuses['Counterspelling'] = 2; }
+  else if (key === 'rat') { res.skillBonuses['Sneaking'] = 2; }
+  else if (key === 'raven') { res.skillBonuses['Con'] = 2; if (canCast) res.spellCatBonus.Manipulation = 2; }
+  else if (key === 'sea') { res.skillBonuses['Swimming'] = 2; }
+  else if (key === 'seducer') { res.skillBonuses['Con'] = 2; if (canCast) res.spellCatBonus.Illusion = 2; }
+  else if (key === 'shark') { res.skillBonuses['Unarmed Combat'] = 2; if (canCast) res.spellCatBonus.Combat = 2; }
+  else if (key === 'snake') { res.skillBonuses['Arcana'] = 2; if (canCast) res.spellCatBonus.Detection = 2; }
+  else if (key === 'thunderbird') { res.skillBonuses['Intimidation'] = 2; }
+  else if (key === 'wise warrior') { if (canCast) res.spellCatBonus.Combat = 2; }
+  else if (key === 'wolf') { res.skillBonuses['Tracking'] = 2; if (canCast) res.spellCatBonus.Combat = 2; }
+
+  return res;
+}
+
+function getSpellCastPool(spell, applyWound = false, applySustain = false) {
+  const eff = getEffectiveSkillRating('Spellcasting');
+  const effMAG = getEffectiveMagicOrRes('MAG');
+  const blocked = isSkillBlockedForChar('Spellcasting');
+  if (blocked || eff.rating <= 0) {
+    return { pool: 0, basePool: 0, specBonus: 0, mentorBonus: 0, focusBonus: 0, focusLabel: '', notes: [] };
+  }
+  const modPen = (applyWound ? calcDerivedStats().woundMod : 0) + (applySustain ? getSustainedInfo().penalty : 0);
+  const basePool = Math.max(0, eff.rating + effMAG + modPen);
+  const notes = [`Base ${basePool}`];
+
+  // Specialization match (e.g. "Health" or "Health Spells" matches spell.cat === "Health")
+  let specBonus = 0;
+  if (eff.spec && spell && spell.cat) {
+    const spLow = eff.spec.toLowerCase();
+    const catLow = spell.cat.toLowerCase();
+    if (spLow.includes(catLow) || (catLow === 'health' && spLow.includes('heal'))) {
+      specBonus = 2;
+      notes.push(`Spec (${eff.spec}) +2`);
+    }
+  }
+
+  // Mentor Spirit category bonus
+  const mentor = getMentorSpiritBonuses();
+  let mentorBonus = 0;
+  if (spell && spell.cat && mentor.spellCatBonus[spell.cat]) {
+    mentorBonus = mentor.spellCatBonus[spell.cat];
+    notes.push(`${mentor.name} +${mentorBonus}`);
+  }
+
+  // Active Focus bonus (SR5 p. 318: only the single highest applicable focus adds to a test)
+  const foci = getActiveFociInfo();
+  const catF = (spell && spell.cat && foci.spellCatForce[spell.cat]) ? foci.spellCatForce[spell.cat] : 0;
+  const powF = foci.powerForce || 0;
+  let focusBonus = 0;
+  let focusLabel = '';
+  if (catF >= powF && catF > 0) {
+    focusBonus = catF;
+    focusLabel = `${spell.cat} Focus +${catF}`;
+    notes.push(focusLabel);
+  } else if (powF > 0) {
+    focusBonus = powF;
+    focusLabel = `Power Focus +${powF}`;
+    notes.push(focusLabel);
+  }
+
+  return {
+    pool: Math.max(0, basePool + specBonus + mentorBonus + focusBonus),
+    basePool,
+    specBonus,
+    mentorBonus,
+    focusBonus,
+    focusLabel,
+    notes
+  };
+}
+
 function getSkillBonusDice(skillName) {
   const sDef = ACTIVE_SKILLS.find(s => s.name === skillName);
   if (!sDef) return { bonus: 0, notes: [] };
@@ -3809,6 +3978,16 @@ function getSkillBonusDice(skillName) {
   const autoB = getAutoAttrBonuses();
   if (autoB.socialDiceBonus > 0 && sDef.cat === 'Social') {
     bonus += autoB.socialDiceBonus; notes.push(`Pheromones +${autoB.socialDiceBonus}`);
+  }
+  const mentor = getMentorSpiritBonuses();
+  if (mentor.skillBonuses[skillName]) {
+    bonus += mentor.skillBonuses[skillName];
+    notes.push(`${mentor.name} +${mentor.skillBonuses[skillName]}`);
+  }
+  const foci = getActiveFociInfo();
+  if (sDef.attr === 'MAG' && foci.powerForce > 0) {
+    bonus += foci.powerForce;
+    notes.push(`Power Focus +${foci.powerForce}`);
   }
   return { bonus, notes };
 }
@@ -3848,12 +4027,12 @@ function getSustainedSlots() {
     slots.push({ label: `Focused Conc. R${fcRating}`, maxForce: fcRating, kind: 'fc' });
   }
   charState.gear.forEach(g => {
-    if (g.cat === 'Magical' && g.sub === 'Focus' && g.bonded && /sustaining focus/i.test(g.name || '')) {
-      const fMatch = (g.name || '').match(/Force\s*(\d+)/i);
-      const maxF = Number(g.rating) || (fMatch ? parseInt(fMatch[1], 10) : 2);
+    if (g.cat === 'Magical' && g.sub === 'Focus' && g.bonded && g.active && /sustaining focus/i.test(g.name || '')) {
+      const maxF = getFocusForce(g);
+      const fCat = getFocusCategory(g);
       const qty = Math.max(1, Number(g.qty) || 1);
       for (let i = 0; i < qty; i++) {
-        slots.push({ label: `Sust. Focus F${maxF}`, maxForce: maxF, kind: 'focus' });
+        slots.push({ label: `Sust. Focus F${maxF}${fCat ? ' (' + fCat + ')' : ''}`, maxForce: maxF, kind: 'focus' });
       }
     }
   });
@@ -4999,7 +5178,8 @@ function openDetailPopup(kind, ref) {
     const durLabel = s.dur === 'I' ? 'Instant (I)' : (s.dur === 'S' ? 'Sustained (S)' : (s.dur === 'P' ? 'Permanent (P)' : (s.dur || '—')));
     const drainAttr = charState.profile.tradition.includes('CHA') ? 'CHA' : 'LOG';
     const drainPool = getAttrTotal('WIL') + getAttrTotal(drainAttr);
-    const castPool = getSkillDicePool('Spellcasting', useWound, true).text;
+    const spPool = getSpellCastPool(s, useWound, true);
+    const castPool = spPool.pool > 0 ? String(spPool.pool) : getSkillDicePool('Spellcasting', useWound, true).text;
     const sustEntry = isCat ? null : (getSustainedInfo().byName[s.name] || null);
 
     title = `${s.name}${s.target ? ` [${s.target}]` : ''}`;
@@ -5020,6 +5200,9 @@ function openDetailPopup(kind, ref) {
       ${makeStat('Spellcasting', `${castPool}d`)}
       ${makeStat('Drain Resist', `${drainPool}d (WIL+${drainAttr})`)}
     </div>`);
+    if (spPool.notes.length > 1) {
+      parts.push(`<div class="kv-row"><span>Pool Breakdown</span><strong class="mono" style="font-size:12px;color:var(--emerald);text-align:right;">${esc(spPool.notes.join(' + '))} = ${spPool.pool}d</strong></div>`);
+    }
     if (crb && crb.test) {
       parts.push(`<div class="kv-row"><span>Test / Resolution</span><strong class="mono" style="font-size:12px;text-align:right;">${esc(crb.test)}</strong></div>`);
     }
@@ -6941,8 +7124,15 @@ function getWeaponComputedStats(weapon, applyWound = false, applySustain = false
   if (hasSmartgun) {
     const hasImplantedSmartlink = charState.gear.some(g => g.cat === 'Augmentations' && /smartlink/i.test(g.name + ' ' + (g.stats || '')));
     const hasGearSmartlink = charState.gear.some(g => g.cat !== 'Augmentations' && /smartlink/i.test((g.name || '') + ' ' + (g.notes || '')));
-    if (hasImplantedSmartlink) { diceBonus = 2; specialTags.push('+2d Smartlink'); }
-    else if (hasGearSmartlink) { diceBonus = 1; specialTags.push('+1d Smartlink'); }
+    if (hasImplantedSmartlink) { diceBonus += 2; specialTags.push('+2d Smartlink'); }
+    else if (hasGearSmartlink) { diceBonus += 1; specialTags.push('+1d Smartlink'); }
+  }
+  if (weapon.cat === 'Melee') {
+    const fociInfo = getActiveFociInfo();
+    if (fociInfo.weaponForce > 0) {
+      diceBonus += fociInfo.weaponForce;
+      specialTags.push(`+${fociInfo.weaponForce}d Weapon Focus (Astral)`);
+    }
   }
 
   let poolText = basePool.text;
@@ -7202,7 +7392,10 @@ function confirmSellGear() {
 
 function toggleBondFocus(id) {
   const g = charState.gear.find(x => String(x.id) === String(id));
-  if (g) g.bonded = !g.bonded;
+  if (g) {
+    g.bonded = !g.bonded;
+    if (!g.bonded) g.active = false;
+  }
   renderAll();
 }
 
@@ -7601,7 +7794,7 @@ function renderGearTab() {
     } else if (g.cat === 'Magical' && g.sub === 'Focus') {
       hasAssign = true;
       const bk = (Number(g.bindKarma) || 0) * (Number(g.qty) || 1);
-      assignHtml = `<button class="${g.bonded?'success':''} sm" onclick="toggleBondFocus('${g.id}')">${g.bonded?`Bonded (-${bk}K)`:`Bond (${bk}K)`}</button>`;
+      assignHtml = `<span style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;"><button class="${g.bonded?'success':''} sm" onclick="toggleBondFocus('${g.id}')">${g.bonded?`Bonded (-${bk}K)`:`Bond (${bk}K)`}</button>${g.bonded ? `<button class="sustain-btn ${g.active?'active':''}" onclick="toggleFocusActive('${g.id}')">${g.active?'Active':'Off'}</button>` : ''}</span>`;
     } else if (isAttachableMod(g) || isAmmoItem(g)) {
       hasAssign = true;
       const isAmmo = isAmmoItem(g);
@@ -8658,6 +8851,17 @@ function renderFullSheetTab() {
           </div>
           <button class="sm no-print" onclick="openEditDrawer('magic')">Edit Magic</button>
         </div>
+        ${(() => {
+          const foci = getActiveFociInfo();
+          if (foci.bonded.length === 0) return '';
+          const forceBadgeCls = foci.overMax ? 'rose' : (foci.overAddiction ? 'amber' : (foci.totalActiveForce > 0 ? 'emerald' : 'muted'));
+          const forceTitle = foci.overMax ? 'Exceeds active Focus cap (2×MAG or active count > MAG)' : (foci.overAddiction ? 'Active Force > MAG: Focus Addiction risk (SR5 p. 319)' : 'Active Focus Force / Magic');
+          return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px;padding:6px 8px;background:var(--bg-elev);border:1px solid var(--border);border-radius:6px;">
+            <span style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Foci</span>
+            <span class="badge ${forceBadgeCls}" title="${esc(forceTitle)}">Active F: ${foci.totalActiveForce}/${d.effMAG}</span>
+            ${foci.bonded.map(f => `<button type="button" class="sustain-btn no-print ${f.active ? 'active' : ''}" title="Toggle ${esc(f.name)} active/off (Astral form when active)" onclick="toggleFocusActive('${f.id}')">${esc(f.name.replace(/\s*\(Force\s*\d+\)/i, ''))} F${f.force}${f.cat ? ` [${esc(f.cat)}]` : ''}: ${f.active ? 'ON' : 'Off'}</button><span class="print-only badge muted">${esc(f.name)}${f.cat ? ` [${esc(f.cat)}]` : ''} <span class="print-tick"></span></span>`).join('')}
+          </div>`;
+        })()}
         ${sustain.count > 0 ? (() => {
           const covNote = sustain.coveredCount > 0
             ? ` (${sustain.coveredCount} covered)`
@@ -8666,9 +8870,9 @@ function renderFullSheetTab() {
         })() : ''}
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Spell</th><th class="center">Type</th><th class="center">Range</th><th class="center">Drain</th><th class="center">Duration</th></tr></thead>
+            <thead><tr><th>Spell</th><th class="center">Pool</th><th class="center">Type</th><th class="center">Range</th><th class="center">Drain</th><th class="center">Duration</th></tr></thead>
             <tbody>
-              ${charState.spells.length === 0 ? '<tr><td colspan="5" class="center" style="color:var(--text-dim)">No spells selected.</td></tr>' :
+              ${charState.spells.length === 0 ? '<tr><td colspan="6" class="center" style="color:var(--text-dim)">No spells selected.</td></tr>' :
                 charState.spells.map((s, sIdx) => {
                   const sustEntry = sustain.byName[s.name] || null;
                   const hitsPart = (sustEntry && sustEntry.hits > 0) ? ` • ${sustEntry.hits}h` : '';
@@ -8679,6 +8883,9 @@ function renderFullSheetTab() {
                       + (sustEntry.effectLabel && sustEntry.effectLabel !== '0 hits (no bonus)'
                         ? ` <span class="badge cyan">${esc(sustEntry.effectLabel)}</span>` : '')
                     : '';
+                  const spPool = getSpellCastPool(s, useWound, true);
+                  const hasBonus = (spPool.specBonus + spPool.mentorBonus + spPool.focusBonus) > 0;
+                  const poolTitle = spPool.notes.length > 0 ? `${spPool.notes.join(' + ')} = ${spPool.pool}d` : 'Spellcasting pool';
                   const durCell = s.dur === 'S'
                     ? (sustEntry
                         ? `<span class="sustain-grp no-print"><button type="button" class="sustain-btn active" title="Edit Force / Hits" onclick="openSustainModal('${s.name.replace(/'/g,"\\'")}')">F${sustEntry.force}${sustEntry.hits>0?'/'+sustEntry.hits+'h':''}</button><button type="button" class="sustain-btn" title="Drop sustained spell" onclick="dropSustainedSpell('${s.name.replace(/'/g,"\\'")}')">×</button></span><span class="print-only">Sustained <span class="print-tick"></span></span>`
@@ -8686,6 +8893,7 @@ function renderFullSheetTab() {
                     : (s.dur === 'I' ? 'Instant' : (s.dur === 'P' ? 'Perm' : esc(s.dur || '—')));
                   return `<tr>
                     <td><strong class="tap-item" title="Tap for spell description" onclick="openDetailPopup('spell', ${sIdx})">${esc(s.name)}${s.target ? ` [${esc(s.target)}]` : ''}</strong>${statusBadge}</td>
+                    <td class="mono center" style="font-weight:700;color:${hasBonus?'var(--emerald)':'var(--text)'};" title="${esc(poolTitle)}">${spPool.pool > 0 ? spPool.pool + 'd' : '—'}</td>
                     <td class="mono center">${esc(s.type || '—')}</td>
                     <td class="mono center" style="white-space:nowrap;">${esc(s.range || '—')}</td>
                     <td class="mono center" style="white-space:nowrap;">${esc(s.drain || '—')}</td>
