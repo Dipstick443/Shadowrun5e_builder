@@ -1684,7 +1684,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v28</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v29</div>
       </div>
     </div>
   </div>
@@ -2087,7 +2087,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v28';
+const APP_VERSION = 'v29';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -4995,78 +4995,78 @@ function getValidationIssues() {
   const isChargen = charState.mode !== 'career';
 
   if (k.available < 0) {
-    issues.push({ level: 'err', text: `Overspent Karma by ${Math.abs(k.available)} (Available: ${k.available}).`, tab: 'priority', tabLabel: '1. Priority' });
+    issues.push({ level: 'err', text: `Overspent Karma by ${Math.abs(k.available)} (Available: ${k.available}).`, tab: 'priority', tabLabel: 'Setup & Priority' });
   }
   if (n.balance < 0) {
-    issues.push({ level: 'err', text: `Negative Nuyen balance (${fmtNuyenBal(n.balance)}¥).`, tab: 'nuyen', tabLabel: '7. Nuyen' });
+    issues.push({ level: 'err', text: `Negative Nuyen balance (${fmtNuyenBal(n.balance)}¥).`, tab: 'nuyen', tabLabel: 'Nuyen' });
   }
   if (mC.ppSpent > mC.ppAvailable) {
-    issues.push({ level: 'err', text: `Adept Power Points overspent (${mC.ppSpent.toFixed(2)} / ${mC.ppAvailable.toFixed(2)} PP).`, tab: 'magic', tabLabel: '4. Magic' });
+    issues.push({ level: 'err', text: `Adept Power Points overspent (${mC.ppSpent.toFixed(2)} / ${mC.ppAvailable.toFixed(2)} PP).`, tab: 'magic', tabLabel: 'Magic' });
   }
 
   // Unspent CharGen priority budgets
   if (isChargen) {
     if (aC.priorityUsed < aC.allowance) {
-      issues.push({ level: 'warn', text: `${aC.allowance - aC.priorityUsed} unspent Attribute Point(s).`, tab: 'attributes', tabLabel: '2. Attrs' });
+      issues.push({ level: 'warn', text: `${aC.allowance - aC.priorityUsed} unspent Attribute Point(s).`, tab: 'attributes', tabLabel: 'Attributes' });
     }
     if (sC.priorityUsed < sC.allowance) {
-      issues.push({ level: 'warn', text: `${sC.allowance - sC.priorityUsed} unspent Special Attribute Point(s).`, tab: 'attributes', tabLabel: '2. Attrs' });
+      issues.push({ level: 'warn', text: `${sC.allowance - sC.priorityUsed} unspent Special Attribute Point(s).`, tab: 'attributes', tabLabel: 'Attributes' });
     }
     if (skC.groupUsed < skC.groupAllowance) {
-      issues.push({ level: 'warn', text: `${skC.groupAllowance - skC.groupUsed} unspent Skill Group Point(s).`, tab: 'skills', tabLabel: '3. Skills' });
+      issues.push({ level: 'warn', text: `${skC.groupAllowance - skC.groupUsed} unspent Skill Group Point(s).`, tab: 'skills', tabLabel: 'Skills' });
     }
     if (skC.activeUsed < skC.activeAllowance) {
-      issues.push({ level: 'warn', text: `${skC.activeAllowance - skC.activeUsed} unspent Active Skill Point(s).`, tab: 'skills', tabLabel: '3. Skills' });
+      issues.push({ level: 'warn', text: `${skC.activeAllowance - skC.activeUsed} unspent Active Skill Point(s).`, tab: 'skills', tabLabel: 'Skills' });
     }
     if (mC.freeSpells > 0 && charState.spells.length < mC.freeSpells) {
-      issues.push({ level: 'warn', text: `${mC.freeSpells - charState.spells.length} unselected Free Spell(s).`, tab: 'magic', tabLabel: '4. Magic' });
+      issues.push({ level: 'warn', text: `${mC.freeSpells - charState.spells.length} unselected Free Spell(s).`, tab: 'magic', tabLabel: 'Magic' });
     }
     if (mC.freeForms > 0 && charState.complexForms.length < mC.freeForms) {
-      issues.push({ level: 'warn', text: `${mC.freeForms - charState.complexForms.length} unselected Free Complex Form(s).`, tab: 'magic', tabLabel: '4. Magic' });
+      issues.push({ level: 'warn', text: `${mC.freeForms - charState.complexForms.length} unselected Free Complex Form(s).`, tab: 'magic', tabLabel: 'Magic' });
     }
     if (k.available > 7) {
-      issues.push({ level: 'warn', text: `${k.available} unspent Karma exceeds the 7 Karma CharGen carryover cap (SR5 p. 98).`, tab: 'priority', tabLabel: '1. Priority' });
+      issues.push({ level: 'warn', text: `${k.available} unspent Karma exceeds the 7 Karma CharGen carryover cap (SR5 p. 98).`, tab: 'priority', tabLabel: 'Setup & Priority' });
     }
     if (aC.atMaxAttrs.length > 1) {
-      issues.push({ level: 'warn', text: `Only 1 Physical/Mental attribute may be at natural max at CharGen (${aC.atMaxAttrs.join(', ')}).`, tab: 'attributes', tabLabel: '2. Attrs' });
+      issues.push({ level: 'warn', text: `Only 1 Physical/Mental attribute may be at natural max at CharGen (${aC.atMaxAttrs.join(', ')}).`, tab: 'attributes', tabLabel: 'Attributes' });
     }
     if (qC.posKarma > 25) {
-      issues.push({ level: 'warn', text: `Positive Qualities (${qC.posKarma} Karma) exceed the 25 Karma CharGen cap.`, tab: 'qualities', tabLabel: '5. Qualities' });
+      issues.push({ level: 'warn', text: `Positive Qualities (${qC.posKarma} Karma) exceed the 25 Karma CharGen cap.`, tab: 'qualities', tabLabel: 'Qualities' });
     }
     if (qC.negKarma > 25) {
-      issues.push({ level: 'warn', text: `Negative Qualities (${qC.negKarma} Karma) exceed the 25 Karma CharGen cap.`, tab: 'qualities', tabLabel: '5. Qualities' });
+      issues.push({ level: 'warn', text: `Negative Qualities (${qC.negKarma} Karma) exceed the 25 Karma CharGen cap.`, tab: 'qualities', tabLabel: 'Qualities' });
     }
     charState.gear.forEach(g => {
       const effAv = parseAvailNum(g.avail, g.grade);
       if (effAv > camp.maxAvail) {
-        issues.push({ level: 'warn', text: `${g.name} (Avail ${effAv}) exceeds CharGen cap (${camp.maxAvail}).`, tab: 'gear', tabLabel: '6. Gear' });
+        issues.push({ level: 'warn', text: `${g.name} (Avail ${effAv}) exceeds CharGen cap (${camp.maxAvail}).`, tab: 'gear', tabLabel: 'Gear' });
       }
       if (g.cat === 'Augmentations' && g.grade && AUG_GRADES[g.grade] && !AUG_GRADES[g.grade].chargenOk) {
-        issues.push({ level: 'warn', text: `${g.name} (${g.grade}) is not available at CharGen (SR5 p. 95).`, tab: 'gear', tabLabel: '6. Gear' });
+        issues.push({ level: 'warn', text: `${g.name} (${g.grade}) is not available at CharGen (SR5 p. 95).`, tab: 'gear', tabLabel: 'Gear' });
       }
     });
   }
 
   if (d.ESS <= 0) {
-    issues.push({ level: 'err', text: `Essence has reached 0.00 — character cannot survive Essence loss to 0 (SR5 p. 95).`, tab: 'gear', tabLabel: '6. Gear' });
+    issues.push({ level: 'err', text: `Essence has reached 0.00 — character cannot survive Essence loss to 0 (SR5 p. 95).`, tab: 'gear', tabLabel: 'Gear' });
   }
 
   // Additional SR5 p. 98 CharGen caps
   if (isChargen) {
     if (n.balance > 5000) {
-      issues.push({ level: 'warn', text: `${fmtNuyenBal(n.balance)}¥ leftover Nuyen exceeds the 5,000¥ CharGen carryover cap (SR5 p. 98).`, tab: 'nuyen', tabLabel: '7. Nuyen' });
+      issues.push({ level: 'warn', text: `${fmtNuyenBal(n.balance)}¥ leftover Nuyen exceeds the 5,000¥ CharGen carryover cap (SR5 p. 98).`, tab: 'nuyen', tabLabel: 'Nuyen' });
     }
     charState.contacts.forEach(c => {
       const pts = (Number(c.conn) || 1) + (Number(c.loy) || 1);
       if (pts > 7) {
-        issues.push({ level: 'warn', text: `Contact "${c.name}" (${pts} pts) exceeds the 7-point CharGen max per contact (SR5 p. 98).`, tab: 'contacts', tabLabel: '8. Contacts' });
+        issues.push({ level: 'warn', text: `Contact "${c.name}" (${pts} pts) exceeds the 7-point CharGen max per contact (SR5 p. 98).`, tab: 'contacts', tabLabel: 'Contacts' });
       }
     });
     if (mC.canCastSpells && charState.spells.length > d.effMAG * 2) {
-      issues.push({ level: 'warn', text: `Known Spells (${charState.spells.length}) exceed CharGen max of Magic × 2 (${d.effMAG * 2}).`, tab: 'magic', tabLabel: '4. Magic' });
+      issues.push({ level: 'warn', text: `Known Spells (${charState.spells.length}) exceed CharGen max of Magic × 2 (${d.effMAG * 2}).`, tab: 'magic', tabLabel: 'Magic' });
     }
     if (mC.isTechno && charState.complexForms.length > getAttrTotal('LOG')) {
-      issues.push({ level: 'warn', text: `Complex Forms (${charState.complexForms.length}) exceed CharGen max of Logic (${getAttrTotal('LOG')}).`, tab: 'magic', tabLabel: '4. Magic' });
+      issues.push({ level: 'warn', text: `Complex Forms (${charState.complexForms.length}) exceed CharGen max of Logic (${getAttrTotal('LOG')}).`, tab: 'magic', tabLabel: 'Magic' });
     }
     const bondedForce = charState.gear.reduce((s, g) => {
       if (g.cat === 'Magical' && g.sub === 'Focus' && g.bonded) {
@@ -5077,31 +5077,31 @@ function getValidationIssues() {
       return s;
     }, 0);
     if (bondedForce > 0 && bondedForce > d.effMAG * 2) {
-      issues.push({ level: 'warn', text: `Bonded Foci total Force (${bondedForce}) exceeds CharGen max of Magic × 2 (${d.effMAG * 2}).`, tab: 'gear', tabLabel: '6. Gear' });
+      issues.push({ level: 'warn', text: `Bonded Foci total Force (${bondedForce}) exceeds CharGen max of Magic × 2 (${d.effMAG * 2}).`, tab: 'gear', tabLabel: 'Gear' });
     }
     const nativeLangs = charState.knowledgeSkills.filter(ks => ks.native).length;
     const maxNative = charState.qualities.some(q => q.name === 'Bilingual') ? 2 : 1;
     if (nativeLangs > maxNative) {
-      issues.push({ level: 'warn', text: `${nativeLangs} Native languages selected (max ${maxNative}${maxNative === 1 ? '; take Bilingual for 2' : ''}).`, tab: 'skills', tabLabel: '3. Skills' });
+      issues.push({ level: 'warn', text: `${nativeLangs} Native languages selected (max ${maxNative}${maxNative === 1 ? '; take Bilingual for 2' : ''}).`, tab: 'skills', tabLabel: 'Skills' });
     }
   }
 
   // Always-on rules checks
   const autoBCheck = getAutoAttrBonuses();
   if (autoBCheck.reflexSources > 1) {
-    issues.push({ level: 'warn', text: `Multiple reflex enhancers detected (Wired Reflexes / Synaptic Booster / Improved Reflexes do not stack; highest applied).`, tab: 'gear', tabLabel: '6. Gear' });
+    issues.push({ level: 'warn', text: `Multiple reflex enhancers detected (Wired Reflexes / Synaptic Booster / Improved Reflexes do not stack; highest applied).`, tab: 'gear', tabLabel: 'Gear' });
   }
   CORE_ATTRS.forEach(a => {
     const ab = getAttrAugBreakdown(a.key);
     if (ab.overCap) {
-      issues.push({ level: 'warn', text: `${a.name} augmentation (+${ab.rawTotal}) exceeds the +4 cap (capped at +4).`, tab: 'attributes', tabLabel: '2. Attrs' });
+      issues.push({ level: 'warn', text: `${a.name} augmentation (+${ab.rawTotal}) exceeds the +4 cap (capped at +4).`, tab: 'attributes', tabLabel: 'Attributes' });
     }
   });
   if (d.encumbrance.penalty > 0) {
-    issues.push({ level: 'warn', text: `Armor Encumbrance: -${d.encumbrance.penalty} AGI & REA (add-ons +${d.encumbrance.addonArmor} vs STR ${d.encumbrance.effSTR}).`, tab: 'attributes', tabLabel: '2. Attrs' });
+    issues.push({ level: 'warn', text: `Armor Encumbrance: -${d.encumbrance.penalty} AGI & REA (add-ons +${d.encumbrance.addonArmor} vs STR ${d.encumbrance.effSTR}).`, tab: 'attributes', tabLabel: 'Attributes' });
   }
   getQualityWarnings().forEach(w => {
-    issues.push({ level: 'warn', text: w, tab: 'qualities', tabLabel: '5. Qualities' });
+    issues.push({ level: 'warn', text: w, tab: 'qualities', tabLabel: 'Qualities' });
   });
 
   return issues;
@@ -6072,7 +6072,7 @@ function renderPriorityTab() {
         </div>
       </div>
       ${charState.mode!=='career' && calcKarmaSummary().available > 7 ? `<div class="banner-warn">Unspent Karma is <strong>${calcKarmaSummary().available}</strong>. SR5 caps leftover Karma carryover after Character Creation at <strong>7 Karma</strong> (p. 98).</div>` : ''}
-      ${charState.mode==='career' ? `<div class="banner-info"><strong>In Play / Career Mode Active:</strong> CharGen caps are lifted. New Positive Qualities cost <strong>2× Karma</strong>, Negative Qualities can be <strong>Bought Off (2× Karma)</strong> on Tab 5, and variable Black Market gear pricing &amp; <strong>Sell / Fence</strong> tools are enabled on Tab 6.</div>` : ''}
+      ${charState.mode==='career' ? `<div class="banner-info"><strong>In Play / Career Mode Active:</strong> CharGen caps are lifted. New Positive Qualities cost <strong>2× Karma</strong>, Negative Qualities can be <strong>Bought Off (2× Karma)</strong> from their popup on the Sheet, and variable Black Market pricing (<strong>+ Add Gear</strong>) &amp; <strong>Sell / Fence</strong> controls (in each item's popup) are enabled.</div>` : ''}
       <div class="grid-4" style="margin-bottom:10px;">
         <div class="field">
           <label>Character Name</label>
@@ -8278,62 +8278,28 @@ function renderGearTab() {
 let editingLedgerId = null;
 let ledgerSelectMode = false;
 const ledgerSelectedIds = new Set();
-let ledgerHoldTimer = null;
-let ledgerHoldStart = null;
-let ledgerSuppressClickId = null;
-
-function cancelLedgerHold() {
-  if (ledgerHoldTimer) {
-    clearTimeout(ledgerHoldTimer);
-    ledgerHoldTimer = null;
-  }
-  if (ledgerHoldStart && ledgerHoldStart.tr) {
-    ledgerHoldStart.tr.classList.remove('holding');
-  }
-  ledgerHoldStart = null;
-}
 
 function exitLedgerSelectMode(rerender = true) {
-  cancelLedgerHold();
   ledgerSelectMode = false;
   ledgerSelectedIds.clear();
-  ledgerSuppressClickId = null;
   if (rerender && activeDrawer === 'nuyen') withPreservedScroll(['tab-nuyen'], () => renderNuyenTab());
 }
 
-function onLedgerRowPointerDown(ev, id) {
-  if (ev.button && ev.button !== 0) return;
-  if (ev.target.closest('button, input, select, a, label')) return;
-  if (ledgerSelectMode) return;
-  cancelLedgerHold();
-  const tr = ev.currentTarget;
-  tr.classList.add('holding');
-  ledgerHoldStart = { x: ev.clientX, y: ev.clientY, tr };
-  ledgerHoldTimer = setTimeout(() => {
-    ledgerHoldTimer = null;
-    if (tr) tr.classList.remove('holding');
-    ledgerHoldStart = null;
+function toggleLedgerSelectMode() {
+  if (ledgerSelectMode) {
+    exitLedgerSelectMode(true);
+  } else {
+    if (charState.ledger.length < 2) {
+      showToast('Need at least 2 ledger entries to merge.');
+      return;
+    }
     ledgerSelectMode = true;
-    ledgerSelectedIds.add(String(id));
-    ledgerSuppressClickId = String(id);
-    if (navigator.vibrate) { try { navigator.vibrate(20); } catch (e) {} }
+    ledgerSelectedIds.clear();
     withPreservedScroll(['tab-nuyen'], () => renderNuyenTab());
-  }, 420);
-}
-
-function onLedgerRowPointerMove(ev) {
-  if (!ledgerHoldTimer || !ledgerHoldStart) return;
-  if (Math.abs(ev.clientX - ledgerHoldStart.x) > 10 || Math.abs(ev.clientY - ledgerHoldStart.y) > 10) {
-    cancelLedgerHold();
   }
 }
 
 function onLedgerRowClick(ev, id) {
-  const sid = String(id);
-  if (ledgerSuppressClickId === sid) {
-    ledgerSuppressClickId = null;
-    return;
-  }
   if (!ledgerSelectMode) return;
   if (ev.target.closest('button, input, select, a, label')) return;
   toggleLedgerSelect(id);
@@ -8410,13 +8376,11 @@ function confirmMergeLedger() {
   const keepDetails = document.getElementById('merge-ledger-keep-details').checked;
   const netAmount = selected.reduce((s, e) => s + (Number(e.amount) || 0), 0);
 
-  // Count how many unselected entries appear before lastSelectedIdx so merged row lands at the last selected position
   let insertAt = 0;
   for (let i = 0; i < lastSelectedIdx; i++) {
     if (!ledgerSelectedIds.has(String(charState.ledger[i].id))) insertAt++;
   }
 
-  // Unlink any gear items referencing merged ledger IDs
   charState.gear.forEach(g => {
     if (g.ledgerId && ledgerSelectedIds.has(String(g.ledgerId))) g.ledgerId = null;
   });
@@ -8486,7 +8450,7 @@ function saveEditLedgerEntry() {
 function removeLedgerEntry(id) {
   ledgerSelectedIds.delete(String(id));
   charState.ledger = charState.ledger.filter(x => String(x.id) !== String(id));
-  if (charState.ledger.length === 0) ledgerSelectMode = false;
+  if (charState.ledger.length < 2) ledgerSelectMode = false;
   renderAll();
 }
 
@@ -8494,27 +8458,21 @@ function renderNuyenTab() {
   const nb = calcNuyenBalance();
   const camp = getCampaign();
 
-  // Prune any stale selected IDs
   const validIds = new Set(charState.ledger.map(e => String(e.id)));
   Array.from(ledgerSelectedIds).forEach(sid => { if (!validIds.has(sid)) ledgerSelectedIds.delete(sid); });
-  if (charState.ledger.length === 0) ledgerSelectMode = false;
+  if (charState.ledger.length < 2) ledgerSelectMode = false;
 
   const selCount = ledgerSelectedIds.size;
   const selNet = charState.ledger.reduce((s, e) => ledgerSelectedIds.has(String(e.id)) ? s + (Number(e.amount) || 0) : s, 0);
   const allSelected = charState.ledger.length > 0 && selCount === charState.ledger.length;
 
   let running = nb.prioNuyen + nb.karmaNuyen;
-  const rows = charState.ledger.map((e, idx) => {
+  const rows = charState.ledger.map(e => {
     running += Number(e.amount) || 0;
     const pos = e.amount >= 0;
     const isSel = ledgerSelectMode && ledgerSelectedIds.has(String(e.id));
-    return `<tr class="ledger-row ${isSel ? 'selected' : ''}"
-      onpointerdown="onLedgerRowPointerDown(event, '${e.id}')"
-      onpointermove="onLedgerRowPointerMove(event)"
-      onpointerup="cancelLedgerHold()"
-      onpointercancel="cancelLedgerHold()"
-      onpointerleave="cancelLedgerHold()"
-      oncontextmenu="if(ledgerHoldTimer||ledgerSelectMode){event.preventDefault();}"
+    const dragAttrs = ledgerSelectMode ? '' : `data-drag-list="ledger" data-drag-key="${e.id}"`;
+    return `<tr class="ledger-row ${isSel ? 'selected' : ''} ${ledgerSelectMode ? '' : 'drag-item'}" ${dragAttrs}
       onclick="onLedgerRowClick(event, '${e.id}')">
       ${ledgerSelectMode ? `<td class="center" style="width:34px;"><input type="checkbox" ${isSel ? 'checked' : ''} onchange="toggleLedgerSelect('${e.id}')"></td>` : ''}
       <td>
@@ -8524,7 +8482,6 @@ function renderNuyenTab() {
       <td class="mono right" style="color:${pos?'var(--emerald)':'var(--rose)'}; font-weight:700;">${fmtNuyenSigned(e.amount)}¥</td>
       <td class="mono right">${fmtNuyenBal(running)}¥</td>
       <td class="right" style="white-space:nowrap;">
-        ${renderReorderBtns('ledger', idx, charState.ledger.length)}
         <button class="sm" onclick="openEditLedgerModal('${e.id}')">Edit</button>
         <button class="danger sm" onclick="removeLedgerEntry('${e.id}')">Delete</button>
       </td>
@@ -8575,9 +8532,14 @@ function renderNuyenTab() {
     <div class="card">
       <div class="card-header">
         <span class="card-title">Transaction History Ledger</span>
-        ${!ledgerSelectMode && charState.ledger.length >= 2
-          ? '<span style="font-size:11px;color:var(--text-muted);">Hold any row to select &amp; merge</span>'
-          : ''}
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          ${!ledgerSelectMode && charState.ledger.length >= 2
+            ? '<span style="font-size:11px;color:var(--text-muted);">Hold &amp; drag rows to reorder</span>'
+            : ''}
+          ${charState.ledger.length >= 2
+            ? `<button class="${ledgerSelectMode ? 'amber' : ''} sm" onclick="toggleLedgerSelectMode()">${ledgerSelectMode ? 'Done Selecting' : 'Merge Entries'}</button>`
+            : ''}
+        </div>
       </div>
       ${ledgerSelectMode ? `
       <div class="ledger-select-bar">
@@ -9739,7 +9701,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 }
 
 /* ============================================================================
-   HOLD-AND-DRAG SHEET REORDERING (Mobile Touch & Desktop Mouse)
+   HOLD-AND-DRAG REORDERING (Sheet & Nuyen Ledger — Touch & Mouse)
    ============================================================================ */
 let _sheetDrag = null;
 let _suppressSheetClickUntil = 0;
@@ -9747,15 +9709,17 @@ let _lastSheetTouchTs = 0;
 
 function reorderSheetItems(listKey, fromKey, toKey, placeAfter) {
   if (fromKey === toKey) return false;
-  if (listKey === 'gear') {
-    const fromIdx = charState.gear.findIndex(g => String(g.id) === String(fromKey));
-    const toIdx = charState.gear.findIndex(g => String(g.id) === String(toKey));
+  if (listKey === 'gear' || listKey === 'ledger') {
+    const arr = charState[listKey];
+    if (!Array.isArray(arr)) return false;
+    const fromIdx = arr.findIndex(x => String(x.id) === String(fromKey));
+    const toIdx = arr.findIndex(x => String(x.id) === String(toKey));
     if (fromIdx < 0 || toIdx < 0) return false;
-    const [item] = charState.gear.splice(fromIdx, 1);
-    let insertAt = charState.gear.findIndex(g => String(g.id) === String(toKey));
-    if (insertAt < 0) { charState.gear.push(item); return true; }
+    const [item] = arr.splice(fromIdx, 1);
+    let insertAt = arr.findIndex(x => String(x.id) === String(toKey));
+    if (insertAt < 0) { arr.push(item); return true; }
     if (placeAfter) insertAt += 1;
-    charState.gear.splice(insertAt, 0, item);
+    arr.splice(insertAt, 0, item);
     return true;
   } else {
     const arr = charState[listKey];
@@ -9787,11 +9751,14 @@ function cancelSheetDrag() {
   clearSheetDragClasses();
 }
 
-(function initSheetHoldDrag() {
-  const sheetRoot = document.getElementById('tab-sheet');
-  if (!sheetRoot) return;
+(function initHoldDragReorder() {
+  const containers = [
+    { root: document.getElementById('tab-sheet'), scrollEl: null },
+    { root: document.getElementById('tab-nuyen'), scrollEl: document.getElementById('edit-drawer-body') }
+  ].filter(c => !!c.root);
+  if (containers.length === 0) return;
 
-  function beginDrag(mode, touchId, item, clientX, clientY) {
+  function beginDrag(mode, touchId, root, scrollEl, item, clientX, clientY) {
     cancelSheetDrag();
     const listKey = item.dataset.dragList;
     const groupKey = item.dataset.dragGroup || '';
@@ -9801,6 +9768,8 @@ function cancelSheetDrag() {
     _sheetDrag = {
       mode,
       touchId,
+      root,
+      scrollEl,
       item,
       listKey,
       groupKey,
@@ -9829,7 +9798,7 @@ function cancelSheetDrag() {
     _sheetDrag.lastX = clientX;
     _sheetDrag.lastY = clientY;
 
-    const siblings = Array.from(sheetRoot.querySelectorAll(`.drag-item[data-drag-list="${_sheetDrag.listKey}"]`))
+    const siblings = Array.from(_sheetDrag.root.querySelectorAll(`.drag-item[data-drag-list="${_sheetDrag.listKey}"]`))
       .filter(el => (el.dataset.dragGroup || '') === _sheetDrag.groupKey);
 
     siblings.forEach(el => el.classList.remove('drag-over-top', 'drag-over-bottom'));
@@ -9864,23 +9833,28 @@ function cancelSheetDrag() {
       _sheetDrag.targetItem = null;
     }
 
-    // Gentle viewport edge auto-scroll during drag
+    // Gentle edge auto-scroll (works for both window and drawer scroll container)
     const edgeZone = 68;
-    const vh = window.innerHeight || document.documentElement.clientHeight;
+    const sc = _sheetDrag.scrollEl;
+    const boundsTop = sc ? sc.getBoundingClientRect().top : 0;
+    const boundsBot = sc ? sc.getBoundingClientRect().bottom : (window.innerHeight || document.documentElement.clientHeight);
     let scrollDir = 0;
-    if (clientY < edgeZone) scrollDir = -1;
-    else if (clientY > vh - edgeZone) scrollDir = 1;
+    if (clientY < boundsTop + edgeZone) scrollDir = -1;
+    else if (clientY > boundsBot - edgeZone) scrollDir = 1;
 
     if (scrollDir !== 0 && !_sheetDrag.autoScrollRaf) {
       const stepScroll = () => {
         if (!_sheetDrag || !_sheetDrag.active) return;
         const cy = _sheetDrag.lastY;
-        const curVh = window.innerHeight || document.documentElement.clientHeight;
+        const sEl = _sheetDrag.scrollEl;
+        const bTop = sEl ? sEl.getBoundingClientRect().top : 0;
+        const bBot = sEl ? sEl.getBoundingClientRect().bottom : (window.innerHeight || document.documentElement.clientHeight);
         let delta = 0;
-        if (cy < edgeZone) delta = -Math.max(4, Math.round((edgeZone - cy) / 5));
-        else if (cy > curVh - edgeZone) delta = Math.max(4, Math.round((cy - (curVh - edgeZone)) / 5));
+        if (cy < bTop + edgeZone) delta = -Math.max(4, Math.round((bTop + edgeZone - cy) / 5));
+        else if (cy > bBot - edgeZone) delta = Math.max(4, Math.round((cy - (bBot - edgeZone)) / 5));
         if (delta !== 0) {
-          window.scrollBy(0, delta);
+          if (sEl) sEl.scrollTop += delta;
+          else window.scrollBy(0, delta);
           _sheetDrag.autoScrollRaf = requestAnimationFrame(stepScroll);
         } else {
           _sheetDrag.autoScrollRaf = 0;
@@ -9913,31 +9887,37 @@ function cancelSheetDrag() {
     }
   }
 
-  // Block click opening popup right after a drag completes
-  sheetRoot.addEventListener('click', (e) => {
-    if (Date.now() < _suppressSheetClickUntil) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  }, true);
+  containers.forEach(({ root, scrollEl }) => {
+    root.addEventListener('click', (e) => {
+      if (Date.now() < _suppressSheetClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
 
-  // Prevent mobile browser context menu while holding/dragging
-  sheetRoot.addEventListener('contextmenu', (e) => {
-    if (_sheetDrag) {
-      e.preventDefault();
-    }
+    root.addEventListener('contextmenu', (e) => {
+      if (_sheetDrag) e.preventDefault();
+    });
+
+    root.addEventListener('touchstart', (e) => {
+      _lastSheetTouchTs = Date.now();
+      if (e.touches.length !== 1) { cancelSheetDrag(); return; }
+      if (e.target.closest('button, input, select, textarea, a, label')) return;
+      const item = e.target.closest('.drag-item[data-drag-list]');
+      if (!item) return;
+      const t = e.touches[0];
+      beginDrag('touch', t.identifier, root, scrollEl, item, t.clientX, t.clientY);
+    }, { passive: true });
+
+    root.addEventListener('mousedown', (e) => {
+      if (Date.now() - _lastSheetTouchTs < 700) return;
+      if (e.button !== 0) return;
+      if (e.target.closest('button, input, select, textarea, a, label')) return;
+      const item = e.target.closest('.drag-item[data-drag-list]');
+      if (!item) return;
+      beginDrag('mouse', null, root, scrollEl, item, e.clientX, e.clientY);
+    });
   });
-
-  // --- TOUCH EVENTS (non-passive touchmove reliably prevents native mobile scrolling) ---
-  sheetRoot.addEventListener('touchstart', (e) => {
-    _lastSheetTouchTs = Date.now();
-    if (e.touches.length !== 1) { cancelSheetDrag(); return; }
-    if (e.target.closest('button, input, select, textarea, a, label')) return;
-    const item = e.target.closest('.drag-item[data-drag-list]');
-    if (!item) return;
-    const t = e.touches[0];
-    beginDrag('touch', t.identifier, item, t.clientX, t.clientY);
-  }, { passive: true });
 
   window.addEventListener('touchmove', (e) => {
     if (!_sheetDrag || _sheetDrag.mode !== 'touch') return;
@@ -9956,7 +9936,7 @@ function cancelSheetDrag() {
     updateDragTarget(t.clientX, t.clientY);
   }, { passive: false });
 
-  window.addEventListener('touchend', (e) => {
+  window.addEventListener('touchend', () => {
     if (!_sheetDrag || _sheetDrag.mode !== 'touch') return;
     _lastSheetTouchTs = Date.now();
     finishDrag();
@@ -9965,16 +9945,6 @@ function cancelSheetDrag() {
   window.addEventListener('touchcancel', () => {
     if (_sheetDrag && _sheetDrag.mode === 'touch') cancelSheetDrag();
   }, { passive: true });
-
-  // --- MOUSE EVENTS (desktop) ---
-  sheetRoot.addEventListener('mousedown', (e) => {
-    if (Date.now() - _lastSheetTouchTs < 700) return;
-    if (e.button !== 0) return;
-    if (e.target.closest('button, input, select, textarea, a, label')) return;
-    const item = e.target.closest('.drag-item[data-drag-list]');
-    if (!item) return;
-    beginDrag('mouse', null, item, e.clientX, e.clientY);
-  });
 
   window.addEventListener('mousemove', (e) => {
     if (!_sheetDrag || _sheetDrag.mode !== 'mouse') return;
