@@ -1684,7 +1684,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v31</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v32</div>
       </div>
     </div>
   </div>
@@ -2087,7 +2087,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v31';
+const APP_VERSION = 'v32';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -3473,6 +3473,26 @@ function migrateCharacterState(c) {
           g.attachedTo = '';
         }
         if (g.ammoClass === undefined) g.ammoClass = '';
+      }
+    });
+    // Backfill attachedSlot for already-attached weapon mods
+    const usedSlotsByW = {};
+    merged.gear.forEach(g => {
+      if (g && isAttachableMod(g) && g.attachedTo) {
+        const w = merged.gear.find(x => x && String(x.id) === String(g.attachedTo));
+        if (!w) return;
+        const info = getModMountInfo(g);
+        if (info.slotless || info.mounts.length === 0) { g.attachedSlot = ''; return; }
+        const wMounts = getWeaponMounts(w);
+        const wid = String(w.id);
+        if (!usedSlotsByW[wid]) usedSlotsByW[wid] = new Set();
+        if (g.attachedSlot && info.mounts.includes(g.attachedSlot) && wMounts.includes(g.attachedSlot) && !usedSlotsByW[wid].has(g.attachedSlot)) {
+          usedSlotsByW[wid].add(g.attachedSlot);
+        } else {
+          const pick = info.mounts.find(m => wMounts.includes(m) && !usedSlotsByW[wid].has(m)) || '';
+          g.attachedSlot = pick;
+          if (pick) usedSlotsByW[wid].add(pick);
+        }
       }
     });
   }
@@ -5734,6 +5754,10 @@ function openDetailPopup(kind, ref) {
       const aCls = isCat ? (g.fixedAmmoClass || getDefaultCatalogAmmoClass()) : (g.ammoClass || getDedicatedAmmoClass(g) || '');
       badges.push(`<span class="badge amber">${esc(aCls || 'Any Firearm')}</span>`);
     }
+    if (isAttachableMod(g)) {
+      const mInfo = getModMountInfo(g);
+      badges.push(`<span class="badge violet">Mount: ${esc(mInfo.label)}</span>`);
+    }
 
     const qty = isCat ? 1 : getGearQty(g);
     let totalVal = '';
@@ -5770,10 +5794,19 @@ function openDetailPopup(kind, ref) {
       if (ws && ws.loadedAmmo) {
         parts.push(`<div class="kv-row"><span>Loaded Ammo</span><strong class="mono">${esc(ws.loadedAmmo.name)} (${getWeaponCurrentAmmo(g)}/${getWeaponMaxAmmo(g)}, ${getGearQty(ws.loadedAmmo)} res)</strong></div>`);
       }
+      if (g.cat === 'Firearms') {
+        const wMounts = getWeaponMounts(g);
+        if (wMounts.length === 0) {
+          parts.push(`<div class="kv-row"><span>Attachment Mounts</span><span style="font-size:12px;color:var(--text-muted);">None (Hold-Out)</span></div>`);
+        } else {
+          const occ = isCat ? {} : getWeaponSlotOccupancy(g);
+          parts.push(`<div class="detail-desc-box"><strong>Attachment Mounts</strong> <span style="font-size:11px;color:var(--text-dim);">(1 per slot • Std integral mods don't use slots)</span><div class="detail-stat-grid" style="margin-top:6px;">${wMounts.map(s => makeStat(MOUNT_SLOT_LABELS[s] || s, (occ[s] && occ[s].name) ? occ[s].name : 'Empty')).join('')}</div></div>`);
+        }
+      }
       const stdMods = ws ? ws.stdMods : getWeaponStandardMods(g);
       const allMods = [
         ...stdMods.map(m => `Std: ${m}`),
-        ...(ws ? ws.attachedMods.map(m => m.name) : []),
+        ...(ws ? ws.attachedMods.map(m => (m.attachedSlot ? `${m.attachedSlot}: ` : '') + m.name) : []),
         ...(ws ? ws.specialTags : [])
       ];
       if (allMods.length > 0) {
@@ -5839,14 +5872,38 @@ function openDetailPopup(kind, ref) {
           </select>
         </div>` + (loadedIn.length > 0 ? `<div class="kv-row" style="font-size:12px;"><span>Currently Loaded In</span><strong style="color:var(--amber);text-align:right;">${esc(loadedIn.map(w => w.name).join(', '))}</strong></div>` : '');
       } else if (isMod) {
+        const attachedW = g.attachedTo ? ownedWeapons.find(w => String(w.id) === String(g.attachedTo)) : null;
+        const mInfo = getModMountInfo(g);
+        const slotPicker = (attachedW && !mInfo.slotless && mInfo.mounts.length > 1) ? (() => {
+          const wMounts = getWeaponMounts(attachedW);
+          const validSlots = mInfo.mounts.filter(m => wMounts.includes(m));
+          if (validSlots.length <= 1) return '';
+          const occ = getWeaponSlotOccupancy(attachedW, g.id);
+          return `<div class="popup-edit-row">
+            <span>Mount Slot</span>
+            <select style="flex:1;min-width:140px;" onchange="setAttachmentSlot('${g.id}', this.value)">
+              ${validSlots.map(s => {
+                const blocker = occ[s];
+                const lbl = MOUNT_SLOT_LABELS[s] || s;
+                return `<option value="${s}" ${g.attachedSlot === s ? 'selected' : ''} ${blocker ? 'disabled' : ''}>${esc(lbl)}${blocker ? ` (Occupied: ${esc(blocker.name)})` : ''}</option>`;
+              }).join('')}
+            </select>
+          </div>`;
+        })() : '';
         attachRow = `<div class="popup-edit-row">
           <span>Attached To Weapon</span>
           ${ownedWeapons.length === 0 ? `<span style="font-size:12px;color:var(--text-dim);">No weapons owned</span>` : `
           <select style="flex:1;min-width:140px;" onchange="assignAttachment('${g.id}', this.value)">
             <option value="">-- Unassigned --</option>
-            ${ownedWeapons.map(w => `<option value="${w.id}" ${String(g.attachedTo) === String(w.id) ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}
+            ${ownedWeapons.map(w => {
+              const isCur = String(g.attachedTo) === String(w.id);
+              const ev = evaluateModForWeapon(g, w);
+              const disabled = !isCur && !ev.ok;
+              const suffix = (!isCur && !ev.ok) ? ` — ${ev.reason}` : (isCur && g.attachedSlot ? ` [${MOUNT_SLOT_LABELS[g.attachedSlot] || g.attachedSlot}]` : '');
+              return `<option value="${w.id}" ${isCur ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${esc(w.name)}${esc(suffix)}</option>`;
+            }).join('')}
           </select>`}
-        </div>`;
+        </div>${slotPicker}`;
       }
       const defaultSplit = isAmmo && qty >= 20 ? 10 : 1;
       const splitRow = qty > 1 ? `<div class="popup-edit-row">
@@ -7235,6 +7292,157 @@ function isAttachableMod(g) {
   return g && (g.sub === 'Weapon Mod' || (g.cat === 'Accessories' && g.sub === 'Custom'));
 }
 
+const MOUNT_SLOT_LABELS = { Top: 'Top', Barrel: 'Barrel', Under: 'Underbarrel' };
+
+function getWeaponMounts(weapon) {
+  if (!weapon || weapon.cat !== 'Firearms') return [];
+  const sub = weapon.sub || '';
+  const name = (weapon.name || '').toLowerCase();
+  if (sub === 'Hold-Out') return [];
+  if (sub === 'Taser') return ['Top'];
+  if (sub === 'Dart Gun') return name.includes('rifle') ? ['Top', 'Under'] : ['Top'];
+  if (sub === 'Light Pistol' || sub === 'Heavy Pistol' || sub === 'Machine Pistol' || sub === 'SMG') return ['Top', 'Barrel'];
+  if (sub === 'Sniper Rifle') return name.includes('remington 950') ? ['Top', 'Barrel'] : ['Top', 'Barrel', 'Under'];
+  if (sub === 'Assault Rifle' || sub === 'Shotgun' || sub === 'Machine Gun') return ['Top', 'Barrel', 'Under'];
+  if (sub === 'Cannon' || sub === 'Launcher') return ['Top', 'Under'];
+  return ['Top', 'Barrel', 'Under'];
+}
+
+function getModMountInfo(mod) {
+  const n = String((mod && mod.name) || '').toLowerCase();
+  if (n.includes('imaging scope') || n.includes('periscope')) {
+    return { mounts: ['Top'], slotless: false, label: 'Top', checkWeapon: (w) => w.cat !== 'Firearms' ? 'Firearms only' : null };
+  }
+  if (n.includes('silencer') || n.includes('suppressor')) {
+    return {
+      mounts: ['Barrel'], slotless: false, label: 'Barrel',
+      checkWeapon: (w) => {
+        if (w.cat !== 'Firearms') return 'Firearms only';
+        if (w.sub === 'Shotgun') return 'No silencer on shotguns';
+        if (/\(cy\)/i.test(w.ammo || '')) return 'No silencer on revolvers';
+        return null;
+      }
+    };
+  }
+  if (n.includes('gas-vent') || n.includes('gas vent')) {
+    return { mounts: ['Barrel'], slotless: false, label: 'Barrel', checkWeapon: (w) => w.cat !== 'Firearms' ? 'Firearms only' : null };
+  }
+  if (n.includes('bipod') || n.includes('tripod') || n.includes('gyro mount') || n.includes('smart firing platform')) {
+    return { mounts: ['Under'], slotless: false, label: 'Underbarrel', checkWeapon: (w) => w.cat !== 'Firearms' ? 'Firearms only' : null };
+  }
+  if (n.includes('laser sight') || (n.includes('smartgun') && !n.includes('internal'))) {
+    return { mounts: ['Top', 'Under'], slotless: false, label: 'Top or Under', checkWeapon: (w) => w.cat !== 'Firearms' ? 'Firearms only' : null };
+  }
+  if (n.includes('smartgun') && n.includes('internal')) {
+    return {
+      mounts: [], slotless: true, label: 'Internal (No mount)',
+      checkWeapon: (w) => {
+        if (w.cat !== 'Firearms') return 'Firearms only';
+        if (getWeaponStandardMods(w).some(m => /smartgun/i.test(m))) return 'Already has Smartgun';
+        return null;
+      }
+    };
+  }
+  if (n.includes('shock pad')) {
+    const okSubs = ['Assault Rifle', 'Sniper Rifle', 'Shotgun', 'Machine Gun', 'Cannon', 'Launcher'];
+    return {
+      mounts: [], slotless: true, label: 'Stock (No mount)',
+      checkWeapon: (w) => (w.cat !== 'Firearms' || !okSubs.includes(w.sub || '')) ? 'Rifles/Shotguns/Heavy only' : null
+    };
+  }
+  if (n.includes('hidden arm slide')) {
+    const okSubs = ['Hold-Out', 'Light Pistol', 'Taser'];
+    return {
+      mounts: [], slotless: true, label: 'Carrier (No mount)',
+      checkWeapon: (w) => (w.cat !== 'Firearms' || !okSubs.includes(w.sub || '')) ? 'Hold-Out/Light Pistol/Taser only' : null
+    };
+  }
+  if (n.includes('concealable holster')) {
+    const okSubs = ['Hold-Out', 'Light Pistol', 'Heavy Pistol', 'Machine Pistol', 'Taser', 'Dart Gun'];
+    return {
+      mounts: [], slotless: true, label: 'Carrier (No mount)',
+      checkWeapon: (w) => {
+        if (w.cat !== 'Firearms' || !okSubs.includes(w.sub || '')) return 'Pistols & Tasers only';
+        if (w.sub === 'Dart Gun' && /rifle/i.test(w.name || '')) return 'Pistols & Tasers only';
+        return null;
+      }
+    };
+  }
+  if (n.includes('spare clip')) {
+    return { mounts: [], slotless: true, label: 'Accessory (No mount)', checkWeapon: (w) => w.cat !== 'Firearms' ? 'Firearms only' : null };
+  }
+  return { mounts: [], slotless: true, label: 'No mount', checkWeapon: () => null };
+}
+
+function getWeaponSlotOccupancy(weapon, excludeModId = null) {
+  const occ = { Top: null, Barrel: null, Under: null };
+  if (!weapon) return occ;
+  const wMounts = getWeaponMounts(weapon);
+  charState.gear.forEach(g => {
+    if (!isAttachableMod(g) || !g.attachedTo || String(g.attachedTo) !== String(weapon.id)) return;
+    if (excludeModId && String(g.id) === String(excludeModId)) return;
+    const info = getModMountInfo(g);
+    if (info.slotless || info.mounts.length === 0) return;
+    let slot = g.attachedSlot;
+    if (!slot || !info.mounts.includes(slot) || !wMounts.includes(slot)) {
+      slot = info.mounts.find(m => wMounts.includes(m) && !occ[m]) || info.mounts.find(m => wMounts.includes(m)) || '';
+    }
+    if (slot && occ[slot] === null) occ[slot] = g;
+  });
+  return occ;
+}
+
+function evaluateModForWeapon(mod, weapon) {
+  if (!mod || !weapon) return { ok: false, reason: 'Invalid target', availableSlots: [], allValidSlots: [], preferredSlot: '' };
+  const info = getModMountInfo(mod);
+  const wErr = info.checkWeapon ? info.checkWeapon(weapon) : null;
+  if (wErr) return { ok: false, reason: wErr, availableSlots: [], allValidSlots: [], preferredSlot: '' };
+  if (info.slotless || info.mounts.length === 0) {
+    return { ok: true, reason: '', availableSlots: [], allValidSlots: [], preferredSlot: '' };
+  }
+  const wMounts = getWeaponMounts(weapon);
+  if (wMounts.length === 0) {
+    return { ok: false, reason: 'No accessory mounts', availableSlots: [], allValidSlots: [], preferredSlot: '' };
+  }
+  const validSlots = info.mounts.filter(m => wMounts.includes(m));
+  if (validSlots.length === 0) {
+    return { ok: false, reason: `Needs ${info.label} mount`, availableSlots: [], allValidSlots: [], preferredSlot: '' };
+  }
+  const occ = getWeaponSlotOccupancy(weapon, mod.id);
+  const freeSlots = validSlots.filter(s => !occ[s]);
+  if (freeSlots.length === 0) {
+    const blocker = occ[validSlots[0]];
+    const slotLbl = MOUNT_SLOT_LABELS[validSlots[0]] || validSlots[0];
+    return {
+      ok: false,
+      reason: `${slotLbl} occupied (${blocker ? blocker.name : 'full'})`,
+      availableSlots: [],
+      allValidSlots: validSlots,
+      preferredSlot: ''
+    };
+  }
+  const preferredSlot = (mod.attachedSlot && freeSlots.includes(mod.attachedSlot)) ? mod.attachedSlot : freeSlots[0];
+  return { ok: true, reason: '', availableSlots: freeSlots, allValidSlots: validSlots, preferredSlot };
+}
+
+function setAttachmentSlot(modId, newSlot) {
+  const mod = charState.gear.find(x => String(x.id) === String(modId));
+  if (!mod || !mod.attachedTo) return;
+  const w = charState.gear.find(x => String(x.id) === String(mod.attachedTo));
+  if (!w) return;
+  const ev = evaluateModForWeapon(mod, w);
+  if (!ev.availableSlots.includes(newSlot)) {
+    const occ = getWeaponSlotOccupancy(w, mod.id);
+    const blocker = occ[newSlot];
+    showToast(`${MOUNT_SLOT_LABELS[newSlot] || newSlot} mount is already occupied${blocker ? ' by ' + blocker.name : ''}.`);
+    renderAll();
+    return;
+  }
+  mod.attachedSlot = newSlot;
+  showToast(`Moved ${mod.name} to ${MOUNT_SLOT_LABELS[newSlot] || newSlot} mount`);
+  renderAll();
+}
+
 function isAmmoItem(g) {
   return g && ((g.sub && /ammo/i.test(g.sub)) || (g.cat === 'Accessories' && /ammo|rounds|stick-n-shock/i.test(g.name || '')));
 }
@@ -7420,6 +7628,7 @@ function splitGearStack(id) {
     qty: splitQty,
     ledgerId: null,
     attachedTo: '',
+    attachedSlot: '',
     equipped: false,
     bonded: false,
     active: false,
@@ -7827,7 +8036,7 @@ function confirmSellGear() {
     if (loaded && cur > 0) loaded.qty = getGearQty(loaded) + cur;
   }
   charState.gear.forEach(x => {
-    if (x.attachedTo && String(x.attachedTo) === String(itemId)) x.attachedTo = '';
+    if (x.attachedTo && String(x.attachedTo) === String(itemId)) { x.attachedTo = ''; x.attachedSlot = ''; }
     if (x.loadedAmmoId && String(x.loadedAmmoId) === String(itemId)) {
       x.loadedAmmoId = '';
       x.currentAmmo = 0;
@@ -7880,7 +8089,7 @@ function removeGear(id, refund = false) {
     if (loaded && cur > 0) loaded.qty = getGearQty(loaded) + cur;
   }
   charState.gear.forEach(g => {
-    if (g.attachedTo && String(g.attachedTo) === String(id)) g.attachedTo = '';
+    if (g.attachedTo && String(g.attachedTo) === String(id)) { g.attachedTo = ''; g.attachedSlot = ''; }
     if (g.loadedAmmoId && String(g.loadedAmmoId) === String(id)) {
       g.loadedAmmoId = '';
       g.currentAmmo = 0;
@@ -7974,7 +8183,25 @@ function assignAttachment(modId, weaponId) {
     }
   }
 
+  if (!ammoMode && weaponId) {
+    const w = charState.gear.find(x => String(x.id) === String(weaponId));
+    if (!w) return;
+    const ev = evaluateModForWeapon(mod, w);
+    if (!ev.ok) {
+      showToast(`Cannot attach ${mod.name} to ${w.name}: ${ev.reason}`);
+      renderAll();
+      return;
+    }
+    mod.attachedTo = weaponId;
+    mod.attachedSlot = ev.preferredSlot || '';
+    const slotNote = mod.attachedSlot ? ` (${MOUNT_SLOT_LABELS[mod.attachedSlot] || mod.attachedSlot} mount)` : '';
+    showToast(`Attached ${mod.name} to ${w.name}${slotNote}`);
+    renderAll();
+    return;
+  }
+
   mod.attachedTo = weaponId || '';
+  if (!weaponId) mod.attachedSlot = '';
 
   if (ammoMode && weaponId) {
     const w = charState.gear.find(x => String(x.id) === String(weaponId));
@@ -7990,9 +8217,6 @@ function assignAttachment(modId, weaponId) {
         showToast(`Loaded ${mod.name} into ${w.name}`);
       }
     }
-  } else if (weaponId) {
-    const w = charState.gear.find(x => String(x.id) === String(weaponId));
-    showToast(`Attached ${mod.name} to ${w ? w.name : 'weapon'}`);
   } else {
     showToast(`${ammoMode ? 'Unloaded' : 'Detached'} ${mod.name}`);
   }
@@ -9218,7 +9442,7 @@ function renderFullSheetTab() {
             : '';
           const modPillsHtml = [
             ...ws.stdMods.map(m => `<span class="badge muted" title="Included as standard">Std: ${esc(m)}</span>`),
-            ...ws.attachedMods.map(m => `<span class="badge violet">${esc(m.name)}</span>`),
+            ...ws.attachedMods.map(m => `<span class="badge violet">${m.attachedSlot ? esc(m.attachedSlot) + ': ' : ''}${esc(m.name)}</span>`),
             ...ws.specialTags.map(t => `<span class="badge cyan">${esc(t)}</span>`)
           ].join('');
           return { w, ws, modeLabel, modeInfo, printModeInfo, ammoBadge, ammoSwapHtml, modPillsHtml };
@@ -9542,7 +9766,7 @@ function renderFullSheetTab() {
                     }
                   } else if (g.attachedTo) {
                     const parentW = charState.gear.find(w => String(w.id) === String(g.attachedTo));
-                    if (parentW) attachedBadge = `<span class="badge violet" style="margin-right:4px;">On: ${esc(parentW.name)}</span>`;
+                    if (parentW) attachedBadge = `<span class="badge violet" style="margin-right:4px;">On: ${esc(parentW.name)}${g.attachedSlot ? ' (' + esc(g.attachedSlot) + ')' : ''}</span>`;
                   }
                   const ammoClassTag = isAmmoItem(g) ? ` [${esc(g.ammoClass || 'Any')}]` : '';
                   return `<tr class="drag-item" data-drag-list="gear" data-drag-group="${esc(grp)}" data-drag-key="${g.id}">
