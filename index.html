@@ -1684,7 +1684,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v34</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v35</div>
       </div>
     </div>
   </div>
@@ -2087,7 +2087,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v34';
+const APP_VERSION = 'v35';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -5294,6 +5294,26 @@ function popupBuyOffQuality(idx) {
   buyOffQuality(idx);
 }
 
+function describeWeaponModes(modeStr) {
+  if (!modeStr) return '';
+  const tokens = String(modeStr).toUpperCase().split(/[\s/,]+/).filter(Boolean);
+  const modeMap = {
+    SS: 'SS (Single Shot: 1 rd, no cumulative recoil)',
+    SA: 'SA (Semi-Auto: 1 rd Simple; 3-rd Burst Complex, -2 Def)',
+    BF: 'BF (Burst Fire: 3 rds Simple, -2 Def; 6-rd Long Burst Complex, -5 Def)',
+    FA: 'FA (Full-Auto: 6 rds Simple, -5 Def; 10 rds Complex, -9 Def)'
+  };
+  const seen = new Set();
+  const list = [];
+  tokens.forEach(t => {
+    if (modeMap[t] && !seen.has(t)) {
+      seen.add(t);
+      list.push(modeMap[t]);
+    }
+  });
+  return list.join(' • ');
+}
+
 function lookupGearRulesRef(g) {
   if (!g) return null;
   const rawName = String(g.name || '').trim();
@@ -5301,20 +5321,32 @@ function lookupGearRulesRef(g) {
   if (SR5_RULES_REF.gear[rawName]) return SR5_RULES_REF.gear[rawName];
   if (SR5_RULES_REF.gear[baseName]) return SR5_RULES_REF.gear[baseName];
 
-  // Category-level Core Rulebook fallbacks for weapons, commlinks, cyberdecks, vehicles
+  // Category-level Core Rulebook fallbacks tailored to the specific item
   if (g.cat === 'Firearms') {
-    if (g.sub === 'Taser') return { page: 'p. 424', text: 'Fires electroshock darts dealing Electrical Stun damage S(e) at AP -5. Target suffers -5 Initiative Score and -1 to all actions for 1 Combat Turn (Nonconductivity armor adds full rating).' };
-    if (g.sub === 'Shotgun') return { page: 'p. 180 / p. 429', text: 'Fires solid slugs or flechette shot. With flechette, choose Narrow (normal), Medium (-3 Defense, -2 DV), or Wide (-5 Defense, -4 DV) choke spread.' };
-    if (g.sub === 'Launcher') return { page: 'p. 181 / p. 430', text: 'Fires minigrenades using Heavy Weapons + AGI [Acc] (3) with 2D6m scatter (hits reduce scatter by 1m each if threshold not met).' };
-    if (g.sub === 'Dart Gun') return { page: 'p. 429', text: 'Fires Injection Darts loaded with a drug or toxin (Exotic Ranged Weapon). Needs 1 net hit vs. unarmored or 3 net hits vs. armored targets to inject payload.' };
-    return { page: 'p. 424', text: `Ranged firearm (${g.sub || 'Firearm'}). Attack with ${g.skill || 'Pistols'} + AGI [Accuracy]. Firing Modes: SS (Single Shot), SA (Semi-Auto), BF (Burst Fire: 3 rds, -2 Def), FA (Full-Auto: 6 rds -5 Def / 10 rds -9 Def).` };
+    const modeDesc = describeWeaponModes(g.mode);
+    if (g.sub === 'Taser') return { page: 'p. 424', text: 'Electrical damage: target suffers -5 Initiative Score and -1 to all actions for 1 Combat Turn (Nonconductivity armor adds full rating).' };
+    if (g.sub === 'Shotgun') {
+      const base = 'With flechette ammo, choose Narrow (normal), Medium (-3 Def, -2 DV), or Wide (-5 Def, -4 DV) choke spread.';
+      return { page: 'p. 180 / p. 429', text: modeDesc ? `${base} ${modeDesc}.` : base };
+    }
+    if (g.sub === 'Launcher') return { page: 'p. 181 / p. 430', text: 'Fires minigrenades (Threshold 3, 2D6m scatter; hits reduce scatter by 1m each if threshold not met). Double uncompensated recoil.' };
+    if (g.sub === 'Dart Gun') return { page: 'p. 429', text: 'Fires Injection Darts loaded with a drug or toxin. Needs 1 net hit vs. unarmored or 3 net hits vs. armored targets to inject payload.' };
+    const notes = [];
+    if (modeDesc) notes.push(modeDesc + '.');
+    if (g.sub === 'Machine Pistol') notes.push('May use Pistols skill when firing in SA mode.');
+    if (g.sub === 'Machine Gun' || g.sub === 'Cannon') notes.push('Double modifiers for uncompensated recoil (p. 175).');
+    return notes.length ? { page: 'p. 424', text: notes.join(' ') } : null;
   }
   if (g.cat === 'Melee') {
-    if (g.sub === 'Thrown') return { page: 'p. 185 / p. 423', text: 'Aerodynamic thrown weapon using Throwing Weapons + AGI [Physical]. Range increments based on STR.' };
-    if (g.sub === 'Projectile') return { page: 'p. 423', text: 'Silent projectile weapon using Archery + AGI [Acc]. Bow requires STR >= Rating to draw without penalty.' };
-    if (/stun baton|shock gloves/i.test(rawName)) return { page: 'p. 170 / p. 422', text: 'Melee electrical weapon dealing Stun Electrical damage S(e) at AP -5. Target suffers -5 Initiative Score and -1 to all actions for 1 Combat Turn (10 charges; recharges 1/10s).' };
-    if (/monofilament whip/i.test(rawName)) return { page: 'p. 422', text: 'Exotic monomolecular filament (Reach 2, 12P, AP -8). Ignores STR for DV. On a critical glitch, the wielder hits themselves for full damage.' };
-    return { page: 'p. 184 / p. 422', text: `Melee weapon (${g.sub || 'Melee'}). Attack with ${g.skill || 'Blades'} + AGI [Accuracy] vs. REA + INT (or Block/Parry Interrupt). Reach difference modifies defender's dice pool.` };
+    if (g.sub === 'Thrown') return { page: 'p. 185 / p. 423', text: 'Aerodynamic thrown weapon; range increments are based on STR.' };
+    if (g.sub === 'Projectile') {
+      return /bow/i.test(rawName)
+        ? { page: 'p. 423', text: 'Silent projectile weapon. Requires STR ≥ Rating to draw without penalty.' }
+        : { page: 'p. 423', text: 'Silent projectile weapon.' };
+    }
+    if (/stun baton|shock gloves/i.test(rawName)) return { page: 'p. 170 / p. 422', text: 'Electrical damage: target suffers -5 Initiative Score and -1 to all actions for 1 Combat Turn (10 charges; recharges 1/10s).' };
+    if (/monofilament whip/i.test(rawName)) return { page: 'p. 422', text: 'Ignores STR for DV. On a critical glitch, the wielder hits themselves for full damage.' };
+    return { page: 'p. 184 / p. 422', text: 'Opposed by REA + INT (or Block/Parry Interrupt). Reach difference modifies defender\'s dice pool.' };
   }
   if (g.cat === 'Electronics' && g.sub === 'Commlink') {
     return { page: 'p. 438', text: 'Personal Matrix device & PAN hub. Can slave up to (Device Rating × 3) devices to use its Firewall/Data Processing for Matrix defense.' };
@@ -8049,24 +8081,36 @@ function finalizeAddGear(item, isAug, grade, unitCost, qty, note) {
   const totalCost = cleanUnit * cleanQty;
   const ledgerId = (uiFilters.deductOnAdd && totalCost > 0) ? (Date.now() + Math.random()) : null;
   const ammoCls = isBatch10 ? (item.fixedAmmoClass || getDefaultCatalogAmmoClass()) : undefined;
-  const entry = {
-    ...item,
-    name: cleanName,
-    sub: cleanSub,
-    ammoClass: isBatch10 ? ammoCls : undefined,
-    id: Date.now() + Math.random(),
-    cost: cleanUnit,
-    grade: isAug ? grade : undefined,
-    bonded: false,
-    ledgerId,
-    qty: cleanQty,
-    equipped: item.cat === 'Armor',
-    notes: note || '',
-    attachedTo: '',
-    target: (getFocusChoiceOptions(item) ? getFocusChoiceOptions(item)[0] : '')
-  };
-  charState.gear.push(entry);
   const classTag = (isBatch10 && ammoCls) ? ` [${ammoCls}]` : '';
+
+  const existingAmmo = isBatch10
+    ? (charState.gear.find(g => isAmmoItem(g) && g.name === cleanName && (g.ammoClass || '') === (ammoCls || '') && !(g.notes || '').trim())
+       || charState.gear.find(g => isAmmoItem(g) && g.name === cleanName && (g.ammoClass || '') === (ammoCls || '')))
+    : null;
+
+  if (existingAmmo) {
+    existingAmmo.qty = getGearQty(existingAmmo) + cleanQty;
+    if (existingAmmo.ledgerId) existingAmmo.ledgerId = null;
+  } else {
+    const entry = {
+      ...item,
+      name: cleanName,
+      sub: cleanSub,
+      ammoClass: isBatch10 ? ammoCls : undefined,
+      id: Date.now() + Math.random(),
+      cost: cleanUnit,
+      grade: isAug ? grade : undefined,
+      bonded: false,
+      ledgerId: isBatch10 ? null : ledgerId,
+      qty: cleanQty,
+      equipped: item.cat === 'Armor',
+      notes: note || '',
+      attachedTo: '',
+      target: (getFocusChoiceOptions(item) ? getFocusChoiceOptions(item)[0] : '')
+    };
+    charState.gear.push(entry);
+  }
+
   if (ledgerId) {
     const qtyPrefix = cleanQty > 1 ? `${cleanQty}x ` : '';
     const gradeTag = isAug && grade !== 'Standard' ? ` (${grade})` : '';
@@ -8078,7 +8122,12 @@ function finalizeAddGear(item, isAug, grade, unitCost, qty, note) {
       date: new Date().toLocaleDateString()
     });
   }
-  showToast(`Added ${cleanQty > 1 ? cleanQty + 'x ' : ''}${cleanName}${classTag}${isAug && grade !== 'Standard' ? ` (${grade})` : ''}${ledgerId ? ` (-${fmtNuyenCeil(totalCost)}¥)` : ''}`);
+
+  if (existingAmmo) {
+    showToast(`Added +${cleanQty} ${cleanName}${classTag} (${existingAmmo.qty} reserve)${ledgerId ? ` (-${fmtNuyenCeil(totalCost)}¥)` : ''}`);
+  } else {
+    showToast(`Added ${cleanQty > 1 ? cleanQty + 'x ' : ''}${cleanName}${classTag}${isAug && grade !== 'Standard' ? ` (${grade})` : ''}${ledgerId ? ` (-${fmtNuyenCeil(totalCost)}¥)` : ''}`);
+  }
   renderAll();
 }
 
@@ -8267,7 +8316,7 @@ function setGearQty(id, qty) {
     : Math.max(1, isNaN(parsed) ? 1 : parsed);
   g.qty = newQty;
   // In CharGen, updating Qty adjusts the linked purchase cost; in Career Mode, keep past ledger untouched
-  if (g.ledgerId && charState.mode !== 'career') {
+  if (g.ledgerId && charState.mode !== 'career' && !isAmmoItem(g)) {
     const le = charState.ledger.find(l => String(l.id) === String(g.ledgerId));
     if (le) {
       le.amount = -((Number(g.cost) || 0) * newQty);
