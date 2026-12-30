@@ -1684,7 +1684,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v29</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v30</div>
       </div>
     </div>
   </div>
@@ -2087,7 +2087,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v29';
+const APP_VERSION = 'v30';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -2746,6 +2746,11 @@ const IMPROVED_SENSE_OPTIONS = [
   'Low-Frequency Hearing', 'High-Frequency Hearing', 'Sound Damper', 'Ultrasound'
 ];
 const FOCUS_CATEGORY_OPTIONS = ['Combat', 'Detection', 'Health', 'Illusion', 'Manipulation'];
+const FIREARM_CLASSES = [
+  'Hold-Out', 'Light Pistol', 'Heavy Pistol', 'Machine Pistol',
+  'SMG', 'Assault Rifle', 'Sniper Rifle', 'Shotgun',
+  'Machine Gun', 'Taser', 'Cannon', 'Launcher'
+];
 
 function getQualityChoiceOptions(name) {
   if (name === 'Exceptional Attribute') return ['BOD','AGI','REA','STR','WIL','LOG','INT','CHA','MAG','RES'];
@@ -2893,6 +2898,7 @@ let uiFilters = {
   gearCat: 'Firearms',
   deductOnAdd: true,
   augGrade: 'Standard',
+  ammoClass: undefined,
   skillOwnedOnly: false,
   groupsCollapsed: false,
   collapsedGearGroups: {},
@@ -3437,7 +3443,7 @@ function migrateCharacterState(c) {
     const maxE = Number(merged.attributes && merged.attributes.EDG) || 1;
     merged.currentEdge = Math.max(0, Math.min(maxE, Number(merged.currentEdge) || 0));
   }
-  // Migrate legacy (10x) ammo batches to individual rounds with fractional per-round cost
+  // Migrate legacy (10x) ammo batches to individual rounds & migrate attachedTo -> weapon.loadedAmmoId
   if (Array.isArray(merged.gear)) {
     merged.gear.forEach(g => {
       if (g && (g.sub === 'Ammo (10x)' || (g.cat === 'Accessories' && /\(10x\)/i.test(g.name || '')))) {
@@ -3445,6 +3451,21 @@ function migrateCharacterState(c) {
         g.cost = (Number(g.cost) || 0) / 10;
         g.name = String(g.name || '').replace(/\s*\(10x\)/i, '').trim();
         g.sub = 'Ammo';
+      }
+    });
+    merged.gear.forEach(g => {
+      if (g && g.cat === 'Accessories' && (g.sub === 'Ammo' || g.sub === 'Ammo (10x)')) {
+        if (g.attachedTo) {
+          const parentW = merged.gear.find(w => w && String(w.id) === String(g.attachedTo));
+          if (parentW && parentW.cat === 'Firearms') {
+            if (!parentW.loadedAmmoId) parentW.loadedAmmoId = g.id;
+            if (!g.ammoClass && parentW.sub && FIREARM_CLASSES.includes(parentW.sub)) {
+              g.ammoClass = parentW.sub;
+            }
+          }
+          g.attachedTo = '';
+        }
+        if (g.ammoClass === undefined) g.ammoClass = '';
       }
     });
   }
@@ -5701,6 +5722,10 @@ function openDetailPopup(kind, ref) {
     }
     const augGrade = isCat ? (g.cat === 'Augmentations' ? (uiFilters.augGrade || 'Standard') : '') : (g.grade || '');
     if (g.cat === 'Augmentations') badges.push(`<span class="badge amber">${esc(augGrade || 'Standard')}</span>`);
+    if (isAmmoItem(g)) {
+      const aCls = isCat ? getDefaultCatalogAmmoClass() : (g.ammoClass || '');
+      badges.push(`<span class="badge amber">${esc(aCls || 'Any Firearm')}</span>`);
+    }
 
     const qty = isCat ? 1 : getGearQty(g);
     let totalVal = '';
@@ -5796,17 +5821,33 @@ function openDetailPopup(kind, ref) {
       const bk = (Number(g.bindKarma) || 0) * qty;
 
       let attachRow = '';
-      if (isMod || isAmmo) {
-        const targets = isAmmo ? ownedWeapons.filter(w => w.cat === 'Firearms') : ownedWeapons;
+      if (isAmmo) {
+        const loadedIn = charState.gear.filter(w => w.cat === 'Firearms' && String(w.loadedAmmoId) === String(g.id));
         attachRow = `<div class="popup-edit-row">
-          <span>${isAmmo ? 'Loaded In Firearm' : 'Attached To Weapon'}</span>
-          ${targets.length === 0 ? `<span style="font-size:12px;color:var(--text-dim);">No ${isAmmo ? 'firearms' : 'weapons'} owned</span>` : `
+          <span>Firearm Class</span>
+          <select style="flex:1;min-width:140px;" onchange="setAmmoClass('${g.id}', this.value)">
+            <option value="" ${!g.ammoClass ? 'selected' : ''}>Any Firearm</option>
+            ${FIREARM_CLASSES.map(c => `<option value="${esc(c)}" ${g.ammoClass === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+          </select>
+        </div>` + (loadedIn.length > 0 ? `<div class="kv-row" style="font-size:12px;"><span>Currently Loaded In</span><strong style="color:var(--amber);text-align:right;">${esc(loadedIn.map(w => w.name).join(', '))}</strong></div>` : '');
+      } else if (isMod) {
+        attachRow = `<div class="popup-edit-row">
+          <span>Attached To Weapon</span>
+          ${ownedWeapons.length === 0 ? `<span style="font-size:12px;color:var(--text-dim);">No weapons owned</span>` : `
           <select style="flex:1;min-width:140px;" onchange="assignAttachment('${g.id}', this.value)">
-            <option value="">${isAmmo ? '-- Unloaded --' : '-- Unassigned --'}</option>
-            ${targets.map(w => `<option value="${w.id}" ${String(g.attachedTo) === String(w.id) ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}
+            <option value="">-- Unassigned --</option>
+            ${ownedWeapons.map(w => `<option value="${w.id}" ${String(g.attachedTo) === String(w.id) ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}
           </select>`}
         </div>`;
       }
+      const defaultSplit = isAmmo && qty >= 20 ? 10 : 1;
+      const splitRow = qty > 1 ? `<div class="popup-edit-row">
+        <span>Split Stack</span>
+        <div style="display:inline-flex;align-items:center;gap:6px;">
+          <input type="number" id="popup-split-qty" min="1" max="${qty - 1}" value="${defaultSplit}" style="width:66px;text-align:center;min-height:30px;padding:3px;">
+          <button type="button" class="sm" onclick="splitGearStack('${g.id}')">Split Off</button>
+        </div>
+      </div>` : '';
 
       parts.push(`<div class="popup-edit-sec">
         <div class="popup-edit-hdr"><span>Manage Item</span><span class="mono" style="color:var(--emerald);">${totalVal}¥</span></div>
@@ -5818,6 +5859,7 @@ function openDetailPopup(kind, ref) {
             <button type="button" onclick="stepGearQtyBy('${g.id}', ${isAmmo ? 10 : 1})">${isAmmo ? '+10' : '+'}</button>
           </div>
         </div>
+        ${splitRow}
         ${g.cat === 'Armor' ? `<div class="popup-edit-row"><span>Armor Status</span><button type="button" class="${g.equipped ? 'success' : ''} sm" onclick="toggleEquipGear('${g.id}')">${g.equipped ? 'Equipped ✓' : 'Equip Armor'}</button></div>` : ''}
         ${g.cat === 'Magical' && g.sub === 'Focus' ? `
           <div class="popup-edit-row">
@@ -7292,11 +7334,75 @@ function getWeaponStandardMods(weapon) {
   return catItem ? catItem.stdMods : [];
 }
 
+function isAmmoCompatibleWithWeapon(ammo, weapon) {
+  if (!isAmmoItem(ammo) || !weapon || weapon.cat !== 'Firearms') return false;
+  return !ammo.ammoClass || ammo.ammoClass === weapon.sub;
+}
+
+function getLoadedAmmoForWeapon(weapon) {
+  if (!weapon || weapon.cat !== 'Firearms') return null;
+  if (weapon.loadedAmmoId) {
+    const found = charState.gear.find(g => isAmmoItem(g) && String(g.id) === String(weapon.loadedAmmoId));
+    if (found) return found;
+  }
+  return charState.gear.find(g => isAmmoItem(g) && g.attachedTo && String(g.attachedTo) === String(weapon.id)) || null;
+}
+
+function getDefaultCatalogAmmoClass() {
+  if (uiFilters.ammoClass !== undefined) return uiFilters.ammoClass;
+  const firstGun = charState.gear.find(g => g.cat === 'Firearms' && g.sub && FIREARM_CLASSES.includes(g.sub));
+  return firstGun ? firstGun.sub : '';
+}
+
+function setAmmoClass(id, cls) {
+  const g = charState.gear.find(x => String(x.id) === String(id));
+  if (!g || !isAmmoItem(g)) return;
+  g.ammoClass = cls || '';
+  // Unload from any firearm that is no longer compatible with the new class
+  charState.gear.forEach(w => {
+    if (w.cat === 'Firearms' && String(w.loadedAmmoId) === String(id) && !isAmmoCompatibleWithWeapon(g, w)) {
+      const cur = getWeaponCurrentAmmo(w);
+      if (cur > 0) g.qty = getGearQty(g) + cur;
+      w.currentAmmo = 0;
+      w.loadedAmmoId = '';
+    }
+  });
+  renderAll();
+}
+
+function splitGearStack(id) {
+  const idx = charState.gear.findIndex(x => String(x.id) === String(id));
+  if (idx < 0) return;
+  const g = charState.gear[idx];
+  const curQty = getGearQty(g);
+  if (curQty <= 1) return;
+  const inp = document.getElementById('popup-split-qty');
+  const raw = inp ? parseInt(inp.value, 10) : 1;
+  const splitQty = Math.max(1, Math.min(curQty - 1, isNaN(raw) ? 1 : raw));
+  g.qty = curQty - splitQty;
+  // Clear linked CharGen ledgerId on both halves so refunding either half uses unitCost * qty accurately
+  if (g.ledgerId) g.ledgerId = null;
+  const clone = {
+    ...g,
+    id: Date.now() + Math.random(),
+    qty: splitQty,
+    ledgerId: null,
+    attachedTo: '',
+    equipped: false,
+    bonded: false,
+    active: false,
+    loadedAmmoId: '',
+    currentAmmo: undefined
+  };
+  charState.gear.splice(idx + 1, 0, clone);
+  showToast(`Split off ${splitQty}x ${g.name}`);
+  renderAll();
+}
+
 function getWeaponComputedStats(weapon, applyWound = false, applySustain = false) {
   const stdMods = getWeaponStandardMods(weapon);
-  const allLinked = charState.gear.filter(g => g.attachedTo && String(g.attachedTo) === String(weapon.id));
-  const attachedMods = allLinked.filter(g => !isAmmoItem(g));
-  const loadedAmmo = allLinked.find(g => isAmmoItem(g)) || null;
+  const attachedMods = charState.gear.filter(g => !isAmmoItem(g) && g.attachedTo && String(g.attachedTo) === String(weapon.id));
+  const loadedAmmo = getLoadedAmmoForWeapon(weapon);
   const sk = weapon.skill || (weapon.cat === 'Firearms' ? 'Pistols' : 'Blades');
   const basePool = getSkillDicePool(sk, applyWound, applySustain);
 
@@ -7561,10 +7667,12 @@ function finalizeAddGear(item, isAug, grade, unitCost, qty, note) {
   const cleanSub = isBatch10 ? 'Ammo' : item.sub;
   const totalCost = cleanUnit * cleanQty;
   const ledgerId = (uiFilters.deductOnAdd && totalCost > 0) ? (Date.now() + Math.random()) : null;
+  const ammoCls = isBatch10 ? getDefaultCatalogAmmoClass() : undefined;
   const entry = {
     ...item,
     name: cleanName,
     sub: cleanSub,
+    ammoClass: isBatch10 ? ammoCls : undefined,
     id: Date.now() + Math.random(),
     cost: cleanUnit,
     grade: isAug ? grade : undefined,
@@ -7577,18 +7685,19 @@ function finalizeAddGear(item, isAug, grade, unitCost, qty, note) {
     target: (getFocusChoiceOptions(item) ? getFocusChoiceOptions(item)[0] : '')
   };
   charState.gear.push(entry);
+  const classTag = (isBatch10 && ammoCls) ? ` [${ammoCls}]` : '';
   if (ledgerId) {
     const qtyPrefix = cleanQty > 1 ? `${cleanQty}x ` : '';
     const gradeTag = isAug && grade !== 'Standard' ? ` (${grade})` : '';
     const noteTag = note ? ` — ${note}` : '';
     charState.ledger.push({
       id: ledgerId,
-      desc: `Purchased ${qtyPrefix}${cleanName}${gradeTag}${noteTag}`,
+      desc: `Purchased ${qtyPrefix}${cleanName}${classTag}${gradeTag}${noteTag}`,
       amount: -totalCost,
       date: new Date().toLocaleDateString()
     });
   }
-  showToast(`Added ${cleanQty > 1 ? cleanQty + 'x ' : ''}${cleanName}${isAug && grade !== 'Standard' ? ` (${grade})` : ''}${ledgerId ? ` (-${fmtNuyenCeil(totalCost)}¥)` : ''}`);
+  showToast(`Added ${cleanQty > 1 ? cleanQty + 'x ' : ''}${cleanName}${classTag}${isAug && grade !== 'Standard' ? ` (${grade})` : ''}${ledgerId ? ` (-${fmtNuyenCeil(totalCost)}¥)` : ''}`);
   renderAll();
 }
 
@@ -7680,8 +7789,17 @@ function confirmSellGear() {
   const itemId = g.id;
   closeSellGearModal();
 
+  if (g.cat === 'Firearms' && g.loadedAmmoId) {
+    const loaded = getLoadedAmmoForWeapon(g);
+    const cur = getWeaponCurrentAmmo(g);
+    if (loaded && cur > 0) loaded.qty = getGearQty(loaded) + cur;
+  }
   charState.gear.forEach(x => {
     if (x.attachedTo && String(x.attachedTo) === String(itemId)) x.attachedTo = '';
+    if (x.loadedAmmoId && String(x.loadedAmmoId) === String(itemId)) {
+      x.loadedAmmoId = '';
+      x.currentAmmo = 0;
+    }
   });
   charState.gear = charState.gear.filter(x => String(x.id) !== String(itemId));
   if (amt > 0) {
@@ -7723,8 +7841,18 @@ function addCustomGear() {
 
 function removeGear(id, refund = false) {
   const item = charState.gear.find(g => String(g.id) === String(id));
+  // If removing a firearm with loaded rounds, return clip rounds to reserve
+  if (item && item.cat === 'Firearms' && item.loadedAmmoId) {
+    const loaded = getLoadedAmmoForWeapon(item);
+    const cur = getWeaponCurrentAmmo(item);
+    if (loaded && cur > 0) loaded.qty = getGearQty(loaded) + cur;
+  }
   charState.gear.forEach(g => {
     if (g.attachedTo && String(g.attachedTo) === String(id)) g.attachedTo = '';
+    if (g.loadedAmmoId && String(g.loadedAmmoId) === String(id)) {
+      g.loadedAmmoId = '';
+      g.currentAmmo = 0;
+    }
   });
   if (refund && item) {
     if (item.ledgerId) {
@@ -7865,12 +7993,47 @@ function stepWeaponAmmo(weaponId, delta) {
 }
 
 function quickSwapWeaponAmmo(weaponId, ammoId) {
+  const w = charState.gear.find(x => String(x.id) === String(weaponId));
+  if (!w || w.cat !== 'Firearms') return;
+
+  const oldAmmo = getLoadedAmmoForWeapon(w);
+  if (oldAmmo && String(oldAmmo.id) === String(ammoId || '')) return;
+
+  // Return remaining clip rounds of old ammo to its reserve
+  if (oldAmmo) {
+    const oldCur = getWeaponCurrentAmmo(w);
+    if (oldCur > 0) oldAmmo.qty = getGearQty(oldAmmo) + oldCur;
+    if (oldAmmo.attachedTo && String(oldAmmo.attachedTo) === String(weaponId)) oldAmmo.attachedTo = '';
+    w.currentAmmo = 0;
+    w.loadedAmmoId = '';
+  }
+
   if (!ammoId) {
-    const loaded = charState.gear.find(g => isAmmoItem(g) && String(g.attachedTo) === String(weaponId));
-    if (loaded) assignAttachment(loaded.id, '');
+    showToast(`Unloaded ${w.name}`);
+    renderAll();
     return;
   }
-  assignAttachment(ammoId, weaponId);
+
+  const newAmmo = charState.gear.find(x => isAmmoItem(x) && String(x.id) === String(ammoId));
+  if (!newAmmo) { renderAll(); return; }
+  if (!isAmmoCompatibleWithWeapon(newAmmo, w)) {
+    showToast(`${newAmmo.name} (${newAmmo.ammoClass}) is not compatible with ${w.name} (${w.sub}).`);
+    renderAll();
+    return;
+  }
+
+  w.loadedAmmoId = newAmmo.id;
+  const mx = getWeaponMaxAmmo(w);
+  if (mx > 0) {
+    const res = getGearQty(newAmmo);
+    const take = Math.min(mx, res);
+    w.currentAmmo = take;
+    newAmmo.qty = res - take;
+    showToast(`Loaded ${take}/${mx} ${newAmmo.name} into ${w.name}`);
+  } else {
+    showToast(`Loaded ${newAmmo.name} into ${w.name}`);
+  }
+  renderAll();
 }
 
 function quickBuyAmmo10(ammoId) {
@@ -7878,15 +8041,16 @@ function quickBuyAmmo10(ammoId) {
   if (!g) return;
   g.qty = getGearQty(g) + 10;
   const cost10 = (Number(g.cost) || 0) * 10;
+  const clsTag = g.ammoClass ? ` [${g.ammoClass}]` : '';
   if (uiFilters.deductOnAdd && cost10 > 0) {
     charState.ledger.push({
       id: Date.now() + Math.random(),
-      desc: `Purchased 10x ${g.name}`,
+      desc: `Purchased 10x ${g.name}${clsTag}`,
       amount: -cost10,
       date: new Date().toLocaleDateString()
     });
   }
-  showToast(`+10 ${g.name}${uiFilters.deductOnAdd && cost10 > 0 ? ` (-${fmtNuyenCeil(cost10)}¥)` : ''}`);
+  showToast(`+10 ${g.name}${clsTag}${uiFilters.deductOnAdd && cost10 > 0 ? ` (-${fmtNuyenCeil(cost10)}¥)` : ''}`);
   renderAll();
 }
 
@@ -7899,7 +8063,7 @@ function reloadWeaponAmmo(weaponId) {
   const missing = maxA - cur;
   if (missing <= 0) return;
 
-  const loadedAmmo = charState.gear.find(g => isAmmoItem(g) && String(g.attachedTo) === String(weaponId));
+  const loadedAmmo = getLoadedAmmoForWeapon(w);
   if (loadedAmmo) {
     const res = getGearQty(loadedAmmo);
     if (res <= 0) {
@@ -8230,6 +8394,13 @@ function renderGearTab() {
           <select onchange="uiFilters.augGrade=this.value; updateGearTable()" title="Cyberware / Bioware Grade">
             ${Object.entries(AUG_GRADES).map(([k, v]) => `<option value="${k}" ${uiFilters.augGrade===k?'selected':''}>${v.label}</option>`).join('')}
           </select>` : ''}
+        ${(uiFilters.gearCat === 'Accessories' || uiFilters.gearCat === 'All') ? (() => {
+          const curAmmoCls = getDefaultCatalogAmmoClass();
+          return `<select onchange="uiFilters.ammoClass=this.value" title="Firearm Class for newly added Ammunition">
+            <option value="" ${!curAmmoCls ? 'selected' : ''}>Ammo Class: Any Firearm</option>
+            ${FIREARM_CLASSES.map(c => `<option value="${esc(c)}" ${curAmmoCls === c ? 'selected' : ''}>Ammo: ${esc(c)}</option>`).join('')}
+          </select>`;
+        })() : ''}
         ${charState.mode === 'career' ? `
           <select onchange="uiFilters.gearPriceMode=this.value; renderGearTab()" title="In-Play Black Market / Street Price Modifier">
             <option value="100" ${uiFilters.gearPriceMode==='100'?'selected':''}>Price: 100% (List)</option>
@@ -9006,10 +9177,11 @@ function renderFullSheetTab() {
             : `${ws.meleeReach}`;
           const printModeInfo = isFirearm ? modeInfo : `Reach ${ws.meleeReach}`;
           const ammoBadge = renderWeaponAmmoBadge(w, ws.loadedAmmo);
-          const ammoSwapHtml = (isFirearm && ownedAmmo.length > 0)
-            ? `<select class="wc-ammo-select no-print" title="Swap loaded ammo" onchange="quickSwapWeaponAmmo('${w.id}', this.value)">
+          const compatAmmo = isFirearm ? ownedAmmo.filter(a => isAmmoCompatibleWithWeapon(a, w) || (ws.loadedAmmo && String(ws.loadedAmmo.id) === String(a.id))) : [];
+          const ammoSwapHtml = (isFirearm && compatAmmo.length > 0)
+            ? `<select class="wc-ammo-select no-print" title="Swap loaded ammo (${esc(w.sub || 'Firearm')})" onchange="quickSwapWeaponAmmo('${w.id}', this.value)">
                 <option value="">-- Ammo --</option>
-                ${ownedAmmo.map(a => `<option value="${a.id}" ${ws.loadedAmmo && String(ws.loadedAmmo.id)===String(a.id)?'selected':''}>${esc(a.name)} (${getGearQty(a)})</option>`).join('')}
+                ${compatAmmo.map(a => `<option value="${a.id}" ${ws.loadedAmmo && String(ws.loadedAmmo.id)===String(a.id)?'selected':''}>${esc(a.name)}${a.ammoClass ? '' : ' [Any]'} (${getGearQty(a)})</option>`).join('')}
               </select>${ws.loadedAmmo ? `<button type="button" class="sm no-print" style="padding:2px 7px;min-height:28px;font-size:11px;" title="Buy +10 rounds of ${esc(ws.loadedAmmo.name)}" onclick="quickBuyAmmo10('${ws.loadedAmmo.id}')">+10</button>` : ''}`
             : '';
           const modPillsHtml = [
@@ -9331,14 +9503,18 @@ function renderFullSheetTab() {
                     detailsHtml = esc(`${g.bonded ? 'Bonded • ' : 'Unbonded • '}${g.stats || ''}`);
                   }
                   let attachedBadge = '';
-                  if (g.attachedTo) {
+                  if (isAmmoItem(g)) {
+                    const loadedGuns = charState.gear.filter(w => w.cat === 'Firearms' && String(w.loadedAmmoId) === String(g.id));
+                    if (loadedGuns.length > 0) {
+                      attachedBadge = `<span class="badge amber" style="margin-right:4px;">In: ${esc(loadedGuns.map(w => w.name).join(', '))}</span>`;
+                    }
+                  } else if (g.attachedTo) {
                     const parentW = charState.gear.find(w => String(w.id) === String(g.attachedTo));
-                    if (parentW) attachedBadge = isAmmoItem(g)
-                      ? `<span class="badge amber" style="margin-right:4px;">Loaded: ${esc(parentW.name)}</span>`
-                      : `<span class="badge violet" style="margin-right:4px;">On: ${esc(parentW.name)}</span>`;
+                    if (parentW) attachedBadge = `<span class="badge violet" style="margin-right:4px;">On: ${esc(parentW.name)}</span>`;
                   }
+                  const ammoClassTag = isAmmoItem(g) ? ` [${esc(g.ammoClass || 'Any')}]` : '';
                   return `<tr class="drag-item" data-drag-list="gear" data-drag-group="${esc(grp)}" data-drag-key="${g.id}">
-                    <td><strong class="tap-item" title="Tap for item details &amp; edit" onclick="openDetailPopup('gear', '${g.id}')">${esc(g.name)}${g.target ? ` [${esc(g.target)}]` : ''}</strong></td>
+                    <td><strong class="tap-item" title="Tap for item details &amp; edit" onclick="openDetailPopup('gear', '${g.id}')">${esc(g.name)}${g.target ? ` [${esc(g.target)}]` : ''}${ammoClassTag}</strong></td>
                     <td><span class="badge muted">${esc(g.sub || g.cat)}</span></td>
                     <td class="center mono">${getGearQty(g)}${isConsumableGear(g) ? renderConsumableBoxes(getGearQty(g)) : ''}</td>
                     <td style="font-size:12px;color:var(--text-muted)">${detailsHtml}</td>
