@@ -662,6 +662,14 @@
   .sheet-jump-bar::-webkit-scrollbar { display: none; }
   .sheet-jump-bar button { flex-shrink: 0; white-space: nowrap; }
   .sheet-sec { scroll-margin-top: 118px; }
+  @keyframes secFlashPulse {
+    0%   { box-shadow: 0 0 0 2px var(--cyan), 0 0 18px rgba(34, 211, 238, 0.35); }
+    100% { box-shadow: 0 0 0 0 transparent; }
+  }
+  .sec-flash {
+    animation: secFlashPulse 1.2s ease-out;
+    border-radius: var(--radius);
+  }
 
   .inv-cards { display: none; flex-direction: column; gap: 10px; }
   .inv-card {
@@ -1695,7 +1703,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v36</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v37</div>
       </div>
     </div>
   </div>
@@ -2098,7 +2106,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v36';
+const APP_VERSION = 'v37';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -6347,6 +6355,48 @@ function closeKarmaModal() {
   document.getElementById('karma-modal').classList.remove('open');
 }
 
+function jumpToValidationTarget(target) {
+  if (target === 'priority') {
+    switchToTab('priority');
+    return;
+  }
+  if (target === 'nuyen') {
+    openEditDrawer('nuyen');
+    return;
+  }
+  const secMap = {
+    attributes: 'sheet-sec-stats',
+    skills: 'sheet-sec-skills',
+    qualities: 'sheet-sec-qualities',
+    magic: 'sheet-sec-magic',
+    gear: 'sheet-sec-gear',
+    contacts: 'sheet-sec-contacts'
+  };
+  const secId = secMap[target];
+  if (!secId) {
+    switchToTab(target);
+    return;
+  }
+  closeEditDrawer();
+  if (activeTab !== 'sheet') {
+    activeTab = 'sheet';
+    syncMainTabClasses();
+    renderAll();
+  }
+  requestAnimationFrame(() => {
+    const el = document.getElementById(secId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.classList.remove('sec-flash');
+      void el.offsetWidth;
+      el.classList.add('sec-flash');
+      setTimeout(() => el.classList.remove('sec-flash'), 1200);
+    } else if (DRAWER_PANELS[target]) {
+      openEditDrawer(target);
+    }
+  });
+}
+
 function openValidationModal() {
   const issues = getValidationIssues();
   const body = document.getElementById('validation-modal-body');
@@ -6359,7 +6409,7 @@ function openValidationModal() {
     body.innerHTML = issues.map(it => `
       <div class="val-item ${it.level === 'err' ? 'err' : ''}">
         <span>${it.level === 'err' ? '⛔' : '⚠'} ${esc(it.text)}</span>
-        <button class="sm" style="flex-shrink:0;" onclick="closeValidationModal(); switchToTab('${it.tab}')">${esc(it.tabLabel)} →</button>
+        <button class="sm" style="flex-shrink:0;" onclick="closeValidationModal(); jumpToValidationTarget('${it.tab}')">${esc(it.tabLabel)} →</button>
       </div>
     `).join('');
   }
@@ -9878,7 +9928,7 @@ function renderFullSheetTab() {
         </table>
       </div>
 
-      <div class="card">
+      <div class="card sheet-sec" id="sheet-sec-qualities">
         <div class="card-header">
           <span class="card-title">Qualities &amp; Knowledge</span>
           <div class="no-print" style="display:flex;gap:4px;">
