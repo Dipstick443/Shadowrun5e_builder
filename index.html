@@ -1703,7 +1703,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v37</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v38</div>
       </div>
     </div>
   </div>
@@ -2106,7 +2106,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v37';
+const APP_VERSION = 'v38';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -5630,6 +5630,12 @@ function buildDerivedStatDetail(key) {
       else if (q.name === 'Dependents (Inconvenience)') parts.push(kv(esc(q.name), '+20%', 'var(--amber)'));
       else if (q.name === 'Dependents (Demanding)') parts.push(kv(esc(q.name), '+30%', 'var(--amber)'));
     });
+    parts.push(`<div class="popup-edit-sec">
+      <div class="popup-edit-actions">
+        <button type="button" class="amber sm" style="flex:1;" ${ls.total <= 0 ? 'disabled' : ''} onclick="addLifestyleMonthToLedger()">- Pay 1 Month to Ledger (${ls.total > 0 ? '-' + fmtNum(ls.total) + '¥' : 'Free'})</button>
+        <button type="button" class="sm" onclick="closeDetailPopup(); openEditDrawer('nuyen')">Open Ledger →</button>
+      </div>
+    </div>`);
 
   } else if (key === 'reputation') {
     title = 'Reputation';
@@ -9386,6 +9392,24 @@ function addLedgerEntry(sign) {
   renderAll();
 }
 
+function addLifestyleMonthToLedger() {
+  const ls = getLifestyleCost();
+  const key = charState.lifestyleKey || 'Low';
+  if (ls.total <= 0) {
+    showToast(`${key} lifestyle is free (0¥/mo) — no charge added.`);
+    return;
+  }
+  const modNote = ls.pct > 0 ? ` (+${ls.pct}%)` : '';
+  charState.ledger.push({
+    id: Date.now() + Math.random(),
+    desc: `Lifestyle Upkeep: ${key} (1 month${modNote})`,
+    amount: -ls.total,
+    date: new Date().toLocaleDateString()
+  });
+  showToast(`Added 1 month of ${key} lifestyle (-${fmtNum(ls.total)}¥) to ledger.`);
+  renderAll();
+}
+
 function openEditLedgerModal(id) {
   const e = charState.ledger.find(x => String(x.id) === String(id));
   if (!e) return;
@@ -9480,7 +9504,13 @@ function renderNuyenTab() {
     </div>
 
     <div class="card">
-      <div class="card-header"><span class="card-title">Record New Transaction</span></div>
+      <div class="card-header">
+        <span class="card-title">Record New Transaction</span>
+        ${(() => {
+          const ls = getLifestyleCost();
+          return `<button type="button" class="amber sm" ${ls.total <= 0 ? 'disabled' : ''} onclick="addLifestyleMonthToLedger()" title="Deduct 1 month of ${esc(charState.lifestyleKey)} lifestyle upkeep (${fmtNum(ls.total)}¥${ls.pct > 0 ? ', incl. +' + ls.pct + '%' : ''})">- 1 Mo. Lifestyle (${esc(charState.lifestyleKey)}: ${ls.total > 0 ? '-' + fmtNum(ls.total) + '¥' : 'Free'})</button>`;
+        })()}
+      </div>
       <div class="form-row">
         <div class="field" style="flex:1 1 220px;">
           <label>Short Description</label>
