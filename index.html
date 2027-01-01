@@ -1730,7 +1730,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v40</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v42</div>
       </div>
     </div>
   </div>
@@ -2125,7 +2125,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v40';
+const APP_VERSION = 'v42';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -2923,7 +2923,7 @@ function createBlankCharacter() {
     condition: { phys: 0, stun: 0, overflow: 0, matrix: 0 },
     deckConfig: { A: '', S: '', D: '', F: '', os: 0 },
     currentEdge: null,
-    initTracker: { type: null, score: null },
+    initTracker: { type: null, score: null, lastEffBase: null },
     sustainedSpells: [],
     activeAdeptPowers: []
   };
@@ -3485,7 +3485,7 @@ function migrateCharacterState(c) {
   if (merged.condition.overflow === undefined) merged.condition.overflow = 0;
   if (merged.condition.matrix === undefined) merged.condition.matrix = 0;
   if (!merged.deckConfig || typeof merged.deckConfig !== 'object') merged.deckConfig = { A: '', S: '', D: '', F: '', os: 0 };
-  if (!merged.initTracker || typeof merged.initTracker !== 'object') merged.initTracker = { type: null, score: null };
+  if (!merged.initTracker || typeof merged.initTracker !== 'object') merged.initTracker = { type: null, score: null, lastEffBase: null };
   if (merged.currentEdge !== null && merged.currentEdge !== undefined) {
     const maxE = Number(merged.attributes && merged.attributes.EDG) || 1;
     merged.currentEdge = Math.max(0, Math.min(maxE, Number(merged.currentEdge) || 0));
@@ -5060,6 +5060,7 @@ function syncMainTabClasses() {
 }
 
 function renderAll() {
+  syncInitTracker();
   const roots = ['tab-' + activeTab];
   if (activeDrawer) roots.push('tab-' + activeDrawer);
   withPreservedScroll(roots, () => {
@@ -5593,9 +5594,43 @@ function buildAttributeDetail(key) {
 
 function getInitTracker() {
   if (!charState.initTracker || typeof charState.initTracker !== 'object') {
-    charState.initTracker = { type: null, score: null };
+    charState.initTracker = { type: null, score: null, lastEffBase: null };
   }
   return charState.initTracker;
+}
+
+function getInitTypeBase(type, d = calcDerivedStats()) {
+  if (type === 'init') return d.initBase;
+  if (type === 'astralInit') return getAttrTotal('INT') * 2;
+  if (type === 'vrInit') {
+    const intl = getAttrTotal('INT');
+    if (d.livingPersona) return getAttrTotal('LOG') + intl;
+    const deck = charState.gear.find(g => g.cat === 'Electronics' && g.sub === 'Cyberdeck');
+    const m = deck && deck.stats ? deck.stats.match(/(\d+)\/(\d+)\/(\d+)\/(\d+)/) : null;
+    const topAttr = m ? Math.max(+m[1], +m[2], +m[3], +m[4]) : 0;
+    return topAttr + intl;
+  }
+  return 0;
+}
+
+function getEffectiveInitBase(type, d = calcDerivedStats()) {
+  const wound = charState.applyWoundModToSheet ? d.woundMod : 0;
+  return getInitTypeBase(type, d) + wound;
+}
+
+function syncInitTracker() {
+  const tr = getInitTracker();
+  if (!tr.type || tr.score === null || tr.score === undefined) return;
+  const curEff = getEffectiveInitBase(tr.type, calcDerivedStats());
+  if (tr.lastEffBase === null || tr.lastEffBase === undefined || isNaN(Number(tr.lastEffBase))) {
+    tr.lastEffBase = curEff;
+    return;
+  }
+  const prevEff = Number(tr.lastEffBase);
+  if (curEff !== prevEff) {
+    tr.score = (parseInt(tr.score, 10) || 0) + (curEff - prevEff);
+    tr.lastEffBase = curEff;
+  }
 }
 
 function setInitTrackerScore(type, val) {
@@ -5604,48 +5639,38 @@ function setInitTrackerScore(type, val) {
     clearInitTracker();
     return;
   }
-  charState.initTracker = { type, score: parsed };
+  const effBase = getEffectiveInitBase(type, calcDerivedStats());
+  charState.initTracker = { type, score: parsed, lastEffBase: effBase };
   renderAll();
 }
 
 function adjustInitTracker(type, delta) {
   const tr = getInitTracker();
   if (tr.type !== type || tr.score === null || tr.score === undefined) return;
+  syncInitTracker();
   tr.score = (parseInt(tr.score, 10) || 0) + delta;
   renderAll();
 }
 
 function clearInitTracker() {
-  charState.initTracker = { type: null, score: null };
+  charState.initTracker = { type: null, score: null, lastEffBase: null };
   renderAll();
 }
 
 function rollInitTracker(type, vrMode = 'cold') {
   const d = calcDerivedStats();
-  const useWound = !!charState.applyWoundModToSheet;
-  const wound = useWound ? d.woundMod : 0;
-  let base = 0;
+  const wound = charState.applyWoundModToSheet ? d.woundMod : 0;
+  const base = getInitTypeBase(type, d);
   let diceCount = 1;
   let label = 'Physical Init';
 
   if (type === 'init') {
-    base = d.initBase;
     diceCount = d.initDice;
     label = 'Physical Init';
   } else if (type === 'astralInit') {
-    base = getAttrTotal('INT') * 2;
     diceCount = 2;
     label = 'Astral Init';
   } else if (type === 'vrInit') {
-    const intl = getAttrTotal('INT');
-    if (d.livingPersona) {
-      base = getAttrTotal('LOG') + intl;
-    } else {
-      const deck = charState.gear.find(g => g.cat === 'Electronics' && g.sub === 'Cyberdeck');
-      const m = deck && deck.stats ? deck.stats.match(/(\d+)\/(\d+)\/(\d+)\/(\d+)/) : null;
-      const topAttr = m ? Math.max(+m[1], +m[2], +m[3], +m[4]) : 0;
-      base = topAttr + intl;
-    }
     diceCount = (vrMode === 'hot') ? 4 : 3;
     label = vrMode === 'hot' ? 'VR Hot-Sim Init' : 'VR Cold-Sim Init';
   } else {
@@ -5659,9 +5684,9 @@ function rollInitTracker(type, vrMode = 'cold') {
     rolls.push(r);
     sum += r;
   }
-  const total = base + sum + wound;
-  charState.initTracker = { type, score: total };
-  showToast(`${label}: ${base} + [${rolls.join(', ')}]${wound < 0 ? ` ${wound}` : ''} = ${total}`);
+  const total = base + wound + sum;
+  charState.initTracker = { type, score: total, lastEffBase: base + wound };
+  showToast(`${label}: ${base}${wound < 0 ? ` ${wound} (Wound)` : ''} + [${rolls.join(', ')}] = ${total}`);
   renderAll();
 }
 
@@ -5700,7 +5725,8 @@ function renderInitTrackerSection(type) {
       <button type="button" class="sm" onclick="clearInitTracker()">Clear</button>
     </div>` : ''}
     <div style="font-size:11px;color:var(--text-muted);line-height:1.4;">
-      <strong>-5:</strong> Block, Dodge, Parry, Hit the Dirt, Intercept, Shake Up, Electrical • <strong>-10:</strong> End of Pass, Full Defense, Surprise
+      <strong>-5:</strong> Block, Dodge, Parry, Hit the Dirt, Intercept, Shake Up, Electrical • <strong>-10:</strong> End of Pass, Full Defense, Surprise<br>
+      Active score auto-adjusts live when wounds or Initiative modifiers change mid-turn.
     </div>
   </div>`;
 }
@@ -5726,12 +5752,15 @@ function buildDerivedStatDetail(key) {
   let badges = ['<span class="badge cyan">Derived Stat</span>'];
   let parts = [];
 
+  const useWound = !!charState.applyWoundModToSheet;
+  const wMod = useWound ? d.woundMod : 0;
+
   if (key === 'init') {
     title = 'Physical Initiative';
     badges.push('<span class="badge muted">SR5 p. 159</span>');
     const rea = getAttrTotal('REA', false);
     const intl = getAttrTotal('INT');
-    parts.push(kvTotal('Physical Initiative', `${d.initBase} + ${d.initDice}D6`));
+    parts.push(kvTotal('Physical Initiative', `${d.initBase + wMod} + ${d.initDice}D6${wMod < 0 ? ` (base ${d.initBase})` : ''}`));
     parts.push(formulaBox('REA + INT + 1D6', 'Attribute Boost does not alter Initiative (SR5 p. 309). Initiative Dice are capped at 5D6 total.'));
     parts.push('<div class="kv-section">Initiative Score</div>');
     parts.push(kv(`Reaction (REA)`, attrDesc('REA', false)));
@@ -5753,17 +5782,18 @@ function buildDerivedStatDetail(key) {
     if (d.spellInitDice > 0) parts.push(kv('Increase Reflexes (Sustained Spell)', `+${d.spellInitDice}D6`, 'var(--violet)'));
     if (Number(charState.bonusInitDice) > 0) parts.push(kv('Misc Bonus Init Dice', `+${Number(charState.bonusInitDice)}D6`));
     if (d.spellInitBlocked) parts.push('<div class="val-item" style="margin-top:4px;">Increase Reflexes does not stack with Wired Reflexes, Synaptic Booster, or Improved Reflexes.</div>');
-    if (d.woundMod < 0) parts.push(kv('Current Wound Modifier (applies to roll)', `${d.woundMod}`, 'var(--rose)'));
+    if (d.woundMod < 0) parts.push(kv(useWound ? 'Wound Modifier (applied)' : 'Wound Modifier (not applied — checkbox off)', `${d.woundMod}`, useWound ? 'var(--rose)' : 'var(--text-muted)'));
     parts.push(renderInitTrackerSection('init'));
 
   } else if (key === 'astralInit') {
     title = 'Astral Initiative';
     badges.push('<span class="badge violet">Astral</span>', '<span class="badge muted">SR5 p. 315</span>');
     const intl = getAttrTotal('INT');
-    parts.push(kvTotal('Astral Initiative', d.astralInit, 'var(--violet)'));
+    parts.push(kvTotal('Astral Initiative', `${intl * 2 + wMod} + 2D6${wMod < 0 ? ` (base ${intl * 2})` : ''}`, 'var(--violet)'));
     parts.push(formulaBox('(INT × 2) + 2D6', 'Used when Astrally Projecting (or in Astral Combat while projecting).'));
     parts.push(kv('Intuition (INT)', attrDesc('INT')));
     parts.push(kv(`INT × 2`, `${intl * 2}`));
+    if (d.woundMod < 0) parts.push(kv(useWound ? 'Wound Modifier (applied)' : 'Wound Modifier (not applied — checkbox off)', `${d.woundMod}`, useWound ? 'var(--rose)' : 'var(--text-muted)'));
     parts.push(kv('Astral Initiative Dice', '+2D6'));
     parts.push(renderInitTrackerSection('astralInit'));
 
@@ -5774,7 +5804,8 @@ function buildDerivedStatDetail(key) {
     const intl = getAttrTotal('INT');
     if (isLP) {
       const log = getAttrTotal('LOG');
-      parts.push(kvTotal('Cold-Sim / Hot-Sim', `${d.livingPersona.coldInit} / ${d.livingPersona.hotInit}`, 'var(--violet)'));
+      const vrB = getInitTypeBase('vrInit', d) + wMod;
+      parts.push(kvTotal('Cold-Sim / Hot-Sim', `${vrB} + 3D6 / ${vrB} + 4D6${wMod < 0 ? ` (base ${getInitTypeBase('vrInit', d)})` : ''}`, 'var(--violet)'));
       parts.push(formulaBox('Data Processing (LOG) + INT + 3D6 (Cold) / 4D6 (Hot)', 'Technomancer Living Persona uses Logic as Data Processing.'));
       parts.push(kv('Data Processing (LOG)', attrDesc('LOG')));
       parts.push(kv('Intuition (INT)', attrDesc('INT')));
@@ -5784,13 +5815,15 @@ function buildDerivedStatDetail(key) {
       const deck = charState.gear.find(g => g.cat === 'Electronics' && g.sub === 'Cyberdeck');
       const m = deck && deck.stats ? deck.stats.match(/(\d+)\/(\d+)\/(\d+)\/(\d+)/) : null;
       const topAttr = m ? Math.max(+m[1], +m[2], +m[3], +m[4]) : 0;
-      parts.push(kvTotal('Cold-Sim / Hot-Sim', `${d.deckMatrixInit.cold} / ${d.deckMatrixInit.hot}`, 'var(--violet)'));
+      const vrB = getInitTypeBase('vrInit', d) + wMod;
+      parts.push(kvTotal('Cold-Sim / Hot-Sim', `${vrB} + 3D6 / ${vrB} + 4D6${wMod < 0 ? ` (base ${getInitTypeBase('vrInit', d)})` : ''}`, 'var(--violet)'));
       parts.push(formulaBox('Data Processing + INT + 3D6 (Cold) / 4D6 (Hot)', 'Uses the highest available Cyberdeck attribute assigned to Data Processing.'));
       parts.push(kv(`${esc(d.deckMatrixInit.deckName)} (Top Array Attr)`, `${topAttr}`));
       parts.push(kv('Intuition (INT)', attrDesc('INT')));
       parts.push(kv('Cold-Sim VR Dice', '+3D6'));
       parts.push(kv('Hot-Sim VR Dice (+2 Matrix actions)', '+4D6', 'var(--amber)'));
     }
+    if (d.woundMod < 0) parts.push(kv(useWound ? 'Wound Modifier (applied)' : 'Wound Modifier (not applied — checkbox off)', `${d.woundMod}`, useWound ? 'var(--rose)' : 'var(--text-muted)'));
     parts.push(renderInitTrackerSection('vrInit'));
 
   } else if (key === 'defense') {
@@ -10160,11 +10193,17 @@ function renderFullSheetTab() {
                 const cls = sc <= 0 ? 'done' : (isViolet ? 'astral' : '');
                 return `<div class="init-active-badge no-print ${cls}" title="Active Initiative Score: ${sc}">${sc}</div>`;
               };
+              const wInit = useWound ? d.woundMod : 0;
+              const dispPhysInit = `${d.initBase + wInit} + ${d.initDice}D6`;
+              const dispAstralInit = `${getAttrTotal('INT') * 2 + wInit} + 2D6`;
+              const vrBase = getInitTypeBase('vrInit', d) + wInit;
+              const dispVrCold = `${vrBase} + 3D6`;
+              const dispVrHot = `${vrBase} + 4D6`;
               const initTile = `<div class="combat-tile init-tile tap-tile ${hasSecondInit ? '' : 'span-2'}" title="Tap for Initiative tracker &amp; breakdown" onclick="openDetailPopup('derived','init')">
                 <div class="init-tile-row">
                   <div class="init-tile-main">
-                    <span class="ct-lbl">Initiative</span>
-                    <span class="ct-val">${d.initBase} + ${d.initDice}D6</span>
+                    <span class="ct-lbl">Initiative${wInit < 0 ? ` <span style="color:var(--rose)">(${wInit})</span>` : ''}</span>
+                    <span class="ct-val">${dispPhysInit}</span>
                   </div>
                   ${renderInitBadge('init', false)}
                   <div class="init-roll-box" title="Rolled Initiative"></div>
@@ -10175,8 +10214,8 @@ function renderFullSheetTab() {
                 secondInitTile = `<div class="combat-tile astral-tile tap-tile" title="Tap for Astral Initiative tracker &amp; formula" onclick="openDetailPopup('derived','astralInit')">
                   <div class="init-tile-row">
                     <div class="init-tile-main">
-                      <span class="ct-lbl">Astral Init</span>
-                      <span class="ct-val">${d.astralInit}</span>
+                      <span class="ct-lbl">Astral Init${wInit < 0 ? ` <span style="color:var(--rose)">(${wInit})</span>` : ''}</span>
+                      <span class="ct-val">${dispAstralInit}</span>
                     </div>
                     ${renderInitBadge('astralInit', true)}
                     <div class="init-roll-box" title="Rolled Astral Initiative"></div>
@@ -10186,9 +10225,9 @@ function renderFullSheetTab() {
                 secondInitTile = `<div class="combat-tile astral-tile tap-tile" title="Tap for Matrix VR Initiative tracker &amp; formula" onclick="openDetailPopup('derived','vrInit')">
                   <div class="init-tile-row">
                     <div class="init-tile-main">
-                      <span class="ct-lbl">VR Init (Cold)</span>
-                      <span class="ct-val">${d.livingPersona.coldInit}</span>
-                      <span class="ct-sub">Hot: ${d.livingPersona.hotInit}</span>
+                      <span class="ct-lbl">VR Init (Cold)${wInit < 0 ? ` <span style="color:var(--rose)">(${wInit})</span>` : ''}</span>
+                      <span class="ct-val">${dispVrCold}</span>
+                      <span class="ct-sub">Hot: ${dispVrHot}</span>
                     </div>
                     ${renderInitBadge('vrInit', true)}
                     <div class="init-roll-box" title="Rolled VR Initiative"></div>
@@ -10198,9 +10237,9 @@ function renderFullSheetTab() {
                 secondInitTile = `<div class="combat-tile astral-tile tap-tile" title="Tap for Matrix VR Initiative tracker &amp; formula" onclick="openDetailPopup('derived','vrInit')">
                   <div class="init-tile-row">
                     <div class="init-tile-main">
-                      <span class="ct-lbl">Deck VR (Cold)</span>
-                      <span class="ct-val">${d.deckMatrixInit.cold}</span>
-                      <span class="ct-sub">Hot: ${d.deckMatrixInit.hot}</span>
+                      <span class="ct-lbl">Deck VR (Cold)${wInit < 0 ? ` <span style="color:var(--rose)">(${wInit})</span>` : ''}</span>
+                      <span class="ct-val">${dispVrCold}</span>
+                      <span class="ct-sub">Hot: ${dispVrHot}</span>
                     </div>
                     ${renderInitBadge('vrInit', true)}
                     <div class="init-roll-box" title="Rolled Deck VR Initiative"></div>
@@ -10255,8 +10294,8 @@ function renderFullSheetTab() {
             ${d.astralActive ? `<span class="badge amber" title="Astral Perception active: -2 dice to physical-plane tests">Dual: -2 Phys</span>` : ''}
           </h4>
           <label class="no-print" style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted);margin-bottom:6px;cursor:pointer;">
-            <input type="checkbox" ${useWound?'checked':''} onchange="charState.applyWoundModToSheet=this.checked; renderFullSheetTab()">
-            Apply Wound Mod to dice pools
+            <input type="checkbox" ${useWound?'checked':''} onchange="charState.applyWoundModToSheet=this.checked; renderAll()">
+            Apply Wound Mod to pools &amp; Init
           </label>
           <div style="display:flex; gap:18px; flex-wrap:wrap;">
             <div>
