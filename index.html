@@ -1703,7 +1703,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v38</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v39</div>
       </div>
     </div>
   </div>
@@ -2106,7 +2106,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v38';
+const APP_VERSION = 'v39';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -5380,6 +5380,196 @@ function lookupGearRulesRef(g) {
   return null;
 }
 
+const SR5_ATTR_INFO = {
+  BOD: {
+    name: 'Body', type: 'Physical', page: 'p. 51',
+    desc: 'Measures physical health, toughness, and resiliency. Determines how much punishment you can absorb, how well you resist incoming damage, and how effectively your body fights off toxins and diseases.',
+    usedIn: 'Damage Resistance (Soak), Physical Condition Monitor (8 + ⌈BOD/2⌉), Physical Overflow (BOD), Physical Limit, Lifting/Carrying (BOD + STR), Toxin & Disease Resistance, Diving, Free-Fall.'
+  },
+  AGI: {
+    name: 'Agility', type: 'Physical', page: 'p. 51',
+    desc: 'Measures hand-eye coordination, flexibility, nimbleness, and balance. The primary attribute for landing attacks in ranged and melee combat as well as stealth and fine motor tasks.',
+    usedIn: 'Walk (AGI × 2m) & Run (AGI × 4m) Movement, all Combat skills (Pistols, Automatics, Longarms, Blades, Clubs, Unarmed, Archery, Heavy/Throwing Weapons), Sneaking, Gymnastics, Palming, Locksmith, Escape Artist, Gunnery.'
+  },
+  REA: {
+    name: 'Reaction', type: 'Physical', page: 'p. 51',
+    desc: 'Measures reflexes, situational awareness, and how quickly you respond to unfolding events. Crucial for acting early in combat, dodging incoming attacks, and maneuvering vehicles.',
+    usedIn: 'Physical Initiative (REA + INT), Defense & Full Defense (REA + INT), Physical Limit, Surprise Tests, all Pilot skills (Ground Craft, Aircraft, Watercraft, Walker, Aerospace).'
+  },
+  STR: {
+    name: 'Strength', type: 'Physical', page: 'p. 51',
+    desc: 'Measures raw muscular power. Directly increases melee weapon and unarmed Damage Value (DV), determines how much weight you can lift or carry, and powers athletic feats and heavy armor add-ons.',
+    usedIn: 'Melee & Unarmed DV, Physical Limit (weighted ×2), Lift (STR × 15kg) & Carry (STR × 10kg), Armor Encumbrance threshold (add-ons vs. STR), Running, Swimming, Bow minimum draw.'
+  },
+  WIL: {
+    name: 'Willpower', type: 'Mental', page: 'p. 51',
+    desc: 'Measures mental fortitude, determination, and the grit to push through pain, fear, and magical exhaustion.',
+    usedIn: 'Stun Condition Monitor (8 + ⌈WIL/2⌉), Full Defense (+WIL), Drain & Fading Resistance (WIL + Tradition/RES), Composure (CHA + WIL), Memory (LOG + WIL), Mental & Social Limits, resisting Mana spells, Astral Combat, Survival.'
+  },
+  LOG: {
+    name: 'Logic', type: 'Mental', page: 'p. 51',
+    desc: 'Measures rational thought, analytical reasoning, and technical aptitude. Essential for deckers, riggers, mechanics, medics, and Hermetic magicians.',
+    usedIn: 'Mental Limit (weighted ×2), Memory (LOG + WIL), Knowledge skill points (with INT), Hermetic Drain Resistance (WIL + LOG), Matrix & Technical skills (Hacking, Computer, Cybercombat, First Aid, Medicine, Mechanics, Armorer, Arcana).'
+  },
+  INT: {
+    name: 'Intuition', type: 'Mental', page: 'p. 52',
+    desc: 'Measures instinct, street smarts, and gut feelings—noticing details out of place, anticipating ambushes, and reacting before your rational mind catches up.',
+    usedIn: 'Physical Initiative (REA + INT), Astral Initiative (INT × 2 + 2D6), Matrix VR Initiative, Defense (REA + INT), Judge Intentions (CHA + INT), Mental Limit, Knowledge skill points (with LOG), Perception, Assensing, Tracking, Disguise, Navigation.'
+  },
+  CHA: {
+    name: 'Charisma', type: 'Mental', page: 'p. 52',
+    desc: 'Measures force of personality, charm, poise, and persuasiveness—using your voice, presence, and words to influence, deceive, or intimidate others.',
+    usedIn: 'Social Limit (weighted ×2), Composure (CHA + WIL), Judge Intentions (CHA + INT), free Contact points at CharGen (CHA × 3), Shamanic Drain Resistance (WIL + CHA), all Social skills (Con, Etiquette, Negotiation, Leadership, Intimidation, Impersonation, Performance).'
+  },
+  EDG: {
+    name: 'Edge', type: 'Special', page: 'p. 52 / p. 56',
+    desc: 'Measures luck, timing, and sheer defiance of the odds. Unlike other attributes, Edge is spent as a limited pool of points (1 per test) to break limits, re-roll misses, or seize the moment.',
+    usedIn: 'Push the Limit (+EDG dice, Rule of Six, ignores Limits), Second Chance (re-roll all non-hits), Seize the Initiative (act first all Combat Turn), Blitz (roll 5D6 Init), Close Call (negate glitch / downgrade crit glitch), Dead Man\'s Trigger (BOD + WIL (3) final action). Burning 1 permanent Edge: Smackdown (4 auto net hits) or Not Dead Yet (survive fatal blow).'
+  },
+  MAG: {
+    name: 'Magic', type: 'Special', page: 'p. 52 / p. 278',
+    desc: 'Measures an Awakened character\'s connection to mana and arcane power. Reduced 1-for-1 (rounded up) by any Essence loss from augmentations; reaching 0 permanently burns out all magical ability.',
+    usedIn: 'All Sorcery, Conjuring & Enchanting tests, Overcasting threshold (casting at Force > MAG inflicts Physical Drain instead of Stun), Adept Power Point cap, maximum active Foci Force (MAG × 2; Addiction risk above MAG), Astral Projection.'
+  },
+  RES: {
+    name: 'Resonance', type: 'Special', page: 'p. 52 / p. 249',
+    desc: 'Measures a Technomancer\'s innate connection to the Matrix Resonance. Reduced 1-for-1 (rounded up) by any Essence loss; reaching 0 permanently strips all Resonance abilities.',
+    usedIn: 'Living Persona Device Rating, Threading Complex Forms (Software + RES), Fading Resistance (WIL + RES), Overthreading threshold (Level > RES inflicts Physical Fading), Compiling, Decompiling & Registering Sprites.'
+  }
+};
+
+function buildAttributeDetail(key) {
+  const info = SR5_ATTR_INFO[key];
+  if (!info) return null;
+  const d = calcDerivedStats();
+  const meta = getMetatypeData();
+  const mOpt = getMagicOption();
+
+  const kv = (lbl, val, color = '') => `<div class="kv-row"><span>${lbl}</span><strong class="mono"${color ? ` style="color:${color}"` : ''}>${val}</strong></div>`;
+  const kvTotal = (lbl, val, color = 'var(--cyan)') => `<div class="kv-row total"><span>${lbl}</span><strong class="mono" style="color:${color};font-size:15px;">${val}</strong></div>`;
+
+  const title = `${info.name} (${key})`;
+  const badges = [
+    `<span class="badge ${info.type === 'Special' ? 'violet' : 'cyan'}">${info.type} Attribute</span>`,
+    `<span class="badge muted">SR5 ${info.page}</span>`
+  ];
+  const parts = [];
+
+  if (key === 'EDG') {
+    const curEdge = getCurrentEdge();
+    const maxEdge = Number(charState.attributes.EDG) || 1;
+    const eMin = meta.EDG[0], eMax = getAttrMax('EDG');
+    const hasLucky = charState.qualities.some(q => q.name === 'Lucky');
+    parts.push(kvTotal('Edge Pool (Current / Rating)', `${curEdge} / ${maxEdge}`));
+    parts.push(kv(`${esc(charState.metatype)} Natural Range`, `${eMin} – ${eMax}${hasLucky ? ' (incl. Lucky +1)' : ''}`));
+    parts.push(`<div class="detail-desc-box">${esc(info.desc)}</div>`);
+    parts.push(`<div class="detail-desc-box"><strong>Spending &amp; Burning Edge (1 pt/test):</strong><div style="margin-top:4px;font-size:12px;color:var(--text-muted);line-height:1.5;">${esc(info.usedIn)}</div></div>`);
+    parts.push(`<div class="popup-edit-sec"><div class="popup-edit-actions">
+      <button type="button" class="primary sm" ${curEdge >= maxEdge ? 'disabled' : ''} onclick="refreshEdge()">↻ Refresh Edge (${maxEdge}/${maxEdge})</button>
+      <button type="button" class="sm" onclick="closeDetailPopup(); openEditDrawer('attributes')">Edit Attributes →</button>
+    </div></div>`);
+    return { title, badges, parts };
+  }
+
+  if (key === 'MAG' || key === 'RES') {
+    const base = Number(charState.attributes[key]) || 0;
+    const eff = getEffectiveMagicOrRes(key);
+    const essLoss = getEssenceMagicLoss();
+    const maxAllowed = getAttrMax(key);
+    parts.push(kvTotal(`Effective ${info.name}`, `${eff}`, 'var(--violet)'));
+    parts.push(kv('Base Rating', `${base}`));
+    parts.push(kv('Natural Maximum', `${maxAllowed}`));
+    if (essLoss > 0) parts.push(kv(`Essence Loss Penalty (ESS ${d.ESS.toFixed(2)})`, `-${essLoss}`, 'var(--rose)'));
+    parts.push(kv(key === 'MAG' ? 'Overcasting Threshold (Physical Drain)' : 'Overthreading Threshold (Physical Fading)', `> ${eff}`));
+    if (key === 'MAG' && (mOpt.id === 'adept' || mOpt.id === 'mystic_adept')) {
+      const mC = calcMagicCosts();
+      parts.push(kv('Adept Power Points', `${mC.ppSpent.toFixed(2)} / ${mC.ppAvailable.toFixed(2)} PP`, 'var(--violet)'));
+    }
+    parts.push(`<div class="detail-desc-box">${esc(info.desc)}</div>`);
+    parts.push(`<div class="detail-desc-box"><strong>Used In:</strong><div style="margin-top:4px;font-size:12px;color:var(--text-muted);">${esc(info.usedIn)}</div></div>`);
+    const linked = ACTIVE_SKILLS
+      .filter(s => s.attr === key)
+      .map(s => ({ s, eff: getEffectiveSkillRating(s.name), pool: getSkillDicePool(s.name, !!charState.applyWoundModToSheet, true) }))
+      .filter(x => x.eff.rating > 0);
+    if (linked.length > 0) {
+      parts.push(`<div class="kv-section">Your Ranked ${info.name} Skills (${linked.length})</div>`);
+      linked.forEach(({ s, eff: se, pool }) => {
+        const safe = s.name.replace(/'/g, "\'");
+        parts.push(`<div class="kv-row"><span><strong class="tap-item" onclick="openDetailPopup('skill','${safe}')">${esc(s.name)}</strong> <span style="font-size:11px;color:var(--text-muted)">(R${se.rating})</span></span><strong class="mono" style="color:var(--emerald)">${esc(pool.text)}d</strong></div>`);
+      });
+    }
+    parts.push(`<div class="popup-edit-sec"><div class="popup-edit-actions">
+      <button type="button" class="sm" onclick="closeDetailPopup(); openEditDrawer('attributes')">Edit Attributes →</button>
+    </div></div>`);
+    return { title, badges, parts };
+  }
+
+  // Core Physical / Mental Attributes
+  const base = Number(charState.attributes[key]) || 1;
+  const minR = meta[key] ? meta[key][0] : 1;
+  const maxR = getAttrMax(key);
+  const augB = getAttrAugBreakdown(key, true);
+  const tot = getAttrTotal(key, true);
+  const encPen = (key === 'AGI' || key === 'REA') ? d.encumbrance.penalty : 0;
+  const spellPen = getSustainedSpellEffects().attrPenalty[key] || 0;
+
+  parts.push(kvTotal(`Active ${info.name}`, `${tot}${tot !== base ? ` (Base ${base})` : ''}`, tot > base ? 'var(--cyan)' : (tot < base ? 'var(--rose)' : 'var(--text)')));
+  parts.push('<div class="kv-section">Value Breakdown</div>');
+  parts.push(kv(`Natural Base (${esc(charState.metatype)} ${minR}–${maxR})`, `${base}`));
+
+  // List specific automatic augmentation contributors for this attribute
+  const augSources = [];
+  charState.gear.forEach(g => {
+    if (g.cat !== 'Augmentations') return;
+    const n = (g.name || '').toLowerCase();
+    const rMatch = n.match(/\((?:rating\s*|r)(\d+)\)/i);
+    const r = Number(g.rating) || (rMatch ? parseInt(rMatch[1], 10) : 1);
+    if (key === 'REA' && (n.includes('wired reflexes') || n.includes('synaptic booster'))) augSources.push([g.name, r]);
+    if ((key === 'STR' || key === 'AGI') && n.includes('muscle replacement')) augSources.push([g.name, r]);
+    if (key === 'STR' && n.includes('muscle augmentation')) augSources.push([g.name, r]);
+    if (key === 'AGI' && n.includes('muscle toner')) augSources.push([g.name, r]);
+    if (key === 'LOG' && n.includes('cerebral booster')) augSources.push([g.name, r]);
+  });
+  charState.adeptPowers.forEach(p => {
+    const lvl = Number(p.level) || 1;
+    if (key === 'REA' && /^Improved Reflexes ([123])$/.test(p.name)) {
+      augSources.push([p.name, parseInt(p.name.slice(-1), 10)]);
+    } else if (p.name === 'Improved Physical Attribute' && p.target === key) {
+      augSources.push([`Improved Physical Attribute (${key})`, lvl]);
+    }
+  });
+  const sustEff = getSustainedSpellEffects();
+  if (sustEff.attrBonus[key] > 0) augSources.push([`Increase [${key}] (Sustained Spell)`, sustEff.attrBonus[key]]);
+  if (augB.boost > 0) augSources.push([`Attribute Boost [${key}] (Dice Pools Only)`, augB.boost]);
+
+  augSources.forEach(([lbl, val]) => parts.push(kv(esc(lbl), `+${val}`, 'var(--cyan)')));
+  if (augB.manual !== 0) parts.push(kv('Manual / Misc Augmentation', `${augB.manual > 0 ? '+' : ''}${augB.manual}`, 'var(--cyan)'));
+  if (augB.overCap) parts.push(`<div class="val-item" style="margin-top:2px;">Augmentation total (+${augB.rawTotal}) exceeds the SR5 +4 cap — capped at +4.</div>`);
+  if (encPen > 0) parts.push(kv('Armor Encumbrance Penalty', `-${encPen}`, 'var(--rose)'));
+  if (spellPen > 0) parts.push(kv(`Decrease [${key}] (Sustained Spell)`, `-${spellPen}`, 'var(--rose)'));
+
+  parts.push(`<div class="detail-desc-box">${esc(info.desc)}</div>`);
+  parts.push(`<div class="detail-desc-box"><strong>Used In:</strong><div style="margin-top:4px;font-size:12px;color:var(--text-muted);">${esc(info.usedIn)}</div></div>`);
+
+  const linked = ACTIVE_SKILLS
+    .filter(s => s.attr === key)
+    .map(s => ({ s, eff: getEffectiveSkillRating(s.name), pool: getSkillDicePool(s.name, !!charState.applyWoundModToSheet, true) }))
+    .filter(x => x.eff.rating > 0);
+  if (linked.length > 0) {
+    parts.push(`<div class="kv-section">Your Ranked ${key} Skills (${linked.length})</div>`);
+    linked.forEach(({ s, eff: se, pool }) => {
+      const safe = s.name.replace(/'/g, "\'");
+      parts.push(`<div class="kv-row"><span><strong class="tap-item" onclick="openDetailPopup('skill','${safe}')">${esc(s.name)}</strong> <span style="font-size:11px;color:var(--text-muted)">(R${se.rating})</span></span><strong class="mono" style="color:var(--emerald)">${esc(pool.text)}d</strong></div>`);
+    });
+  }
+
+  parts.push(`<div class="popup-edit-sec"><div class="popup-edit-actions">
+    <button type="button" class="sm" onclick="closeDetailPopup(); openEditDrawer('attributes')">Edit Attributes →</button>
+  </div></div>`);
+
+  return { title, badges, parts };
+}
+
 function buildDerivedStatDetail(key) {
   const d = calcDerivedStats();
   const meta = getMetatypeData();
@@ -6309,6 +6499,12 @@ function openDetailPopup(kind, ref) {
         </div>
       </div>`);
     }
+  } else if (kind === 'attr') {
+    const res = buildAttributeDetail(String(ref));
+    if (!res) { closeDetailPopup(); return; }
+    title = res.title;
+    badges = res.badges;
+    parts = res.parts;
   } else if (kind === 'derived') {
     const res = buildDerivedStatDetail(String(ref));
     if (!res) { closeDetailPopup(); return; }
@@ -6751,7 +6947,7 @@ function renderAttributesTab() {
     const autoBadge = augB.auto > 0 ? `<div style="font-size:10px;color:var(--violet)">Auto +${augB.auto}</div>` : '';
     const capWarn = augB.overCap ? `<div style="font-size:10px;color:var(--rose)">Cap +4</div>` : '';
     return `<tr>
-      <td><strong>${a.name}</strong> <span class="badge muted">${a.key}</span></td>
+      <td><strong class="tap-item" title="Tap for ${a.name} rules &amp; breakdown" onclick="openDetailPopup('attr','${a.key}')">${a.name}</strong> <span class="badge muted">${a.key}</span></td>
       <td class="mono center">${min} / ${max}</td>
       <td class="center">
         <div class="stepper">
@@ -6780,7 +6976,7 @@ function renderAttributesTab() {
     const val = Number(charState.attributes[s.key]) || s.min;
     const isEssHit = (s.key === 'MAG' || s.key === 'RES') && essLoss > 0;
     return `<tr>
-      <td><strong>${s.name}</strong> <span class="badge violet">${s.key}</span></td>
+      <td><strong class="tap-item" title="Tap for ${s.name} rules &amp; breakdown" onclick="openDetailPopup('attr','${s.key}')">${s.name}</strong> <span class="badge violet">${s.key}</span></td>
       <td class="mono center">${s.min} / ${s.max}</td>
       <td class="center">
         <div class="stepper">
@@ -9774,7 +9970,7 @@ function renderFullSheetTab() {
               const tot = getAttrTotal(a.key);
               const cls = tot > base ? 'aug' : (tot < base ? 'debuff' : '');
               const baseSpan = tot !== base ? `<span class="at-base pre">(${base})</span>` : '';
-              return `<div class="attr-tile ${cls}" title="${a.name}: Base ${base}${tot!==base?' / Active '+tot:''}">
+              return `<div class="attr-tile tap-tile ${cls}" title="Tap for ${a.name} rules &amp; breakdown" onclick="openDetailPopup('attr','${a.key}')">
                 <span class="at-code">${a.key}</span>
                 <span class="at-val">${baseSpan}${tot}</span>
               </div>`;
@@ -9783,12 +9979,12 @@ function renderFullSheetTab() {
             const mentAttrs = CORE_ATTRS.filter(a => a.type === 'Mental');
             const hasSpecial3 = (mOpt.attr === 'MAG' || mOpt.attr === 'RES');
             const special3Tile = mOpt.attr === 'MAG'
-              ? `<div class="attr-tile mag" title="Magic: Effective ${d.effMAG} (Base ${charState.attributes.MAG})">
+              ? `<div class="attr-tile tap-tile mag" title="Tap for Magic rules &amp; breakdown" onclick="openDetailPopup('attr','MAG')">
                   <span class="at-code">MAG</span>
                   <span class="at-val">${d.effMAG !== charState.attributes.MAG ? `<span class="at-base pre">(${charState.attributes.MAG})</span>` : ''}${d.effMAG}</span>
                 </div>`
               : (mOpt.attr === 'RES'
-                ? `<div class="attr-tile mag" title="Resonance: Effective ${d.effRES} (Base ${charState.attributes.RES})">
+                ? `<div class="attr-tile tap-tile mag" title="Tap for Resonance rules &amp; breakdown" onclick="openDetailPopup('attr','RES')">
                     <span class="at-code">RES</span>
                     <span class="at-val">${d.effRES !== charState.attributes.RES ? `<span class="at-base pre">(${charState.attributes.RES})</span>` : ''}${d.effRES}</span>
                   </div>`
@@ -9800,11 +9996,11 @@ function renderFullSheetTab() {
               <div class="attr-tile-grid">${mentAttrs.map(renderAttrTile).join('')}</div>
               <div class="attr-group-lbl">Special</div>
               <div class="attr-tile-grid ${hasSpecial3 ? 'cols-3' : 'cols-2'}">
-                <div class="attr-tile edg" title="Edge: ${curEdge} current / ${maxEdge} max">
+                <div class="attr-tile tap-tile edg" title="Tap for Edge rules &amp; uses" onclick="openDetailPopup('attr','EDG')">
                   <span class="at-code">EDG</span>
                   <span class="at-val">${curEdge}<span class="at-base">/${maxEdge}</span></span>
                 </div>
-                <div class="attr-tile ess" title="Essence: ${d.ESS.toFixed(2)} / 6.00">
+                <div class="attr-tile tap-tile ess" title="Tap for Essence &amp; Augmentations summary" onclick="openEssenceModal()">
                   <span class="at-code">ESS</span>
                   <span class="at-val">${d.ESS.toFixed(2)}</span>
                 </div>
@@ -9898,7 +10094,7 @@ function renderFullSheetTab() {
               ${(mOpt.attr === 'MAG' && d.deckMatrixInit)?`<tr class="tap-tile" title="Tap for Deck VR Initiative formula" onclick="openDetailPopup('derived','vrInit')"><td>Deck VR Init (Cold / Hot)</td><td class="mono right"><strong>${d.deckMatrixInit.cold} / ${d.deckMatrixInit.hot}</strong></td></tr>`:''}
               <tr class="tap-tile" title="Tap for Lifestyle cost breakdown" onclick="openDetailPopup('derived','lifestyle')"><td>Lifestyle</td><td class="mono right"><strong>${esc(charState.lifestyleKey)} (${fmtNum(getLifestyleCost().total)}¥/mo)</strong></td></tr>
               <tr class="tap-tile" title="Tap for Reputation breakdown" onclick="openDetailPopup('derived','reputation')"><td>Reputation (SC / Not / PA)</td><td class="mono right"><strong>${d.streetCred} / ${d.notoriety} / ${d.publicAwareness}</strong></td></tr>
-              <tr><td>Karma (Avail / Total)</td><td class="mono right"><strong>${k.available} / ${k.totalEarned}</strong></td></tr>
+              <tr class="tap-tile" title="Tap for Karma Breakdown" onclick="openKarmaModal()"><td>Karma (Avail / Total)</td><td class="mono right"><strong>${k.available} / ${k.totalEarned}</strong></td></tr>
               <tr><td>Nuyen Balance</td><td class="mono right"><strong>${fmtNuyenBal(nb.balance)}¥</strong> <button type="button" class="sm no-print" style="margin-left:6px;padding:1px 6px;min-height:22px;font-size:11px;" onclick="openEditDrawer('nuyen')">Ledger</button></td></tr>
             </tbody>
           </table>
@@ -9906,8 +10102,8 @@ function renderFullSheetTab() {
 
         <div>
           <h4 class="card-title" style="font-size:12px;margin-bottom:8px;">
-            Monitors &amp; Edge
-            <span class="badge ${d.woundMod<0?'rose':'emerald'}">Wound: ${d.woundMod}</span>
+            <span class="tap-item" title="Tap for Condition Monitors &amp; Wound Modifier formula" onclick="openDetailPopup('derived','condition')">Monitors &amp; Edge</span>
+            <span class="badge ${d.woundMod<0?'rose':'emerald'}" style="cursor:pointer;" title="Tap for Wound Modifier formula" onclick="openDetailPopup('derived','condition')">Wound: ${d.woundMod}</span>
             ${sustain.count > 0 ? `<span class="badge ${sustain.penalty<0?'rose':'violet'}">Sust: ${sustain.penalty}d</span>` : ''}
             ${d.astralActive ? `<span class="badge amber" title="Astral Perception active: -2 dice to physical-plane tests">Dual: -2 Phys</span>` : ''}
           </h4>
