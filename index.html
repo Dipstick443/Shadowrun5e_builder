@@ -1703,6 +1703,90 @@
     font-size: 12px;
   }
 
+  /* v47 Autoroller & Roll History */
+  .roll-pill {
+    cursor: pointer;
+    border-radius: 5px;
+    padding: 2px 6px;
+    transition: background 0.14s, border-color 0.14s, transform 0.08s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+  }
+  .roll-pill:hover {
+    background: var(--emerald-dim);
+    outline: 1px solid rgba(16, 185, 129, 0.55);
+  }
+  .wc-pool.roll-pill { cursor: pointer; }
+  .wc-pool.roll-pill:hover { background: rgba(16, 185, 129, 0.28); border-color: var(--emerald); }
+  .die-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .die-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .die-chip.hit {
+    background: var(--emerald-dim);
+    border-color: rgba(16, 185, 129, 0.6);
+    color: #6ee7b7;
+  }
+  .die-chip.expl {
+    background: var(--cyan-dim);
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+  .die-chip.one {
+    background: var(--rose-dim);
+    border-color: rgba(244, 63, 94, 0.55);
+    color: #fda4af;
+  }
+  .roll-entry {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .roll-entry.glitch { border-color: rgba(245, 158, 11, 0.65); }
+  .roll-entry.crit-glitch { border-color: rgba(244, 63, 94, 0.8); background: rgba(244, 63, 94, 0.08); }
+  .roll-entry.init-entry { border-left: 3px solid var(--cyan); }
+  .roll-entry-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .roll-result-box {
+    background: var(--bg-elev);
+    border: 1px solid var(--border-bright);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .roll-result-box.glitch { border-color: var(--amber); }
+  .roll-result-box.crit-glitch { border-color: var(--rose); background: rgba(244, 63, 94, 0.1); }
+
 </style>
 </head>
 <body>
@@ -1730,7 +1814,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v44</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v47</div>
       </div>
     </div>
   </div>
@@ -1752,6 +1836,7 @@
     <nav class="nav-tabs" id="nav-tabs">
       <button class="tab-btn active" data-tab="sheet">1. Sheet</button>
       <button class="tab-btn" data-tab="priority">2. Setup &amp; Priority</button>
+      <button class="tab-btn" data-tab="rolls" id="tab-btn-rolls">3. Roll History</button>
     </nav>
   </div>
 </div>
@@ -1762,6 +1847,9 @@
 
   <!-- TAB 2: SETUP & PRIORITY TABLE -->
   <section id="tab-priority" class="tab-panel"></section>
+
+  <!-- TAB 3: ROLL HISTORY & DICE ROLLER -->
+  <section id="tab-rolls" class="tab-panel"></section>
 </main>
 
 <!-- UNIFIED EDIT DRAWER OVERLAY (Hosts Attributes, Skills, Magic, Qualities, Gear, Nuyen, Contacts) -->
@@ -2085,6 +2173,88 @@
   </div>
 </div>
 
+<div class="modal-backdrop" id="dice-roll-modal" onclick="if(event.target===this) closeDiceRollModal()">
+  <div class="modal-box" style="max-width:460px;max-height:90vh;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+      <div>
+        <strong id="roll-modal-title" style="color:var(--cyan);font-size:15px;display:block;">Roll Dice</strong>
+        <div id="roll-modal-sub" style="font-size:11px;color:var(--text-muted);margin-top:2px;"></div>
+      </div>
+      <button class="sm" onclick="closeDiceRollModal()">Close</button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--bg-elev);border:1px solid var(--border);border-radius:6px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <span style="font-size:12px;">Base Pool</span>
+        <strong id="roll-modal-base" class="mono" style="font-size:14px;color:var(--emerald);">0d</strong>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:12px;">Situational Mod</span>
+        <div class="stepper">
+          <button type="button" onclick="stepRollModalMod(-2)">-2</button>
+          <button type="button" onclick="stepRollModalMod(-1)">-</button>
+          <input type="number" id="roll-modal-mod" value="0" style="width:58px;text-align:center;min-height:30px;padding:3px;" oninput="setRollModalMod(this.value)">
+          <button type="button" onclick="stepRollModalMod(1)">+</button>
+          <button type="button" onclick="stepRollModalMod(2)">+2</button>
+        </div>
+      </div>
+      <label id="roll-modal-spec-row" style="display:none;align-items:center;justify-content:space-between;gap:8px;font-size:12px;cursor:pointer;">
+        <span id="roll-modal-spec-lbl">Apply Specialization (+2d)</span>
+        <input type="checkbox" id="roll-modal-spec" onchange="setRollModalSpec(this.checked)">
+      </label>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <span id="roll-modal-limit-lbl" style="font-size:12px;">Limit (blank = none)</span>
+        <input type="number" id="roll-modal-limit" min="0" placeholder="None" style="width:74px;text-align:center;min-height:30px;padding:3px;" oninput="setRollModalLimit(this.value)">
+      </div>
+      <label id="roll-modal-edge-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;cursor:pointer;">
+        <span id="roll-modal-edge-lbl">Push the Limit (Edge)</span>
+        <input type="checkbox" id="roll-modal-edge" onchange="setRollModalEdge(this.checked)">
+      </label>
+    </div>
+
+    <div id="roll-modal-preview" class="kv-row total" style="margin:0;font-size:12px;"></div>
+
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="primary" style="flex:1;" onclick="executeRollModal()">🎲 Roll Dice</button>
+      <button type="button" class="sm" onclick="closeDiceRollModal(); switchToTab('rolls')">History</button>
+    </div>
+
+    <div id="roll-modal-result" style="display:none;"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="apply-damage-modal" onclick="if(event.target===this) closeApplyDamageModal()">
+  <div class="modal-box" style="max-width:400px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="color:var(--rose);font-size:15px;">Apply Damage</strong>
+      <button class="sm" onclick="closeApplyDamageModal()">Close</button>
+    </div>
+    <div style="font-size:12px;color:var(--text-muted);line-height:1.45;">
+      Auto-spills excess Stun <strong>2-for-1</strong> into Physical, and excess Physical <strong>1-for-1</strong> into Overflow.
+    </div>
+    <div class="form-row" style="margin-bottom:4px;">
+      <div class="field" style="flex:1;">
+        <label>Damage Type</label>
+        <select id="apply-dmg-type">
+          <option value="stun">Stun (S)</option>
+          <option value="phys">Physical (P)</option>
+        </select>
+      </div>
+      <div class="field" style="flex:0 0 110px;">
+        <label>Boxes</label>
+        <input type="number" id="apply-dmg-amt" min="1" max="30" value="3">
+      </div>
+    </div>
+    <div id="apply-dmg-platelet-note" style="display:none;font-size:11px;color:var(--cyan);">
+      Platelet Factories active: incoming Physical damage of 2+ boxes is reduced by 1 box.
+    </div>
+    <div style="display:flex;gap:8px;margin-top:4px;">
+      <button class="danger" style="flex:1;" onclick="confirmApplyDamage()">Apply Damage</button>
+      <button class="sm" onclick="closeApplyDamageModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="app-dialog-modal" onclick="if(event.target===this) closeAppDialog()">
   <div class="modal-box" style="max-width:420px;">
     <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -2125,7 +2295,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v44';
+const APP_VERSION = 'v47';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxNegQuality: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -2766,6 +2936,14 @@ const GEAR_CATALOG = [
 const SR5_RULES_REF = {"spells":{"Acid Stream":{"page":"p. 283","test":"Spellcasting + MAG [Force] vs. REA + INT","text":"Indirect, Elemental (Acid). DV = Force + net hits (Physical), AP = -Force. Resisted with BOD + Armor (modified by AP). Acid damage reduces worn Armor by 1 on impact; spell acid evaporates immediately after striking (no continuing burn), though the Armor damage remains.","tags":["Indirect","Elemental (Acid)"]},"Toxic Wave":{"page":"p. 283","test":"Spellcasting + MAG [Force] (3), scatter 2D6m","text":"Indirect, Area, Elemental (Acid). Radius = Force meters. DV = Force + net hits (if threshold 3 met; otherwise hits reduce scatter by 1m each), AP = -Force (Physical). Acid reduces worn Armor by 1 on impact; evaporates immediately afterward.","tags":["Indirect","Elemental (Acid)","Area"]},"Punch":{"page":"p. 283","test":"Unarmed touch + Spellcasting + MAG [Force] vs. REA + INT","text":"Indirect (Touch). Smacks target with invisible psychokinetic force. DV = Force + net hits (Stun), AP = -Force. Resisted with BOD + Armor (modified by AP).","tags":["Indirect"]},"Clout":{"page":"p. 283","test":"Spellcasting + MAG [Force] vs. REA + INT","text":"Indirect. Launches a kinetic blast at a single target. DV = Force + net hits (Stun), AP = -Force. Resisted with BOD + Armor (modified by AP).","tags":["Indirect"]},"Blast":{"page":"p. 283","test":"Spellcasting + MAG [Force] (3), scatter 2D6m","text":"Indirect, Area. Psychokinetic shockwave (radius = Force meters). DV = Force + net hits (Stun) if threshold 3 met, AP = -Force. Resisted with BOD + Armor (modified by AP).","tags":["Indirect","Area"]},"Death Touch":{"page":"p. 283","test":"Touch + Spellcasting + MAG [Force] vs. WIL","text":"Direct Mana (Touch). Affects living or astrally active targets only. Inflicts Physical damage equal to net hits directly—target gets no Armor or BOD soak.","tags":["Direct"]},"Manabolt":{"page":"p. 283","test":"Spellcasting + MAG [Force] vs. WIL","text":"Direct Mana. Channels destructive mana into a single living or astrally active target. Inflicts Physical damage equal to net hits—bypasses Armor completely (no damage resistance test).","tags":["Direct"]},"Manaball":{"page":"p. 283","test":"Spellcasting + MAG [Force] vs. WIL (each target)","text":"Direct Mana, Area (radius = Force meters). Affects all living or astrally active targets you can see in the area. Inflicts Physical damage equal to net hits—bypasses Armor.","tags":["Direct","Area"]},"Flamethrower":{"page":"p. 283","test":"Spellcasting + MAG [Force] vs. REA + INT","text":"Indirect, Elemental (Fire). DV = Force + net hits (Physical), AP = -Force. Resisted with BOD + Armor (modified by AP). Flammable targets/armor must make an Armor - Force vs. net hits test or catch fire (starts at 3P, +1 DV/turn).","tags":["Indirect","Elemental (Fire)"]},"Fireball":{"page":"p. 283","test":"Spellcasting + MAG [Force] (3), scatter 2D6m","text":"Indirect, Area, Elemental (Fire). Radius = Force meters. DV = Force + net hits (Physical) if threshold 3 met, AP = -Force. Secondary fire effect may ignite flammable gear/materials.","tags":["Indirect","Elemental (Fire)","Area"]},"Lightning Bolt":{"page":"p. 284","test":"Spellcasting + MAG [Force] vs. REA + INT","text":"Indirect, Elemental (Electricity). DV = Force + net hits (Physical), AP = -Force. Resisted with BOD + Armor (+Nonconductivity). Electricity effect: target suffers -5 Initiative Score and -1 to all actions for 1 Combat Turn (also deals Matrix damage to electronics/drones).","tags":["Indirect","Elemental (Electricity)"]},"Ball Lightning":{"page":"p. 284","test":"Spellcasting + MAG [Force] (3), scatter 2D6m","text":"Indirect, Area, Elemental (Electricity). Radius = Force meters. DV = Force + net hits (Physical) if threshold 3 met, AP = -Force. Electricity effect: -5 Initiative Score and -1 to all actions for 1 Combat Turn, plus Matrix damage to electronics/drones.","tags":["Indirect","Elemental (Electricity)","Area"]},"Shatter":{"page":"p. 284","test":"Touch + Spellcasting + MAG [Force] vs. BOD (or Object Resistance)","text":"Direct Physical (Touch). Affects living or inanimate objects. Inflicts Physical damage equal to net hits directly—no damage resistance test.","tags":["Direct"]},"Powerbolt":{"page":"p. 284","test":"Spellcasting + MAG [Force] vs. BOD (or Object Resistance)","text":"Direct Physical. Affects a single living or non-living target (such as drones or barriers). Inflicts Physical damage equal to net hits—bypasses Armor.","tags":["Direct"]},"Powerball":{"page":"p. 284","test":"Spellcasting + MAG [Force] vs. BOD (or Object Resistance)","text":"Direct Physical, Area (radius = Force meters). Affects living and non-living targets in sight. Inflicts Physical damage equal to net hits—bypasses Armor.","tags":["Direct","Area"]},"Knockout":{"page":"p. 284","test":"Touch + Spellcasting + MAG [Force] vs. WIL","text":"Direct Mana (Touch). Affects living/magical targets only. Inflicts Stun damage equal to net hits directly—bypasses Armor.","tags":["Direct"]},"Stunbolt":{"page":"p. 284","test":"Spellcasting + MAG [Force] vs. WIL","text":"Direct Mana. Non-lethal single-target spell affecting living/magical targets. Inflicts Stun damage equal to net hits—bypasses Armor.","tags":["Direct"]},"Stunball":{"page":"p. 284","test":"Spellcasting + MAG [Force] vs. WIL (each target)","text":"Direct Mana, Area (radius = Force meters). Non-lethal area spell affecting living/magical targets in sight. Inflicts Stun damage equal to net hits—bypasses Armor.","tags":["Direct","Area"]},"Analyze Device":{"page":"p. 285","test":"Spellcasting + MAG [Force] vs. Object Resistance","text":"Active, Directional. Reveals a device's purpose and operation. Net hits add directly as bonus dice when using that device (even if defaulting) while sustained.","tags":["Active","Directional"]},"Analyze Magic":{"page":"p. 285","test":"Spellcasting + MAG [Force] (vs. Magic/Force if resisted)","text":"Active, Directional (Force × MAG m). Reveals the magical nature, category, and Force of spells, foci, spirits, wards, and preparations. More hits yield finer detail like Assensing.","tags":["Active","Directional"]},"Analyze Truth":{"page":"p. 285","test":"Spellcasting + MAG [Force] vs. CHA + WIL","text":"Active, Directional. Detects whether the target believes their statements are true or intentionally false (does not catch half-truths or mistaken beliefs).","tags":["Active","Directional"]},"Clairaudience":{"page":"p. 286","test":"Spellcasting + MAG [Force]","text":"Passive, Directional (Force × MAG m). Hear distant sounds as if present at a chosen point. Moving the listening point takes a Complex Action. Cannot use normal hearing while active.","tags":["Passive","Directional"]},"Clairvoyance":{"page":"p. 286","test":"Spellcasting + MAG [Force]","text":"Passive, Directional (Force × MAG m). See distant scenes as if physically present. Moving the viewpoint takes a Complex Action. Cannot use normal vision, astral perception, or target spells through Clairvoyance.","tags":["Passive","Directional"]},"Combat Sense":{"page":"p. 286","test":"Spellcasting + MAG [Force]","text":"Active, Psychic (Touch). Grants the subject +1 die per hit to all ranged and melee Defense Tests and Surprise Tests while sustained. Also grants a Perception test before potential ambushes.","tags":["Active","Psychic"]},"Detect Enemies":{"page":"p. 286","test":"Spellcasting + MAG [Force] vs. WIL + LOG [+Sneaking]","text":"Active, Area (Force × MAG m). Senses living beings with hostile intentions toward the subject, revealing their number and general direction.","tags":["Active","Area"]},"Detect Enemies, Extended":{"page":"p. 286","test":"Spellcasting + MAG [Force] vs. WIL + LOG","text":"Active, Extended Area (Force × MAG × 10 m). Extended-range version of Detect Enemies.","tags":["Active","Extended Area"]},"Detect Individual":{"page":"p. 286","test":"Spellcasting + MAG [Force] vs. WIL + LOG","text":"Active, Area (Force × MAG m). Locates one specific individual you know personally (cannot be used to find strangers).","tags":["Active","Area"]},"Detect Life":{"page":"p. 286","test":"Spellcasting + MAG [Force] vs. WIL + LOG","text":"Active, Area (Force × MAG m). Senses all living beings (metahumans, critters, plants) within range and reveals their relative direction.","tags":["Active","Area"]},"Detect Life, Extended":{"page":"p. 286","test":"Spellcasting + MAG [Force] vs. WIL + LOG","text":"Active, Extended Area (Force × MAG × 10 m). Extended-range version of Detect Life.","tags":["Active","Extended Area"]},"Detect [Life Form]":{"page":"p. 286","test":"Spellcasting + MAG [Force] vs. WIL + LOG","text":"Active, Area (Force × MAG m). Detects a single specific species or life form (e.g., Ghouls, Hellhounds, Metahumans).","tags":["Active","Area"]},"Detect [Life Form], Extended":{"page":"p. 286","test":"Spellcasting + MAG [Force] vs. WIL + LOG","text":"Active, Extended Area (Force × MAG × 10 m). Extended-range version of Detect [Life Form].","tags":["Active","Extended Area"]},"Detect Magic":{"page":"p. 286","test":"Spellcasting + MAG [Force]","text":"Active, Area (Force × MAG m). Senses active foci, spells, wards, lodges, preparations, rituals, and spirits. Does NOT detect Awakened characters, astral signatures, or permanent spells after they become permanent.","tags":["Active","Area"]},"Detect Magic, Extended":{"page":"p. 286","test":"Spellcasting + MAG [Force]","text":"Active, Extended Area (Force × MAG × 10 m). Extended-range version of Detect Magic.","tags":["Active","Extended Area"]},"Detect [Object]":{"page":"p. 286","test":"Spellcasting + MAG [Force] vs. Object Resistance","text":"Active, Area (Force × MAG m). Detects all objects of one chosen class (e.g., Firearms, Explosives, Cameras, Traps), revealing their count and relative location.","tags":["Active","Area"]},"Detect [Object], Extended":{"page":"p. 286","test":"Spellcasting + MAG [Force] vs. Object Resistance","text":"Active, Extended Area (Force × MAG × 10 m). Extended-range version of Detect [Object].","tags":["Active","Extended Area"]},"Mindlink":{"page":"p. 287","test":"Spellcasting + MAG [Force] (1 hit)","text":"Active, Psychic (Touch, Voluntary). Establishes a silent, two-way telepathic link between caster and one willing target at any range while sustained. Shares thoughts, emotions, and mental imagery.","tags":["Active","Psychic"]},"Mind Probe":{"page":"p. 287","test":"Spellcasting + MAG [Force] vs. LOG + WIL","text":"Active, Directional (Touch). 1–2 net hits: surface thoughts only. 3–4 net hits: anything consciously known & memories up to 72 hours. 5+ net hits: subconscious thoughts, deep fears, and hidden memories.","tags":["Active","Directional"]},"Antidote":{"page":"p. 287","test":"Spellcasting + MAG [Force] (Force >= Toxin Power)","text":"Health (Touch, Permanent — sustain Force turns). Adds spell hits as bonus dice to the target's Toxin Resistance tests. Does not heal damage already inflicted.","tags":[]},"Cure Disease":{"page":"p. 287","test":"Spellcasting + MAG [Force] (Force >= Disease Power)","text":"Health (Touch, Permanent — sustain Force turns). Adds spell hits as bonus dice to the target's Disease Resistance tests.","tags":["Essence"]},"Decrease [Attribute]":{"page":"p. 288","test":"Spellcasting + MAG [Force] vs. Target Attr + WIL (Essence mod)","text":"Health (Touch, Essence). Lowers one Physical or Mental attribute by net hits (not Special attrs). Reducing a Physical attr to 0 paralyzes the target; a Mental attr to 0 leaves them mindlessly confused. Affects derived stats while sustained.","tags":["Essence"]},"Detox":{"page":"p. 288","test":"Spellcasting + MAG [Force] (Force >= Toxin base DV, 1 hit)","text":"Health (Touch, Permanent). A single hit eliminates all side effects of a drug or poison (nausea, dizziness, hallucinations, hangovers). Does not heal or prevent toxin damage.","tags":[]},"Heal":{"page":"p. 288","test":"Spellcasting + MAG [Force] (Essence penalty applies)","text":"Health (Touch, Essence, Permanent — sustain Force turns). Heals 1 box of Physical damage per hit (or spend hits 1:1 to shave Combat Turns off sustaining time). Subject to Essence modifier (Actual ESS - 6, rounded up). Cannot heal Stun or Drain; each set of wounds can only be magically healed once.","tags":["Essence"]},"Increase [Attribute]":{"page":"p. 288","test":"Spellcasting + MAG [Force] (Force >= Augmented Attr, Essence mod)","text":"Health (Touch, Essence, Voluntary). Raises one Physical or Mental attribute by hits scored, up to the +4 augmented maximum. Updates derived stats (e.g., REA boosts Init; BOD adds Phys boxes) while sustained. Only one Increase [Attribute] per attribute.","tags":["Essence"]},"Increase Reflexes":{"page":"p. 288","test":"Spellcasting + MAG [Force] (Essence mod)","text":"Health (Touch, Essence). Adds +1 Initiative Score per hit and +1D6 Initiative Dice per 2 hits (max 5D6 total). Does NOT increase Reaction and does not stack with Wired Reflexes, Synaptic Booster, or Improved Reflexes.","tags":["Essence"]},"Oxygenate":{"page":"p. 288","test":"Spellcasting + MAG [Force]","text":"Health (Touch, Voluntary). Oxygenates the subject's blood, letting them breathe underwater or in airless/vacuum conditions and adding +1 BOD die per hit to resist suffocation or inhaled gas.","tags":[]},"Prophylaxis":{"page":"p. 288","test":"Spellcasting + MAG [Force]","text":"Health (Touch). Adds +1 die per hit to resist infections, drugs, and toxins while sustained. Also resists beneficial medicines/drugs (reduces their bonus by 1 per hit; 3+ hits blocks non-numeric effects).","tags":[]},"Resist Pain":{"page":"p. 288","test":"Spellcasting + MAG [Force] (Force >= damage boxes)","text":"Health (Touch, Permanent). Each hit lets the subject ignore 1 box of Physical or Stun damage when calculating wound modifiers (does not heal actual damage).","tags":[]},"Stabilize":{"page":"p. 288","test":"Spellcasting + MAG [Force] (Threshold = Overflow boxes)","text":"Health (Touch, Permanent). Stops Physical Damage Overflow bleeding immediately so a dying character no longer takes 1 overflow box per BOD Combat Turns.","tags":[]},"Agony":{"page":"p. 289","test":"Spellcasting + MAG [Force] vs. LOG + WIL","text":"Mana Illusion (Realistic, Single-Sense). Inflicts phantom pain: target suffers a -1 dice pool penalty per net hit (like wound modifiers) while sustained. Cannot deal real damage.","tags":["Realistic","Single-Sense"]},"Mass Agony":{"page":"p. 289","test":"Spellcasting + MAG [Force] vs. LOG + WIL (each target)","text":"Mana Illusion, Area (radius = Force m). Area version of Agony; inflicts -1 dice pool penalty per net hit to all living targets in sight.","tags":["Realistic","Single-Sense","Area"]},"Bugs":{"page":"p. 289","test":"Spellcasting + MAG [Force] vs. LOG + WIL","text":"Mana Illusion (Realistic, Multi-Sense). Target feels insects crawling over them, imposing a -1 dice pool penalty per net hit to all actions while sustained.","tags":["Realistic","Multi-Sense"]},"Swarm":{"page":"p. 289","test":"Spellcasting + MAG [Force] vs. LOG + WIL (each target)","text":"Mana Illusion, Area (radius = Force m). Area version of Bugs.","tags":["Realistic","Multi-Sense","Area"]},"Confusion":{"page":"p. 289","test":"Spellcasting + MAG [Force] vs. LOG + WIL","text":"Mana Illusion (Realistic, Multi-Sense). Scrambles a living target's senses, imposing a -1 dice pool penalty per net hit to all actions (including Defense) while sustained.","tags":["Realistic","Multi-Sense"]},"Mass Confusion":{"page":"p. 289","test":"Spellcasting + MAG [Force] vs. LOG + WIL (each target)","text":"Mana Illusion, Area (radius = Force m). Area version of Confusion affecting living minds.","tags":["Realistic","Multi-Sense","Area"]},"Chaos":{"page":"p. 290","test":"Spellcasting + MAG [Force] vs. INT + LOG (or Object Resistance)","text":"Physical Illusion (Realistic, Multi-Sense). Physical version of Confusion—imposes -1 dice pool penalty per net hit and ALSO affects cameras, drones, and technological sensors.","tags":["Realistic","Multi-Sense"]},"Chaotic World":{"page":"p. 290","test":"Spellcasting + MAG [Force] vs. INT + LOG (or Object Resistance)","text":"Physical Illusion, Area (radius = Force m). Area version of Chaos—imposes -1 dice pool penalty per net hit on all living targets, drones, and sensors in the area (directly lowering enemy Defense pools).","tags":["Realistic","Multi-Sense","Area"]},"Entertainment":{"page":"p. 290","test":"Spellcasting + MAG [Force]","text":"Mana Illusion, Area (Obvious, Multi-Sense). Creates obvious illusory sights and sounds for living viewers; hits determine how captivating and detailed the show is.","tags":["Obvious","Multi-Sense","Area"]},"Trid Entertainment":{"page":"p. 290","test":"Spellcasting + MAG [Force]","text":"Physical Illusion, Area (Obvious, Multi-Sense). Physical version of Entertainment visible to cameras and trid recorders.","tags":["Obvious","Multi-Sense","Area"]},"Invisibility":{"page":"p. 291","test":"Spellcasting + MAG [Force] (Threshold vs. observer LOG + WIL)","text":"Mana Illusion (Realistic, Single-Sense). Renders subject invisible to living minds. Observers must beat your casting hits on LOG + WIL to see the subject. Does NOT fool cameras or sensors.","tags":["Realistic","Single-Sense"]},"Improved Invisibility":{"page":"p. 291","test":"Spellcasting + MAG [Force] (Threshold vs. INT + LOG or Object Res)","text":"Physical Illusion (Realistic, Single-Sense). Bends light around the subject so they are invisible to both living eyes AND cameras/sensors. Observers must beat casting hits on INT + LOG (or Object Resistance).","tags":["Realistic","Single-Sense"]},"Mask":{"page":"p. 291","test":"Spellcasting + MAG [Force] (Threshold vs. observer LOG + WIL)","text":"Mana Illusion (Touch, Realistic, Multi-Sense). Disguises subject's appearance, voice, and scent (same general size/shape) to living minds. Does not fool cameras.","tags":["Realistic","Multi-Sense"]},"Physical Mask":{"page":"p. 291","test":"Spellcasting + MAG [Force] (Threshold vs. INT + LOG or Object Res)","text":"Physical Illusion (Touch, Realistic, Multi-Sense). Disguises subject's appearance, voice, and scent to both living viewers AND cameras/sensors.","tags":["Realistic","Multi-Sense"]},"Phantasm":{"page":"p. 291","test":"Spellcasting + MAG [Force] (Threshold vs. observer LOG + WIL)","text":"Mana Illusion, Area (Realistic, Multi-Sense). Creates a convincing illusion of any object, creature, or scene within the Force m radius to living minds.","tags":["Realistic","Multi-Sense","Area"]},"Trid Phantasm":{"page":"p. 291","test":"Spellcasting + MAG [Force] (Threshold vs. INT + LOG or Object Res)","text":"Physical Illusion, Area (Realistic, Multi-Sense). Physical version of Phantasm that fools both living viewers and cameras/sensors.","tags":["Realistic","Multi-Sense","Area"]},"Hush":{"page":"p. 291","test":"Spellcasting + MAG [Force] (Threshold vs. observer LOG + WIL)","text":"Mana Illusion, Area (Realistic, Single-Sense). Dampens sound in a Force m radius for living minds; each hit adds -1 penalty to hearing Perception tests (or silences completely if hits exceed threshold).","tags":["Realistic","Single-Sense","Area"]},"Silence":{"page":"p. 291","test":"Spellcasting + MAG [Force] (Threshold vs. INT + LOG or Object Res)","text":"Physical Illusion, Area (Realistic, Single-Sense). Dampens sound in a Force m radius for both ears AND microphones/audio sensors.","tags":["Realistic","Single-Sense","Area"]},"Stealth":{"page":"p. 291","test":"Spellcasting + MAG [Force] (Threshold vs. INT + LOG or Object Res)","text":"Physical Illusion (Realistic, Single-Sense). Single-target version of Silence that muffles sounds made by one subject against both ears and microphones.","tags":["Realistic","Single-Sense"]},"Animate":{"page":"p. 292","test":"Spellcasting + MAG [Force] vs. Object Resistance","text":"Physical Manipulation. Animates one inanimate object (up to Force × 50kg); moves at Force m/turn and obeys simple commands.","tags":["Physical"]},"Mass Animate":{"page":"p. 292","test":"Spellcasting + MAG [Force] vs. Object Resistance","text":"Physical Manipulation, Area (radius = Force m). Animates multiple inanimate objects in the area of effect.","tags":["Physical","Area"]},"Armor":{"page":"p. 292","test":"Spellcasting + MAG [Force]","text":"Physical Manipulation. Creates a glowing, shimmering field around the target that adds +1 Armor per hit (cumulative with worn armor, no encumbrance) while sustained.","tags":["Physical"]},"Control Actions":{"page":"p. 293","test":"Spellcasting + MAG [Force] vs. LOG + WIL","text":"Mental Manipulation. Puppeteers the target's body (target knows they are controlled). Issuing commands takes a Simple Action; target gets a LOG + WIL resistance test each turn (with -Force penalty).","tags":["Mental"]},"Mob Control":{"page":"p. 293","test":"Spellcasting + MAG [Force] vs. LOG + WIL (each target)","text":"Mental Manipulation, Area (radius = Force m). Area version of Control Actions.","tags":["Mental","Area"]},"Control Thoughts":{"page":"p. 293","test":"Spellcasting + MAG [Force] vs. LOG + WIL","text":"Mental Manipulation. Seizes the target's mind so they obey your mental commands (given as a Simple Action) believing it was their own idea. Target resists each turn with LOG + WIL (-Force).","tags":["Mental"]},"Mob Mind":{"page":"p. 293","test":"Spellcasting + MAG [Force] vs. LOG + WIL (each target)","text":"Mental Manipulation, Area (radius = Force m). Area version of Control Thoughts; command victims individually or all together with one action.","tags":["Mental","Area"]},"Fling":{"page":"p. 293","test":"Spellcasting + MAG [Force] vs. REA + INT","text":"Physical Manipulation. Telekinetically hurls an object (up to Force kg) as a ranged attack (grenade ranges). Uses Magic in place of STR for DV and range.","tags":["Physical","Damaging"]},"Ice Sheet":{"page":"p. 293","test":"Spellcasting + MAG [Force]","text":"Environmental, Area (radius = Force m). Coats area in slick ice. Moving across requires AGI + REA (threshold = casting hits) or fall prone; vehicles must make an immediate Crash Test.","tags":["Environmental","Area"]},"Ignite":{"page":"p. 293","test":"Spellcasting + MAG [Force] vs. BOD + WIL (or Object Res)","text":"Physical Manipulation (Permanent). Rapidly heats target until it bursts into flames (starts at 3P, +1 DV/turn). Takes (10 - net hits) Combat Turns to ignite, minimum 1 turn.","tags":["Physical"]},"Influence":{"page":"p. 294","test":"Spellcasting + MAG [Force] vs. LOG + WIL","text":"Mental Manipulation (Permanent). Plants a single subtle suggestion that the target carries out thinking it was their own idea. Subtle and hard to notice without Perceiving Magic.","tags":["Mental"]},"Levitate":{"page":"p. 294","test":"Spellcasting + MAG [Force] (Threshold = ⌈kg/200⌉; unwilling resists w/ STR + BOD)","text":"Physical Manipulation. Telekinetically lifts a person or object (200kg per hit) and moves them anywhere in LOS at Force meters per Combat Turn. Can be cast on yourself.","tags":["Physical"]},"Light":{"page":"p. 294","test":"Spellcasting + MAG [Force]","text":"Environmental, Area (radius = Force m). Creates a mobile light source; each hit offsets a -1 darkness visibility penalty. Cannot blind targets.","tags":["Environmental","Area"]},"Magic Fingers":{"page":"p. 294","test":"Spellcasting + MAG [Force]","text":"Physical Manipulation. Creates invisible telekinetic hands within LOS (within arm-span of each other) with STR and AGI equal to casting hits. Uses Force as Limit for remote skills (lockpicking, fighting, disarming bombs).","tags":["Physical"]},"Mana Barrier":{"page":"p. 294","test":"Spellcasting + MAG [Force]","text":"Environmental, Area (Mana, radius = Force m). Invisible magical barrier with Rating = net hits. Does not block physical matter, but impedes spirits, foci, dual beings, and spells on the cast plane (and blocks astral forms/visibility if cast astrally).","tags":["Environmental","Area"]},"Physical Barrier":{"page":"p. 294","test":"Spellcasting + MAG [Force]","text":"Environmental, Area (radius = Force m). Translucent force field (Light Fog visibility) with Armor = hits and Structure = hits. Can be a dome (radius & height = Force) or wall (height Force, length Force×2). Regenerates full Structure at start of each Combat Turn while sustained; collapses if reduced to Structure 0.","tags":["Environmental","Area"]},"Poltergeist":{"page":"p. 294","test":"Spellcasting + MAG [Force]","text":"Environmental, Area (radius = Force m). Whirls loose objects (≤1kg), causing Light Fog visibility penalty and 2S damage/turn (resisted with BOD + Armor; GM may upgrade to Physical if glass/nails present).","tags":["Environmental","Area"]},"Shadow":{"page":"p. 294","test":"Spellcasting + MAG [Force]","text":"Environmental, Area (radius = Force m). Creates a globe of darkness; each hit imposes a -1 visibility modifier (up to pitch darkness) to both normal vision and cameras.","tags":["Environmental","Area"]}},"adept":{"Adrenaline Boost":{"page":"p. 308","action":"Free Action","text":"Grants +2 Initiative Score per level for the current Combat Turn. At the start of the next Combat Turn, resist Stun Drain equal to the power's level with BOD + WIL."},"Astral Perception":{"page":"p. 309","action":"Simple Action","text":"Allows you to perceive the astral plane and read auras (Assensing). While active, you become Dual-Natured (can attack and be attacked by astral forms) and suffer a -2 dice pool penalty to all physical-plane actions."},"Attribute Boost":{"page":"p. 309","action":"Simple Action","text":"Roll MAG + Power Rating. Each hit boosts the chosen Physical attribute (AGI, BOD, REA, or STR) by +1 (up to +4 augmented max) for (2 × hits) Combat Turns. Affects dice pools ONLY—does NOT change Physical Limit, Initiative, or Condition Monitors. When it ends, resist Stun Drain equal to the power's level (BOD + WIL)."},"Combat Sense":{"page":"p. 309","action":"Passive (Always On)","text":"Grants +1 die per level to all ranged and melee Defense Tests. Always grants a Perception Test before a potential ambush/surprise situation to avoid being surprised."},"Critical Strike":{"page":"p. 309","action":"Passive (Always On)","text":"Increases the Damage Value (DV) of attacks made with one chosen melee skill (Unarmed Combat, Blades, Clubs, Astral Combat, or Exotic Melee) by +1. Compatible with weapons and other adept powers."},"Danger Sense":{"page":"p. 309","action":"Passive (Always On)","text":"Instinctive threat awareness: adds +1 die per level to all Surprise Tests."},"Enhanced Accuracy":{"page":"p. 309","action":"Passive (Always On)","text":"Adds +1 to the Accuracy of any weapon used with one chosen Combat skill (cannot be taken for Unarmed Combat)."},"Enhanced Perception":{"page":"p. 309","action":"Passive (Always On)","text":"Sharpens all senses: adds +1 die per level to all Perception and Assensing Tests."},"Improved Ability (Combat)":{"page":"p. 309","action":"Passive (Always On)","text":"Increases the Rating of one specific Combat skill by +1 per level (up to 1.5× your base skill rating, rounded up). Cannot be bought for skill groups."},"Improved Ability (Non-Combat)":{"page":"p. 309","action":"Passive (Always On)","text":"Increases the Rating of one specific Physical, Social, Technical, or Vehicle skill by +1 per level (up to 1.5× base rating, rounded up). Cannot be bought for skill groups."},"Improved Physical Attribute":{"page":"p. 309","action":"Passive (Always On)","text":"Permanently augments one Physical attribute (BOD, AGI, REA, or STR) by +1 per level (up to the +4 augmented max). Unlike Attribute Boost, this DOES update Physical Limit, Initiative, and Condition Monitors."},"Improved Potential":{"page":"p. 309","action":"Passive (Always On)","text":"Raises one Inherent Limit (Physical, Mental, or Social) by +1. May be bought once per Limit."},"Improved Reflexes 1":{"page":"p. 310","action":"Passive (Always On)","text":"Grants +1 Reaction (including Defense & Initiative) and +1D6 Initiative Dice (max 5D6 total). Cannot be combined with technological or magical Initiative boosters (Wired Reflexes, Synaptic Booster, Increase Reflexes)."},"Improved Reflexes 2":{"page":"p. 310","action":"Passive (Always On)","text":"Grants +2 Reaction (including Defense & Initiative) and +2D6 Initiative Dice (max 5D6 total). Cannot be combined with technological or magical Initiative boosters."},"Improved Reflexes 3":{"page":"p. 310","action":"Passive (Always On)","text":"Grants +3 Reaction (including Defense & Initiative) and +3D6 Initiative Dice (max 5D6 total). Cannot be combined with technological or magical Initiative boosters."},"Improved Sense (Low-Light Vision)":{"page":"p. 310","action":"Passive (Always On)","text":"See clearly in dim light; reduces darkness visibility penalties by one category (Partial Light becomes normal; Dim Light becomes Partial)."},"Improved Sense (Thermographic)":{"page":"p. 310","action":"Passive (Always On)","text":"Perceive heat signatures; reduces visibility penalties from darkness and standard smoke (blocked by Thermal Smoke)."},"Improved Sense (Other)":{"page":"p. 310","action":"Passive (Always On)","text":"Grants one non-wireless, non-dice sensory upgrade such as Flare Compensation, Sound Damper, Direction Sense (+2 Navigation), or Improved Tactile (+2 tactile Perception)."},"Killing Hands":{"page":"p. 310","action":"Free Action","text":"Choose whether your unarmed attacks deal Stun or Physical damage. Attacks count as magical—bypassing Immunity to Normal Weapons (e.g., spirits) and usable in Astral Combat while Astrally Perceiving."},"Kinesics":{"page":"p. 310","action":"Passive (Always On)","text":"Total mastery over body language and micro-expressions: adds +1 die per level to resist Social Tests and tests to read your emotions (Judge Intentions, Assensing, Analyze Truth)."},"Light Body":{"page":"p. 310","action":"Passive (Always On)","text":"Adds power level to AGI when calculating maximum jump distance, adds +1 die per level to Gymnastics jumping tests, and reduces effective falling distance by (level) meters."},"Missile Parry":{"page":"p. 310","action":"Interrupt Action (-5 Init)","text":"Requires at least one empty hand. Adds +1 die per level to Defense against slow projectiles (arrows, thrown knives, grenades, shuriken). Net hits let you pluck the projectile out of the air."},"Mystic Armor":{"page":"p. 310","action":"Passive (Always On)","text":"Grants +1 Armor per level. Stacks with worn armor without adding to encumbrance, AND also provides Armor against Astral Combat damage."},"Natural Immunity":{"page":"p. 310","action":"Passive (Always On)","text":"Adds +1 die per level to all tests to resist toxins and diseases."},"Pain Resistance":{"page":"p. 310","action":"Passive (Always On)","text":"Shifts wound modifiers down by 1 box per level on both Physical and Stun tracks (e.g., Level 1 takes -1 at 4 boxes instead of 3). Also adds +2 dice per level to resist pain from torture, magic, or illness. Does not stack with High Pain Tolerance."},"Rapid Healing":{"page":"p. 311","action":"Passive (Always On)","text":"Adds +1 die per level to your Body for Natural Healing Tests AND adds +1 die per level to any magical (Heal spell) or mundane (First Aid) healing tests made on you."},"Spell Resistance":{"page":"p. 311","action":"Passive (Always On)","text":"Adds +1 die per level to Resistance Tests against spells, rituals, alchemical preparations, and Innate Spell critter powers. Does not interfere with friendly spells you choose not to resist."},"Traceless Walk":{"page":"p. 311","action":"Passive (Always On)","text":"Leave no footprints even on snow, sand, or paper; walk across deep snow without sinking; never trip pressure or ground-vibration sensors. Imposes -4 dice to hearing Perception tests and -2 dice to non-visual Tracking tests."},"Voice Control":{"page":"p. 311","action":"Passive / Free Action","text":"Mimic voices, alter pitch/volume, or throw your voice up to (MAG × 5) meters. Adds +1 die per level to Impersonation tests when mimicking a voice."},"Wall Running":{"page":"p. 311","action":"Simple Action","text":"Run up sheer vertical surfaces. Roll Running + STR [MAG]; hits equal the number of meters climbed in that Action Phase (combine with Sprint to run horizontally across a wall). You fall at the end of movement unless you reach a ledge."}},"complexForms":{"Cleaner":{"page":"p. 252","test":"Software + RES [Level] (Simple)","text":"Erases illegal Matrix traces. Each hit reduces the target persona's Overwatch Score by 1. Permanent after sustaining for Level turns. Fading resisted with WIL + RES (min 2 DV; Physical if hits > RES)."},"Diffusion of [Matrix Attr]":{"page":"p. 252","test":"Software + RES [Level] vs. WIL + Firewall","text":"Lowers one chosen Matrix attribute (Attack, Sleaze, Data Processing, or Firewall) on the target device/persona by net hits (minimum rating 1) while sustained."},"Editor":{"page":"p. 252","test":"Software + RES [Level] vs. INT + Data Processing","text":"Edit a file's contents without needing marks. Net hits equal the number of Edit File actions you can perform on the file. Permanent after sustaining for Level turns."},"Infusion of [Matrix Attr]":{"page":"p. 252","test":"Software + RES [Level] (Level >= target attribute)","text":"Boosts one chosen Matrix attribute on the target device by hits scored, up to twice its normal rating, while sustained. Ends immediately if the boosted attribute is swapped via Reconfigure."},"Static Veil":{"page":"p. 252","test":"Software + RES [Level] (Threshold 1 Public / 2 Other Grid)","text":"Prevents the target persona's Overwatch Score from increasing due to elapsed time while sustained (as long as they don't grid-hop). Illegal actions still increase OS normally."},"Pulse Storm":{"page":"p. 252","test":"Software + RES [Level] vs. LOG + Data Processing","text":"Surrounds the target persona with disruptive Resonance static, increasing their Noise by +1 per net hit."},"Puppeteer":{"page":"p. 252","test":"Software + RES [Level] vs. WIL + Firewall (Threshold: 1 Free / 2 Simple / 3 Complex)","text":"Forces the target device to perform one Matrix Action of your choice as its next available action (no marks required)."},"Resonance Channel":{"page":"p. 252","test":"Software + RES [Level] (Simple)","text":"Reduces distance-based Noise to the target device by 1 per net hit while sustained."},"Resonance Spike":{"page":"p. 252","test":"Software + RES [Level] vs. WIL + Firewall","text":"Drives raw destructive Resonance into the target device/persona, inflicting 1 box of Matrix damage per net hit with NO damage resistance test."},"Resonance Veil":{"page":"p. 252","test":"Software + RES [Level] vs. INT + Data Processing","text":"Creates a convincing Matrix illusion on the target device. Seeing through it requires a Matrix Perception Test with a threshold equal to your net hits."},"Static Bomb":{"page":"p. 252","test":"Software + RES [Level] vs. INT + Data Processing (each observer)","text":"Hides you from all Matrix icons that have spotted you (rolled against each separately). Icons that already hold a mark on you are unaffected."},"Stitches":{"page":"p. 252","test":"Software + RES [Level] (Simple)","text":"Knits a Sprite's Resonance back together, healing 1 box of Matrix damage per hit. Permanent after sustaining for Level turns."},"Transcendent Grid":{"page":"p. 252","test":"Software + RES [Level] (Simple)","text":"Connects you to all Matrix grids simultaneously for (hits) minutes—negating all public-grid and cross-grid penalties for both you and those targeting you."},"Tattletale":{"page":"p. 252","test":"Software + RES [Level] (Simple)","text":"Mimics illegal Matrix activity on the target persona, increasing their Overwatch Score by +1 per hit (only works if they currently have an active OS)."}},"mentorSpirits":{"bear":{"name":"Bear","page":"p. 320","text":"Advantages — All: +2 dice for Damage Resistance tests (not Drain). Magician: +2 dice for Health spells, preparations, and rituals. Adept: 1 free level of Rapid Healing. Disadvantage: When taking Physical damage (or if someone under your care is badly injured), roll CHA + WIL (wound mods apply); go berserk for (3 - hits) Combat Turns (3+ hits averts)."},"cat":{"name":"Cat","page":"p. 320","text":"Advantages — All: +2 dice to Gymnastics or Sneaking/Infiltration (choose one). Magician: +2 dice for Illusion spells, preparations, and rituals. Adept: 2 free levels of Light Body. Disadvantage: Must pass CHA + WIL (3) at start of combat or toy with prey instead of incapacitating them (ends if you take Physical damage)."},"dog":{"name":"Dog","page":"p. 320","text":"Advantages — All: +2 dice for Tracking. Magician: +2 dice for Detection spells, preparations, and rituals. Adept: 2 free Improved Sense powers. Disadvantage: Stubbornly loyal—must pass CHA + WIL (3) to leave someone behind, betray comrades, or let another sacrifice themselves in your place."},"dragonslayer":{"name":"Dragonslayer","page":"p. 321","text":"Advantages — All: +2 dice to one Social skill of choice. Magician: +2 dice for Combat spells, preparations, and rituals. Adept: 1 free level of Enhanced Accuracy (skill) and 1 free level of Danger Sense. Disadvantage: Breaking a promise (by choice or accident) imposes -1 die to all actions until you make good on it."},"eagle":{"name":"Eagle","page":"p. 321","text":"Advantages — All: +2 dice to Perception tests. Magician: +2 dice for Summoning Spirits of Air. Adept: 1 free level of Combat Sense. Disadvantage: Gain Allergy (Pollutants, Mild) for no bonus Karma."},"fire-bringer":{"name":"Fire-Bringer","page":"p. 321","text":"Advantages — All: +2 dice to Artisan or Alchemy tests (choose one). Magician: +2 dice for Manipulation spells, preparations, and rituals. Adept: 1 free level of Improved Ability on a non-combat skill. Disadvantage: When someone sincerely asks for help, you cannot refuse without passing CHA + WIL (3)."},"mountain":{"name":"Mountain","page":"p. 321","text":"Advantages — All: +2 dice to Survival tests. Magician: +2 dice for Counterspelling tests and anchored rituals. Adept: 1 free level of Mystic Armor. Disadvantage: Must pass CHA + WIL (3) to abandon a planned course of action or to proceed without a plan."},"rat":{"name":"Rat","page":"p. 322","text":"Advantages — All: +2 dice to Sneaking tests. Magician: +2 dice to Alchemy when harvesting reagents, and may use reagents of any tradition. Adept: 2 free levels of Natural Immunity. Disadvantage: Must pass CHA + WIL (3) to not immediately flee or seek cover when caught in combat."},"raven":{"name":"Raven","page":"p. 322","text":"Advantages — All: +2 dice to Con tests. Magician: +2 dice for Manipulation spells, preparations, and rituals. Adept: Free Traceless Walk and 1 level of Voice Control. Disadvantage: Must pass CHA + WIL (3) to avoid exploiting someone's misfortune or pulling a clever trick/prank (even at friends' expense)."},"sea":{"name":"Sea","page":"p. 322","text":"Advantages — All: +2 dice to Swimming tests. Magician: +2 dice for Summoning Spirits of Water. Adept: 1 free level of Improved Ability on an Athletics skill. Disadvantage: Must pass CHA + WIL (3) to give away something you own or act charitably."},"seducer":{"name":"Seducer","page":"p. 322","text":"Advantages — All: +2 dice to Con tests. Magician: +2 dice for Illusion spells, preparations, and rituals. Adept: 1 free level of Improved Ability for a skill in the Acting or Influence group. Disadvantage: Must pass CHA + WIL (3) to avoid pursuing a vice or indulgence when made available."},"shark":{"name":"Shark","page":"p. 322","text":"Advantages — All: +2 dice to Unarmed Combat tests. Magician: +2 dice for Combat spells, preparations, and rituals. Adept: Free Killing Hands. Disadvantage: When taking Physical damage in combat, roll CHA + WIL (wound mods apply) or go berserk for (3 - hits) turns (3+ hits averts)."},"snake":{"name":"Snake","page":"p. 323","text":"Advantages — All: +2 dice to Arcana tests. Magician: +2 dice for Detection spells, preparations, and rituals. Adept: 2 free levels of Kinesics. Disadvantage: Must pass CHA + WIL (3) to avoid pursuing rare secrets or hidden knowledge when hinted at."},"thunderbird":{"name":"Thunderbird","page":"p. 323","text":"Advantages — All: +2 dice to Intimidation tests. Magician: +2 dice for Summoning Spirits of Air. Adept: 1 free level of Critical Strike (skill). Disadvantage: Must pass CHA + WIL (3) to avoid responding to an insult in kind."},"wise warrior":{"name":"Wise Warrior","page":"p. 323","text":"Advantages — All: +2 dice to Leadership or Instruction tests (choose one). Magician: +2 dice for Combat spells, preparations, and rituals. Adept: 1 free level of Improved Ability on a Combat skill. Disadvantage: Acting dishonorably or without courtesy imposes -1 die to all actions until you atone."},"wolf":{"name":"Wolf","page":"p. 323","text":"Advantages — All: +2 dice to Tracking tests. Magician: +2 dice for Combat spells, preparations, and rituals. Adept: 2 free levels of Attribute Boost (Agility). Disadvantage: Must pass CHA + WIL (3) to retreat from a fight."}},"qualities":{"Ambidextrous":{"page":"p. 71","text":"Handle objects and weapons equally well with either hand—negates the -2 off-hand dice pool penalty for melee, ranged, and physical tasks."},"Analytical Mind":{"page":"p. 72","text":"Grants +2 dice to any Logic-based test involving puzzles, riddles, analyzing clues, or finding patterns, and halves the time required."},"Aptitude":{"page":"p. 72","text":"Raises the maximum rating of one chosen Active Skill by +1 (max 7 at Character Creation, max 13 in Career Mode). May only be taken once."},"Astral Chameleon":{"page":"p. 72","text":"Your astral signature fades in half the normal time, and observers take a -2 dice pool penalty when Assensing your signature or aura."},"Bilingual":{"page":"p. 72","text":"Start Character Creation with two Native (N) languages instead of one."},"Blandness":{"page":"p. 72","text":"Unremarkable appearance: +1 threshold for anyone trying to recall your details, -2 dice to shadow or spot you in crowds, and -1 starting Notoriety. Incompatible with Distinctive Style."},"Catlike":{"page":"p. 72","text":"Grants a permanent +2 dice pool bonus to all Sneaking tests."},"Codeslinger":{"page":"p. 72","text":"Grants +2 dice to one specific Matrix Action (such as Brute Force or Hack on the Fly) whenever you perform it."},"Double-Jointed":{"page":"p. 72","text":"Grants +2 dice to Escape Artist tests and allows squeezing through tight spaces and slipping restraints."},"Exceptional Attribute":{"page":"p. 72","text":"Raises the natural maximum of one Physical, Mental, Magic, or Resonance attribute by +1 (cannot be used on Edge; incompatible with Lucky)."},"First Impression":{"page":"p. 74","text":"Grants +2 dice to all Social tests during your first meeting with an individual or group, and -1 starting Notoriety."},"Focused Concentration":{"page":"p. 74","text":"Allows you to sustain one spell or complex form with a Force/Level up to your Focused Concentration Rating without suffering the usual -2 sustaining penalty (max Rating 6)."},"Gearhead":{"page":"p. 74","text":"Coax +20% Speed or +1 Handling out of a vehicle for 1D6 minutes (Simple Action), and gain +2 dice on difficult vehicle stunts."},"Guts":{"page":"p. 74","text":"Grants +2 dice to resist Fear, Intimidation, and similar psychological effects."},"High Pain Tolerance":{"page":"p. 74","text":"Ignore 1 box of damage per Rating (max 3) before calculating wound modifiers on both Physical and Stun Condition Monitors. Incompatible with Low Pain Tolerance and the Pain Resistance adept power."},"Home Ground":{"page":"p. 74","text":"Grants specialized bonuses (+2 dice and local perks) on your chosen turf (Astral Acclimation, Digital Turf, Street Politics, You Know a Guy, or On the Lam)."},"Human-Looking":{"page":"p. 75","text":"Elves, Dwarfs, or Orks can pass for human without raising suspicion (+2 dice to Disguise as human)."},"Indomitable":{"page":"p. 75","text":"Increases one chosen Inherent Limit (Physical, Mental, or Social) by +1 per level (max 3)."},"Juryrigger":{"page":"p. 75","text":"Grants +2 dice and -1 threshold (min 1) on Mechanics/Hardware tests to juryrig or temporarily repair broken gear."},"Lucky":{"page":"p. 76","text":"Increases your natural Edge maximum by +1 and grants -1 starting Notoriety. Incompatible with Exceptional Attribute."},"Magical Resistance":{"page":"p. 76","text":"Grants +1 die per Rating (max 4) to all Spell Resistance tests (always active—even against beneficial spells like Heal). Mundane characters only."},"Mentor Spirit":{"page":"p. 76","text":"You follow a Mentor Spirit (Shamanic totem or Hermetic archetype) that grants permanent magical and skill advantages along with a behavioral disadvantage (SR5 pp. 320–323)."},"Natural Athlete":{"page":"p. 76","text":"Grants +2 dice to all Running and Gymnastics tests."},"Natural Hardening":{"page":"p. 76","text":"Provides +1 natural Biofeedback Filtering against Matrix biofeedback damage (Technomancers only)."},"Natural Immunity (Natural)":{"page":"p. 76","text":"Complete immunity to one specific natural disease or toxin. Incompatible with Weak Immune System."},"Natural Immunity (Synthetic)":{"page":"p. 76","text":"Complete immunity to one specific synthetic disease or toxin. Incompatible with Weak Immune System."},"Photographic Memory":{"page":"p. 76","text":"Instantly recall facts, numbers, and details you have seen or heard: grants +2 dice to all Memory Tests."},"Quick Healer":{"page":"p. 77","text":"Grants +2 dice to all Healing Tests (Natural Recovery, First Aid, Medicine, and Heal spells) made on, for, or by you."},"Resistance to Pathogens/Toxins (One)":{"page":"p. 77","text":"Grants +1 die to resist either Pathogens OR Toxins. Incompatible with Weak Immune System."},"Resistance to Pathogens/Toxins (Both)":{"page":"p. 77","text":"Grants +1 die to resist both Pathogens and Toxins. Incompatible with Weak Immune System."},"Spirit Affinity":{"page":"p. 77","text":"Choose one spirit type: gain +1 extra service when summoning them and +1 die to Binding tests for that spirit type."},"Toughness":{"page":"p. 77","text":"Adds +1 die to your Body for all Damage Resistance (Soak) tests."},"Will to Live":{"page":"p. 77","text":"Adds +1 Physical Damage Overflow box per level (max 3), making it harder to bleed out and die."},"Addiction (Mild)":{"page":"p. 77","text":"Monthly craving (1 dose/hr). Failing a Withdrawal Test imposes -2 dice to Physical or Mental tests until sated. +1 starting Notoriety."},"Addiction (Moderate)":{"page":"p. 77","text":"Bi-weekly craving (1–2 doses). Failing Withdrawal imposes -4 dice to Physical or Mental tests until sated. +1 starting Notoriety."},"Addiction (Severe)":{"page":"p. 77","text":"Weekly craving (2 doses/hrs). -4 dice in withdrawal and -2 to Social tests at all times. +1 starting Notoriety."},"Addiction (Burnout)":{"page":"p. 77","text":"Daily craving (3+ doses/hrs). -6 dice in withdrawal and -3 to Social tests at all times. +1 starting Notoriety."},"Allergy (Uncommon, Mild)":{"page":"p. 78","text":"Exposure to an uncommon allergen imposes -2 dice to Physical tests."},"Allergy (Common, Mild)":{"page":"p. 78","text":"Exposure to a common allergen (e.g., sunlight, soy, pollutants) imposes -2 dice to Physical tests."},"Allergy (Uncommon, Moderate)":{"page":"p. 78","text":"Exposure to an uncommon allergen imposes -4 dice to Physical tests."},"Allergy (Common, Moderate)":{"page":"p. 78","text":"Exposure to a common allergen imposes -4 dice to Physical tests."},"Allergy (Uncommon, Severe)":{"page":"p. 78","text":"Exposure imposes -4 dice to all tests plus 1P unresisted damage per minute."},"Allergy (Common, Severe)":{"page":"p. 78","text":"Exposure to a common allergen imposes -4 dice to all tests plus 1P unresisted damage per minute."},"Allergy (Common, Extreme)":{"page":"p. 78","text":"Exposure imposes -6 dice to all tests plus 1P unresisted anaphylactic damage every 30 seconds."},"Astral Beacon":{"page":"p. 78","text":"Your astral signature lasts twice as long and observers reduce the Assensing threshold by 1 (min 1) when reading your aura or signature."},"Bad Luck":{"page":"p. 79","text":"Once per session, GM may force a 1D6 roll when you spend Edge; on a 1, the Edge effect reverses against you. +1 starting Notoriety."},"Bad Rep":{"page":"p. 79","text":"Start play with +3 Notoriety due to a tarnished reputation in the shadows."},"Code of Honor":{"page":"p. 79","text":"Binding personal code forbidding you from killing—or allowing others to kill—members of a GM-approved protected group (e.g., innocent bystanders, children, a specific metatype, sapient paracritters, or spirits favored by your Mentor Spirit). Whenever anyone attempts to kill a member of your protected group, pass a CHA + WIL (4) Test or immediately intervene to stop the violence; if forced to fight them, you must use non-lethal methods. Each time violence is used against the group, the GM rolls a secret 1D6 (on a 1, a dangerous non-lethal complication occurs; secret Perception (4) to notice). Each protected witness left alive who can remember you adds +1 Public Awareness, and each member killed (intentionally or inadvertently) costs -1 Karma for the adventure."},"Codeblock":{"page":"p. 80","text":"Psychological hang-up with one specific Matrix Action, imposing a permanent -2 dice pool penalty to that action."},"Combat Paralysis":{"page":"p. 80","text":"Halve your Initiative Score on the first Combat Turn of any fight, take -3 dice on Surprise Tests, and +1 threshold on Composure tests. +1 starting Notoriety."},"Dependents (Nuisance)":{"page":"p. 80","text":"Increases monthly Lifestyle cost by +10% and training/downtime requirements by +50%."},"Dependents (Inconvenience)":{"page":"p. 80","text":"Increases monthly Lifestyle cost by +20% and training/downtime requirements by +50%."},"Dependents (Demanding)":{"page":"p. 80","text":"Increases monthly Lifestyle cost by +30% and training/downtime requirements by +50%."},"Distinctive Style":{"page":"p. 80","text":"Memorable look or mannerism: +2 dice to locate or identify you and -1 threshold on Memory tests about you. Incompatible with Blandness."},"Elf Poser":{"page":"p. 81","text":"Human surgically/cosmetically posing as an Elf; despised by actual Elves if discovered. +1 starting Notoriety."},"Gremlins":{"page":"p. 81","text":"Reduces the number of 1s required to trigger a Glitch when using technological devices by 1 per Rating (max 4). +1 starting Notoriety."},"Incompetent":{"page":"p. 81","text":"Completely Unaware in one chosen Active Skill Group—cannot buy ranks in or default on any skill in that group. +1 starting Notoriety."},"Insomnia (Basic)":{"page":"p. 81","text":"Before rolling Natural Stun Recovery, roll INT + WIL (4). On failure, Stun recovery takes 2× longer (2 hrs/roll) and Edge does not refresh for 24 hours."},"Insomnia (Severe)":{"page":"p. 81","text":"Before resting, roll INT + WIL (4). On failure, you recover NO Stun damage and cannot refresh Edge."},"Loss of Confidence":{"page":"p. 82","text":"Suffer -2 dice and cannot use Specializations or Edge on one chosen skill of Rating 4 or higher."},"Low Pain Tolerance":{"page":"p. 82","text":"Suffer -1 wound modifier every 2 boxes of damage instead of every 3 boxes on both Physical and Stun tracks. Incompatible with High Pain Tolerance."},"Ork Poser":{"page":"p. 82","text":"Human or Elf posing as an Ork; poorly received by real Orks if exposed. +1 starting Notoriety."},"Prejudiced (Specific, Biased)":{"page":"p. 82","text":"Biased against a specific group (e.g., Hermetic magicians): -2 dice to Social tests involving them."},"Prejudiced (Common, Biased)":{"page":"p. 82","text":"Biased against a common group (e.g., Elves, Wageslaves): -2 dice to Social tests involving them."},"Prejudiced (Common, Outspoken)":{"page":"p. 82","text":"Openly hostile toward a common group: -4 dice to Social tests involving them."},"Prejudiced (Common, Radical)":{"page":"p. 82","text":"Militantly hostile toward a common group: -6 dice to Social tests involving them."},"Scorched":{"page":"p. 83","text":"Neurological trauma from Black IC or BTLs; suffer penalties when confronting Matrix trauma triggers. +1 starting Notoriety."},"Sensitive System":{"page":"p. 83","text":"All cyberware costs 2× Essence; body rejects all Bioware; Awakened/Emerged risk extra Drain/Fading on glitches."},"Simsense Vertigo":{"page":"p. 83","text":"Disorientation from AR, VR, and simsense (including Smartlinks, Simrigs, and Image Links): -2 dice to all tests interacting with AR, VR, or simsense."},"SINner (National)":{"page":"p. 84","text":"Legal National SIN on file with biometrics; pay 15% income tax and must maintain legal cover."},"SINner (Criminal)":{"page":"p. 84","text":"Broadcasts a Criminal SIN with biometrics on file; 15% tax, severe police/social stigma, and +1 starting Notoriety."},"SINner (Corporate Limited)":{"page":"p. 84","text":"Corporate Limited SIN; 20% tax, tracked by your parent megacorp, distrusted by SINless runners."},"SINner (Corporate Born)":{"page":"p. 84","text":"Full Corporate Born SIN; 10% tax, lifelong megacorp jurisdiction and major shadow liability."},"Social Stress":{"page":"p. 85","text":"When stressed in social situations, reduce the number of 1s needed to glitch Leadership, Etiquette, or Con tests by 1."},"Spirit Bane":{"page":"p. 85","text":"One spirit type loathes you: -2 dice to Summon/Bind them, and hostile spirits of that type prioritize attacking you lethally. +1 starting Notoriety."},"Uncouth":{"page":"p. 85","text":"-2 dice to resist Social tests, cannot default on Social skills, cannot take Social skill groups, and Social skills cost 2× Karma/points. +1 starting Notoriety."},"Uneducated":{"page":"p. 87","text":"Unaware in Technical, Academic, and Professional skills (cannot default) and they cost 2× Karma to learn/raise. +1 starting Notoriety."},"Unsteady Hands":{"page":"p. 87","text":"Under stress, roll AGI + BOD (4) or suffer -2 dice to all Agility-linked tests for 10 minutes."},"Weak Immune System":{"page":"p. 87","text":"All diseases gain +2 Power against you. Incompatible with Natural Immunity or Resistance to Pathogens/Toxins. +1 starting Notoriety."}},"gear":{"Laser Sight":{"page":"p. 432","text":"Projects a visible targeting beam, adding +1 to Accuracy (does not stack with Smartgun System).","wireless":"Also grants +1 dice pool bonus to attacks (wireless bonus)."},"Smartgun System (External)":{"page":"p. 433","text":"Connects weapon sensors to a Smartlink (goggles/contacts/eyeware), granting +2 Accuracy.","wireless":"+1 dice pool bonus with gear Smartlink, or +2 dice with implanted Smartlink; eject clip or change firing mode as a Free Action."},"Smartgun System (Internal)":{"page":"p. 433","text":"Integral smartgun system built into the firearm, granting +2 Accuracy.","wireless":"+1 dice pool bonus with gear Smartlink, or +2 dice with implanted Smartlink; eject clip or change firing mode as a Free Action."},"Silencer / Suppressor":{"page":"p. 432","text":"Reduces muzzle blast and noise, imposing a -4 dice pool penalty on Perception tests to hear the weapon fire. Cannot be mounted on revolvers or shotguns (except integral)."},"Gas-Vent 2 System":{"page":"p. 431","text":"Barrel-mounted recoil compensator providing +2 Recoil Compensation (cannot be combined with a Suppressor unless integral)."},"Gas-Vent 3 System":{"page":"p. 431","text":"Barrel-mounted recoil compensator providing +3 Recoil Compensation (cannot be combined with a Suppressor)."},"Shock Pad":{"page":"p. 432","text":"Padded stock absorbing kickback for +1 Recoil Compensation."},"Bipod":{"page":"p. 431","text":"Provides +2 Recoil Compensation when deployed on a stable surface (Simple Action to deploy)."},"Concealable Holster":{"page":"p. 431","text":"Grants an additional -1 Concealability modifier to hide a pistol on your person."},"Hidden Arm Slide":{"page":"p. 431","text":"Conceals a hold-out or light pistol on the forearm (-1 Concealability). Readying the weapon is a Free Action instead of a Simple Action."},"Imaging Scope":{"page":"p. 432","text":"Includes Vision Magnification (reduces range penalties when Taking Aim) and Capacity 3 for vision enhancements (e.g., Low-Light, Thermographic, Smartlink)."},"Regular Ammo":{"page":"p. 434","text":"Standard ballistic ammunition with no DV or AP modifications."},"APDS Ammo":{"page":"p. 434","text":"Armor-Piercing Discarding Sabot: modifies AP by -4 to punch through heavy armor and vehicle plating."},"Explosive Rounds":{"page":"p. 434","text":"Detonate on impact for +1 DV and -1 AP. On a critical glitch, the round may detonate inside the weapon."},"Flechette Rounds":{"page":"p. 434","text":"Frangible/dart load: +2 DV and +5 AP (effective against unarmored targets, weak against heavy armor)."},"Gel Rounds":{"page":"p. 434","text":"Non-lethal rigid-gel rounds: converts damage to Stun, +1 AP, and reduces target's Physical Limit by 2 for Knockdown tests."},"Stick-n-Shock":{"page":"p. 434","text":"Electroshock rounds: -2 DV, converts to Stun Electrical S(e), and replaces weapon AP with -5. Electrical effect: -5 Initiative Score and -1 to all actions for 1 Combat Turn (resisted with Nonconductivity)."},"Hollow Point Rounds":{"page":"p. 434","text":"Expanding rounds: +1 DV and +2 AP (high tissue trauma against lightly armored foes)."},"Tracer Rounds":{"page":"p. 434","text":"Phosphorus-tipped rounds: grants +1 dice pool bonus on Burst Fire or Full-Auto attacks, but reveals the shooter's position."},"Taser Darts":{"page":"p. 434","text":"Electroshock darts designed exclusively for Taser weapons (Defiance EX Shocker, Yamaha Pulsar)."},"Injection Darts":{"page":"p. 434","text":"For use with dart guns (Parashield Dart Pistol & Rifle). Each dart carries 1 dose of a drug or toxin (sold separately). Requires 1 net hit vs. unarmored or 3 net hits vs. armored targets to deliver an injection-vector toxin."},"Assault Cannon Rounds":{"page":"p. 434","text":"Heavy anti-materiel shells designed exclusively for Assault Cannons (such as the Panther XXL). Assault cannons cannot load any other ammunition type."},"Flash-Bang Grenade":{"page":"p. 435","text":"10S, AP -4, 10m radius (-1 DV/m from center). Targets in range also suffer temporary blinding/deafening disorientation (Flare Comp / Damper helps)."},"Fragmentation Grenade":{"page":"p. 435","text":"18P(f), AP +5, blast -1 DV per meter from ground zero (Flechette shrapnel)."},"High Explosive Grenade":{"page":"p. 435","text":"16P, AP -2, blast -2 DV per meter from ground zero. Chunky salsa rule applies in enclosed spaces."},"Smoke Grenade":{"page":"p. 435","text":"Creates a 10m radius smoke cloud imposing heavy visibility penalties (Thermographic vision sees through standard smoke)."},"Thermal Smoke Grenade":{"page":"p. 435","text":"Creates a 10m radius hot smoke cloud that blocks both normal vision AND Thermographic/Low-Light vision."},"Gas Grenade (Neuro-Stun VIII)":{"page":"p. 435","text":"Releases a 10m cloud of Neuro-Stun VIII (Contact/Inhalation, Speed 1 Combat Turn, Power 8, 8S + Disorientation)."},"Chameleon Suit":{"page":"p. 437","text":"Ruthenium-polymer camouflage suit (Armor 9, Cap 9): grants +2 dice to Sneaking tests.","wireless":"Adds -2 dice penalty to Perception tests made to spot you."},"Armor Jacket":{"page":"p. 437","text":"The street runner standard (Armor 12, Cap 12)—balances heavy ballistic protection with streetwear discretion."},"Lined Coat":{"page":"p. 437","text":"Armored trenchcoat (Armor 9, Cap 9) that also grants -2 Concealability to hide weapons/items underneath."},"Full Body Armor":{"page":"p. 437","text":"Heavy tactical plate (Armor 15, Cap 15). Obviously military/security gear; pairs with Full Body Helmet (+3 Armor)."},"Ballistic Shield (+6 Armor)":{"page":"p. 438","text":"Handheld ballistic shield (+6 Armor, counts toward Strength Armor Encumbrance: -1 AGI & REA per 2 full addon points over STR)."},"Riot Shield (+6 Armor)":{"page":"p. 438","text":"Transparent riot shield (+6 Armor, counts toward Strength Armor Encumbrance)."},"Helmet (+2 Armor)":{"page":"p. 438","text":"Head protection (+2 Armor, Cap 6 for vision/audio mods; counts toward Strength Armor Encumbrance)."},"Fake SIN":{"page":"p. 443","text":"Forged System Identification Number. When scanned, the scanner rolls Device Rating × 2 vs. your Fake SIN Rating × 2; if the scanner wins, the SIN is burned."},"Fake License":{"page":"p. 443","text":"Tied to a specific Fake SIN to legally carry Restricted gear (firearms, cyberware, magic practice, etc.). Checked using the same verification test as Fake SINs."},"Medkit":{"page":"p. 450","text":"Adds its Rating as bonus dice to First Aid tests (or operates autonomously rolling Rating × 2 dice). Uses 1 supply pack per treatment.","wireless":"Grants +1 additional die to First Aid / Medicine tests when connected to DocWagon/medical databases."},"Stim Patch":{"page":"p. 451","text":"Temporarily removes (Rating) boxes of Stun damage for (Rating × 10) minutes. When it wears off, the user takes (Rating + 1) unresisted Stun damage."},"Trauma Patch":{"page":"p. 451","text":"Automatically stabilizes a character in Physical Damage Overflow (no test required) when slapped on."},"Trodes":{"page":"p. 449","text":"Non-invasive headband/net granting Direct Neural Interface (DNI) for AR/VR and mental device control without Essence loss."},"Maglock Passkey":{"page":"p. 447","text":"Replaces Locksmith skill to bypass card-reader maglocks—roll Passkey Rating × 2 against the maglock's Rating × 2."},"Sequencer":{"page":"p. 448","text":"Bypasses keypad maglocks—roll Sequencer Rating × 2 against the maglock's Rating × 2."},"Bug Scanner":{"page":"p. 446","text":"Sweeps for RFID tags and surveillance bugs using Scanner Rating + Electronics/Perception."},"White Noise Generator":{"page":"p. 441","text":"Masks spoken conversation within a (Rating) meter radius, imposing -(Rating) dice to audio eavesdropping."},"Grapple Gun":{"page":"p. 449","text":"Fires a stealth-line grapple up to 100m using Exotic Ranged Weapon (or AGI - 1); motorized winch lifts up to 200kg."},"Datajack":{"page":"p. 452","text":"Implanted universal data connector granting Direct Neural Interface (DNI) and a retractable 1m cable.","wireless":"Provides 1 point of Noise Reduction."},"Control Rig":{"page":"p. 452","text":"Allows jumping into rigged vehicles/drones. Includes built-in sim module (DNI) and data cable. Adds Rating to all vehicle/gunnery tests and Limits while jumped in, and reduces vehicle thresholds by Rating."},"Cybereyes Basic System":{"page":"p. 453","text":"Replaces natural eyes with cybernetic optics (includes Image Link & Camera). Uses Capacity instead of Essence for vision upgrades (Smartlink, Low-Light, Thermographic, Flare Comp, Vision Enhancement)."},"Smartlink (Implanted)":{"page":"p. 453","text":"Implanted ballistic-tracking optic. When paired with a Smartgun, grants +2 Accuracy.","wireless":"Grants +2 dice pool bonus to firearm attacks (compared to +1 from external goggles/contacts)."},"Bone Lacing (Plastic)":{"page":"p. 454","text":"Reinforces skeleton with polymer lattice: +1 BOD for Damage Resistance, +1 Armor (no encumbrance), and unarmed attacks deal (STR+1)P. Incompatible with Bone Density."},"Bone Lacing (Aluminum)":{"page":"p. 454","text":"Reinforces skeleton with aluminum lattice: +2 BOD for Damage Resistance, +2 Armor (no encumbrance), and unarmed attacks deal (STR+2)P. Incompatible with Bone Density."},"Bone Lacing (Titanium)":{"page":"p. 454","text":"Reinforces skeleton with titanium lattice: +3 BOD for Damage Resistance, +3 Armor (no encumbrance), and unarmed attacks deal (STR+3)P. Incompatible with Bone Density."},"Dermal Plating":{"page":"p. 454","text":"Rigid subdermal/surface armor plates adding +Rating to Armor (cumulative with worn armor, no encumbrance). Incompatible with Orthoskin."},"Muscle Replacement":{"page":"p. 455","text":"Vat-grown synthetic muscles adding +Rating to both STR and AGI. Incompatible with Muscle Augmentation and Muscle Toner bioware."},"Wired Reflexes":{"page":"p. 455","text":"Adds +Rating to REA (and Initiative) plus +Rating D6 Initiative Dice (max 5D6). Manual toggle: Complex Action; Wireless toggle: Simple Action.","wireless":"Stacks with wireless Reaction Enhancers, allowing total REA bonus to exceed +4."},"Obvious Full Cyberarm":{"page":"p. 456","text":"Full cybernetic arm (base STR 3, AGI 3, Capacity 15) that adds +1 box to your Physical Condition Monitor. Can be customized up to your natural racial max."},"Muscle Augmentation":{"page":"p. 459","text":"Bioware (no wireless): woven muscle fibers adding +Rating to STR. Incompatible with Muscle Replacement."},"Muscle Toner":{"page":"p. 459","text":"Bioware (no wireless): elastic muscle fibers adding +Rating to AGI. Incompatible with Muscle Replacement."},"Orthoskin":{"page":"p. 459","text":"Bioware (no wireless): biofiber skin weave adding +Rating to Armor (cumulative with worn armor, no encumbrance). Virtually undetectable. Incompatible with Dermal Plating."},"Platelet Factories":{"page":"p. 459","text":"Bioware (no wireless): whenever you take 2 or more boxes of Physical damage, reduce the damage taken by 1 box."},"Synaptic Booster":{"page":"p. 460","text":"Cultured Bioware (no wireless, always on): adds +Rating to REA (and Initiative) plus +Rating D6 Initiative Dice (max 5D6). Cannot be combined with Wired Reflexes or Improved Reflexes."},"Cerebral Booster":{"page":"p. 460","text":"Cultured Bioware (no wireless): enhances cerebrum to add +Rating to Logic."},"Tailored Pheromones":{"page":"p. 459","text":"Bioware (no wireless): adds +Rating to your Social Limit and +Rating dice to Acting and Influence social tests (when target is in scent range)."},"Power Focus":{"page":"p. 319","text":"Adds its Force as bonus dice to ALL tests that include your Magic attribute (Spellcasting, Summoning, Counterspelling, etc.) while active. Activating a bonded focus is a Simple Action; active foci have an astral form."},"Spellcasting Focus":{"page":"p. 319","text":"Adds its Force as bonus dice to Spellcasting Tests for one specific spell category (e.g., Health or Combat) while active."},"Sustaining Focus":{"page":"p. 319","text":"Sustains one spell of its category (up to its Force) for you with 0 sustaining penalty while active. Active foci are visible on the astral plane."},"Weapon Focus":{"page":"p. 319","text":"Adds its Force to melee attack dice pools while active, bypasses Immunity to Normal Weapons, and can strike astral/dual-natured targets."},"Magical Lodge Materials":{"page":"p. 318","text":"Used to build a Medicine/Hermetic Lodge (takes Force days). Required for learning spells, binding spirits, enchanting, and rituals up to the lodge's Force."},"Reagents (10 drams)":{"page":"p. 317","text":"Spend drams during Spellcasting to set the spell's Limit to the number of drams spent (instead of Force), or use for Rituals, Binding, and Alchemy."}},"homeGround":{"astral acclimation":{"name":"Astral Acclimation","page":"p. 74","text":"Ignore up to 2 points of Background Count while on your Home Ground."},"digital turf":{"name":"Digital Turf","page":"p. 75","text":"Receive a +2 dice pool bonus to Matrix tests while inside your chosen Home Ground host (lost if not visited for 6+ months)."},"on the lam":{"name":"On the Lam","page":"p. 75","text":"Receive +2 dice to Intuition + appropriate Street Knowledge tests to quickly find a safe bolt-hole or hideout."},"street politics":{"name":"Street Politics","page":"p. 75","text":"Receive +2 dice to Knowledge tests relating to gangs and criminal operations in your Home Ground."},"the transporter":{"name":"The Transporter","page":"p. 75","text":"Receive +2 dice to Evasion tests when navigating the streets, alleys, and tunnels of your Home Ground."},"you know a guy":{"name":"You Know a Guy","page":"p. 74","text":"Locals from your Home Ground treat you as friendly and you gain +2 effective Street Cred on Negotiation tests with them."}},"codeOfHonor":{"assassin's creed":{"name":"Assassin's Creed","page":"p. 79","text":"You never kill anyone you are not paid to kill. Precision, avoiding collateral damage, and staying unseen are core hallmarks of this code. Penalty: Lose 1 Karma and gain +1 Public Awareness for every unintentional and/or unpaid murder you commit."},"warrior's code":{"name":"Warrior's Code","page":"p. 79","text":"Strict personal honor: you will not kill an unarmed person, take lethal action against an unaware or unprepared opponent (such as a guard who doesn't know you're there), or knowingly take an action that could kill someone defenseless (e.g., stray bullets or allowing a sniper shot). Penalty: Lose 1 Karma for every unarmed or defenseless person you kill or allow to be killed through your actions."}}};
 
 
+const METAMAGICS_LIST = [
+  'Centering', 'Flexible Signature', 'Masking', 'Quickening', 'Shielding',
+  'Absorption', 'Divining', 'Invoking', 'Psychometry', 'Reflection', 'Sensing'
+];
+const ECHOES_LIST = [
+  'Mind Over Machine', 'NeuroFilter', 'Overclocking', 'Resonance [Program]', 'Skinlink', 'Widget Crafting'
+];
+
 const MENTOR_SPIRIT_OPTIONS = [
   'Bear', 'Cat', 'Dog', 'Dragonslayer', 'Eagle', 'Fire-Bringer', 'Mountain',
   'Rat', 'Raven', 'Sea', 'Seducer', 'Shark', 'Snake', 'Thunderbird', 'Wise Warrior', 'Wolf'
@@ -2924,9 +3102,12 @@ function createBlankCharacter() {
     condition: { phys: 0, stun: 0, overflow: 0, matrix: 0 },
     deckConfig: { A: '', S: '', D: '', F: '', os: 0 },
     currentEdge: null,
-    initTracker: { type: null, score: null, lastEffBase: null },
+    initTracker: { type: null, score: null, lastEffBase: null, lastInitDice: null, initialScore: null, history: [] },
+    initiation: { grade: 0, arts: [] },
+    situational: { unsteadyActive: false, vertigoActive: false },
     sustainedSpells: [],
-    activeAdeptPowers: []
+    activeAdeptPowers: [],
+    rollHistory: []
   };
 }
 
@@ -2954,7 +3135,8 @@ let uiFilters = {
   gearPriceMode: '100',
   gearCustomPct: 100,
   confirmGearPrice: false,
-  showPriorityInCareer: false
+  showPriorityInCareer: false,
+  rollHistoryFilter: 'all'
 };
 let pendingBuyGear = null;
 let pendingSellGearId = null;
@@ -2998,6 +3180,136 @@ function getEssenceMagicLoss() {
   return Math.ceil(Math.max(0, +(6 - getEssence()).toFixed(4)));
 }
 
+function getInitiationGrade() {
+  const mOpt = getMagicOption();
+  if (!mOpt || (mOpt.attr !== 'MAG' && mOpt.attr !== 'RES')) return 0;
+  return Math.max(0, parseInt((charState.initiation && charState.initiation.grade) || 0, 10) || 0);
+}
+
+function calcInitiationKarma() {
+  const g = getInitiationGrade();
+  let total = 0;
+  for (let i = 1; i <= g; i++) total += 10 + (i * 3);
+  return total;
+}
+
+function stepInitiationGrade(delta) {
+  if (!charState.initiation) charState.initiation = { grade: 0, arts: [] };
+  const cur = Math.max(0, parseInt(charState.initiation.grade, 10) || 0);
+  const next = Math.max(0, Math.min(12, cur + delta));
+  charState.initiation.grade = next;
+  const mOpt = getMagicOption();
+  if (mOpt && (mOpt.attr === 'MAG' || mOpt.attr === 'RES')) {
+    const maxAllowed = getAttrMax(mOpt.attr) + getEssenceMagicLoss();
+    if ((Number(charState.attributes[mOpt.attr]) || 0) > maxAllowed) {
+      charState.attributes[mOpt.attr] = maxAllowed;
+    }
+  }
+  renderAll();
+}
+
+function addInitiationArt(name) {
+  if (!name) return;
+  if (!charState.initiation) charState.initiation = { grade: 0, arts: [] };
+  if (!Array.isArray(charState.initiation.arts)) charState.initiation.arts = [];
+  if (charState.initiation.arts.includes(name)) {
+    showToast(`${name} is already added.`);
+    return;
+  }
+  charState.initiation.arts.push(name);
+  renderAll();
+}
+
+function removeInitiationArt(idx) {
+  if (!charState.initiation || !Array.isArray(charState.initiation.arts)) return;
+  charState.initiation.arts.splice(idx, 1);
+  renderAll();
+}
+
+function getCyberlimbStats(g) {
+  const meta = getMetatypeData();
+  const maxStr = meta.STR ? meta.STR[1] : 6;
+  const maxAgi = meta.AGI ? meta.AGI[1] : 6;
+  const customStr = Math.max(3, Math.min(maxStr, parseInt(g && g.customStr, 10) || 3));
+  const customAgi = Math.max(3, Math.min(maxAgi, parseInt(g && g.customAgi, 10) || 3));
+  const enhStr = Math.max(0, Math.min(3, parseInt(g && g.enhStr, 10) || 0));
+  const enhAgi = Math.max(0, Math.min(3, parseInt(g && g.enhAgi, 10) || 0));
+  const enhArm = Math.max(0, Math.min(3, parseInt(g && g.enhArm, 10) || 0));
+  const capMatch = String((g && g.stats) || '').match(/Cap(?:acity)?\s*(\d+)/i);
+  const capMax = capMatch ? parseInt(capMatch[1], 10) : 15;
+  const otherCap = Math.max(0, parseInt(g && g.capUsed, 10) || 0);
+  const capUsed = enhStr + enhAgi + enhArm + otherCap;
+  return { customStr, customAgi, enhStr, enhAgi, enhArm, totalStr: customStr + enhStr, totalAgi: customAgi + enhAgi, maxStr, maxAgi, capMax, otherCap, capUsed };
+}
+
+function getGearCapacityInfo(g) {
+  if (!g) return null;
+  if (g.cat === 'Augmentations' && g.sub === 'Cyberlimb') {
+    const cs = getCyberlimbStats(g);
+    return { used: cs.capUsed, max: cs.capMax, isCyberlimb: true };
+  }
+  let max = 0;
+  if (g.cap && !isNaN(parseInt(g.cap, 10))) {
+    max = parseInt(g.cap, 10);
+  } else {
+    const m = String(g.stats || '').match(/Cap(?:acity)?\s*(\d+)/i);
+    if (m) max = parseInt(m[1], 10);
+  }
+  if (max <= 0) return null;
+  const used = Math.max(0, parseInt(g.capUsed, 10) || 0);
+  return { used, max, isCyberlimb: false };
+}
+
+function setCyberlimbField(id, field, val) {
+  const g = charState.gear.find(x => String(x.id) === String(id));
+  if (!g) return;
+  const cs = getCyberlimbStats(g);
+  const n = parseInt(val, 10);
+  if (field === 'customStr') g.customStr = Math.max(3, Math.min(cs.maxStr, isNaN(n) ? 3 : n));
+  else if (field === 'customAgi') g.customAgi = Math.max(3, Math.min(cs.maxAgi, isNaN(n) ? 3 : n));
+  else if (field === 'enhStr') g.enhStr = Math.max(0, Math.min(3, isNaN(n) ? 0 : n));
+  else if (field === 'enhAgi') g.enhAgi = Math.max(0, Math.min(3, isNaN(n) ? 0 : n));
+  else if (field === 'enhArm') g.enhArm = Math.max(0, Math.min(3, isNaN(n) ? 0 : n));
+  renderAll();
+}
+
+function setGearCapUsed(id, val) {
+  const g = charState.gear.find(x => String(x.id) === String(id));
+  if (!g) return;
+  g.capUsed = Math.max(0, parseInt(val, 10) || 0);
+  renderAll();
+}
+
+function setWeaponLimbLink(weaponId, limbVal) {
+  const w = charState.gear.find(x => String(x.id) === String(weaponId));
+  if (!w) return;
+  w.limbId = limbVal || '';
+  renderAll();
+}
+
+function hasWirelessBonusItem(g) {
+  if (!g) return false;
+  const n = String(g.name || '').toLowerCase();
+  if (/smartgun|laser sight|smartlink|chameleon suit|medkit|datajack|wired reflexes/.test(n)) return true;
+  if (g.cat === 'Firearms') {
+    const std = getWeaponStandardMods(g);
+    if (std.some(m => /smartgun|laser sight/i.test(m))) return true;
+  }
+  return false;
+}
+
+function isGearWirelessOn(g) {
+  return !g || g.wireless !== false;
+}
+
+function toggleGearWireless(id) {
+  const g = charState.gear.find(x => String(x.id) === String(id));
+  if (!g) return;
+  g.wireless = (g.wireless === false) ? true : false;
+  showToast(`${g.name}: Wireless ${g.wireless ? 'ON' : 'OFF'}`);
+  renderAll();
+}
+
 function getEffectiveMagicOrRes(key) {
   const mOpt = getMagicOption();
   if (mOpt.attr !== key) return 0;
@@ -3038,6 +3350,10 @@ function getAutoAttrBonuses() {
     else if (n.includes('bone lacing (aluminum)')) { augArmor += 2; augSoak += 2; }
     else if (n.includes('bone lacing (titanium)')) { augArmor += 3; augSoak += 3; }
     if (n.includes('obvious full cyberarm')) { cyberPhysBoxes += 1 * q; }
+    if (g.sub === 'Cyberlimb') {
+      const enhA = Math.max(0, Math.min(3, parseInt(g.enhArm, 10) || 0));
+      augArmor += enhA * q;
+    }
     if (n.includes('tailored pheromones')) { socialLimitBonus += r; socialDiceBonus += r; }
   });
 
@@ -3109,8 +3425,8 @@ function getAttrMax(key) {
   const mOpt = getMagicOption();
   let max = 6;
   if (meta[key]) max = meta[key][1];
-  else if (key === 'MAG') max = mOpt.attr === 'MAG' ? 6 : 0;
-  else if (key === 'RES') max = mOpt.attr === 'RES' ? 6 : 0;
+  else if (key === 'MAG') max = mOpt.attr === 'MAG' ? (6 + getInitiationGrade()) : 0;
+  else if (key === 'RES') max = mOpt.attr === 'RES' ? (6 + getInitiationGrade()) : 0;
 
   // Lucky raises Edge max by +1
   if (key === 'EDG' && charState.qualities.some(q => q.name === 'Lucky')) {
@@ -3538,7 +3854,13 @@ function migrateCharacterState(c) {
   if (merged.condition.overflow === undefined) merged.condition.overflow = 0;
   if (merged.condition.matrix === undefined) merged.condition.matrix = 0;
   if (!merged.deckConfig || typeof merged.deckConfig !== 'object') merged.deckConfig = { A: '', S: '', D: '', F: '', os: 0 };
-  if (!merged.initTracker || typeof merged.initTracker !== 'object') merged.initTracker = { type: null, score: null, lastEffBase: null };
+  if (!merged.initTracker || typeof merged.initTracker !== 'object') merged.initTracker = { type: null, score: null, lastEffBase: null, lastInitDice: null, initialScore: null, history: [] };
+  if (!Array.isArray(merged.initTracker.history)) merged.initTracker.history = [];
+  if (merged.initTracker.initialScore === undefined) merged.initTracker.initialScore = merged.initTracker.score ?? null;
+  if (!merged.initiation || typeof merged.initiation !== 'object') merged.initiation = { grade: 0, arts: [] };
+  if (!Array.isArray(merged.initiation.arts)) merged.initiation.arts = [];
+  if (!merged.situational || typeof merged.situational !== 'object') merged.situational = { unsteadyActive: false, vertigoActive: false };
+  if (!Array.isArray(merged.rollHistory)) merged.rollHistory = [];
   if (merged.chargenLock === undefined) merged.chargenLock = null;
   if (merged.currentEdge !== null && merged.currentEdge !== undefined) {
     const maxE = Number(merged.attributes && merged.attributes.EDG) || 1;
@@ -3729,7 +4051,9 @@ function calcMagicCosts() {
     ? charState.adeptPowers.reduce((s, p) => s + (Number(p.cost) * (Number(p.level) || 1)), 0)
     : 0;
 
-  return { canCastSpells, isTechno, canUseAdept, freeSpells, extraSpells, spellKarma, freeForms, extraForms, formKarma, ppAvailable, ppSpent, ppKarma, totalKarma: spellKarma + formKarma + ppKarma };
+  const initGrade = getInitiationGrade();
+  const initKarma = calcInitiationKarma();
+  return { canCastSpells, isTechno, canUseAdept, freeSpells, extraSpells, spellKarma, freeForms, extraForms, formKarma, ppAvailable, ppSpent, ppKarma, initGrade, initKarma, totalKarma: spellKarma + formKarma + ppKarma + initKarma };
 }
 
 function calcFocusKarma() {
@@ -3811,6 +4135,7 @@ function calcKarmaSummary() {
     specAttrKarma: specC.karmaSpent,
     skillKarma: skillC.totalKarma,
     magicKarma: magicC.totalKarma,
+    initKarma: magicC.initKarma,
     posQualKarma: qualC.posKarma,
     boughtOffKarma: qualC.boughtOffKarma,
     contactKarma: contC.karmaSpent,
@@ -4211,6 +4536,9 @@ function getSkillBonusDice(skillName) {
   const hasQ = (n) => charState.qualities.some(q => q.name === n);
 
   if (skillName === 'Sneaking' && hasQ('Catlike')) { bonus += 2; notes.push('Catlike +2'); }
+  if (skillName === 'Sneaking' && charState.gear.some(g => g.cat === 'Armor' && g.equipped && /chameleon suit/i.test(g.name || ''))) {
+    bonus += 2; notes.push('Chameleon Suit +2');
+  }
   if ((skillName === 'Running' || skillName === 'Gymnastics') && hasQ('Natural Athlete')) { bonus += 2; notes.push('Nat. Athlete +2'); }
   if (skillName === 'Escape Artist' && hasQ('Double-Jointed')) { bonus += 2; notes.push('Double-Jointed +2'); }
 
@@ -4250,6 +4578,13 @@ function getSkillBonusDice(skillName) {
     bonus += foci.powerForce;
     notes.push(`Power Focus +${foci.powerForce}`);
   }
+  const sit = charState.situational || {};
+  if (sit.unsteadyActive && hasQ('Unsteady Hands') && sDef.attr === 'AGI') {
+    bonus -= 2; notes.push('Unsteady Hands -2');
+  }
+  if (sit.vertigoActive && hasQ('Simsense Vertigo') && ['Computer', 'Cybercombat', 'Electronic Warfare', 'Hacking', 'Software'].includes(skillName)) {
+    bonus -= 2; notes.push('Simsense Vertigo -2');
+  }
   return { bonus, notes };
 }
 
@@ -4285,7 +4620,7 @@ function getSustainedSlots() {
   const fcQ = charState.qualities.find(q => q.name === 'Focused Concentration');
   const fcRating = fcQ ? (Number(fcQ.rating) || 1) : 0;
   if (fcRating > 0) {
-    slots.push({ label: `Focused Conc. R${fcRating}`, maxForce: fcRating, kind: 'fc' });
+    slots.push({ label: `Focused Conc. R${fcRating}`, maxForce: fcRating, kind: 'fc', cat: '' });
   }
   charState.gear.forEach(g => {
     if (g.cat === 'Magical' && g.sub === 'Focus' && g.bonded && g.active && /sustaining focus/i.test(g.name || '')) {
@@ -4293,11 +4628,12 @@ function getSustainedSlots() {
       const fCat = getFocusCategory(g);
       const qty = Math.max(1, Number(g.qty) || 1);
       for (let i = 0; i < qty; i++) {
-        slots.push({ label: `Sust. Focus F${maxF}${fCat ? ' (' + fCat + ')' : ''}`, maxForce: maxF, kind: 'focus' });
+        slots.push({ label: `Sust. Focus F${maxF}${fCat ? ' (' + fCat + ')' : ''}`, maxForce: maxF, kind: 'focus', cat: fCat || '' });
       }
     }
   });
-  slots.sort((a, b) => a.maxForce - b.maxForce);
+  // Match category-restricted foci first, then general slots (Focused Conc.), smallest maxForce first
+  slots.sort((a, b) => (a.cat ? 0 : 1) - (b.cat ? 0 : 1) || a.maxForce - b.maxForce);
   return { slots, fcRating };
 }
 
@@ -4378,22 +4714,24 @@ function getSustainedInfo() {
   raw.forEach(item => {
     const name = (typeof item === 'string') ? item : (item && item.name ? String(item.name) : '');
     if (!name || seen.has(name)) return;
-    if (!charState.spells.some(s => s.name === name && s.dur === 'S')) return;
+    const spellObj = charState.spells.find(s => s.name === name && s.dur === 'S');
+    if (!spellObj) return;
     seen.add(name);
     const force = (typeof item === 'object' && item && item.force) ? Math.max(1, parseInt(item.force, 10) || 1) : 1;
     const hits = (typeof item === 'object' && item && item.hits !== undefined) ? Math.max(0, parseInt(item.hits, 10) || 0) : 0;
     const applyToSelf = (typeof item === 'object' && item && item.applyToSelf !== undefined) ? !!item.applyToSelf : !/^Decrease /i.test(name);
     const target = (typeof item === 'object' && item && item.target) ? String(item.target) : '';
     const effectLabel = describeSustainedSpellEffect(name, force, hits, applyToSelf, target);
-    entries.push({ name, force, hits, applyToSelf, target, effectLabel, coveredBy: null });
+    entries.push({ name, cat: spellObj.cat || '', force, hits, applyToSelf, target, effectLabel, coveredBy: null });
   });
 
   const { slots, fcRating } = getSustainedSlots();
-  // Optimal capacity matching: smallest slot takes the highest-Force eligible spell <= slot.maxForce
+  // Optimal capacity matching: category-specific foci match matching category first, smallest slot takes highest-Force eligible spell
   slots.forEach(slot => {
     let bestIdx = -1;
     entries.forEach((entry, idx) => {
       if (entry.coveredBy) return;
+      if (slot.cat && entry.cat && slot.cat !== entry.cat) return;
       if (entry.force <= slot.maxForce) {
         if (bestIdx === -1 || entry.force > entries[bestIdx].force) bestIdx = idx;
       }
@@ -4464,7 +4802,7 @@ function renderSustainModalControls() {
 
   // Simulate whether the chosen Force is covered by a free slot
   const { slots } = getSustainedSlots();
-  const canCover = slots.some(sl => force <= sl.maxForce);
+  const canCover = slots.some(sl => force <= sl.maxForce && (!sl.cat || !spell.cat || sl.cat === spell.cat));
   const slotText = canCover ? 'Free slot eligible' : '-2 dice penalty';
   const effText = describeSustainedSpellEffect(spell.name, force, hits, applyToSelf, target);
   const dvNow = calcSpellDrainForForce(spell.drain, force);
@@ -4877,15 +5215,42 @@ function makeCharId() {
   return 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
 }
 
+let _storageWarned = false;
 function saveToLocal() {
   try {
     if (!rosterState.activeId) rosterState.activeId = makeCharId();
     rosterState.chars[rosterState.activeId] = charState;
     localStorage.setItem(ROSTER_STORAGE_KEY, JSON.stringify(rosterState));
     localStorage.setItem('sr5_offline_char_v1', JSON.stringify(charState));
-  } catch(e) {}
+  } catch(e) {
+    if (!_storageWarned) {
+      _storageWarned = true;
+      showToast('Warning: Browser storage unavailable or full. Export JSON to avoid losing changes.');
+    }
+  }
   renderRosterSelect();
 }
+
+window.addEventListener('storage', (e) => {
+  if (e.key === ROSTER_STORAGE_KEY && e.newValue) {
+    try {
+      const updated = JSON.parse(e.newValue);
+      if (updated && updated.chars && Object.keys(updated.chars).length > 0) {
+        const keepId = (rosterState.activeId && updated.chars[rosterState.activeId]) ? rosterState.activeId : updated.activeId;
+        rosterState = updated;
+        rosterState.activeId = keepId || Object.keys(updated.chars)[0];
+        charState = migrateCharacterState(rosterState.chars[rosterState.activeId]);
+        renderRosterSelect();
+        renderHud();
+        if (activeTab === 'sheet') renderFullSheetTab();
+        else if (activeTab === 'priority') renderPriorityTab();
+        else if (activeTab === 'rolls') renderRollHistoryTab();
+        if (activeDrawer) renderDrawerPanel(activeDrawer);
+        showToast('Synced updates from another open tab.');
+      }
+    } catch(_) {}
+  }
+});
 
 function loadRosterFromLocal() {
   try {
@@ -5175,6 +5540,7 @@ function renderAll() {
     renderHud();
     if (activeTab === 'sheet') renderFullSheetTab();
     else if (activeTab === 'priority') renderPriorityTab();
+    else if (activeTab === 'rolls') renderRollHistoryTab();
     if (activeDrawer) renderDrawerPanel(activeDrawer);
     refreshDetailPopupIfOpen();
   });
@@ -5255,6 +5621,12 @@ function getValidationIssues() {
   if (d.ESS <= 0) {
     issues.push({ level: 'err', text: `Essence has reached 0.00 — character cannot survive Essence loss to 0 (SR5 p. 95).`, tab: 'gear', tabLabel: 'Gear' });
   }
+  charState.gear.forEach(g => {
+    const cap = getGearCapacityInfo(g);
+    if (cap && cap.used > cap.max) {
+      issues.push({ level: 'warn', text: `${g.name} Capacity exceeded (${cap.used} / ${cap.max}).`, tab: 'gear', tabLabel: 'Gear' });
+    }
+  });
 
   // Additional SR5 p. 98 CharGen caps
   if (isChargen) {
@@ -5337,7 +5709,7 @@ function switchToTab(tabName) {
     return;
   }
   closeEditDrawer();
-  activeTab = (tabName === 'priority') ? 'priority' : 'sheet';
+  activeTab = (tabName === 'priority' || tabName === 'rolls') ? tabName : 'sheet';
   syncMainTabClasses();
   const activeBtn = document.querySelector(`#nav-tabs .tab-btn[data-tab="${activeTab}"]`);
   if (activeBtn) activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
@@ -5419,8 +5791,16 @@ function refreshDetailPopupIfOpen() {
 function stepKnowledgeRating(idx, delta) {
   const k = charState.knowledgeSkills[idx];
   if (!k || k.native) return;
+  const lockList = (charState.mode === 'career' && charState.chargenLock && Array.isArray(charState.chargenLock.knowledgeSkills)) ? charState.chargenLock.knowledgeSkills : null;
+  const lockK = lockList ? lockList.find(lk => lk.name === k.name) : null;
+  const lockMin = lockK ? Math.max(1, Number(lockK.rating) || 1) : 1;
+  const cur = Number(k.rating) || 1;
+  if (delta < 0 && lockK && cur <= lockMin) {
+    showToast(`${k.name} is locked at CharGen rating ${lockMin} in Career Mode.`);
+    return;
+  }
   const maxR = charState.mode === 'career' ? 12 : 6;
-  k.rating = Math.max(1, Math.min(maxR, (Number(k.rating) || 1) + delta));
+  k.rating = Math.max(lockMin, Math.min(maxR, cur + delta));
   renderAll();
 }
 
@@ -5721,11 +6101,684 @@ function buildAttributeDetail(key) {
   return { title, badges, parts };
 }
 
+
+/* ============================================================================
+   SR5 DICE AUTOROLLER & ROLL HISTORY ENGINE
+   ============================================================================ */
+
+let rollModalState = null;
+
+function pushRollHistory(entry) {
+  if (!Array.isArray(charState.rollHistory)) charState.rollHistory = [];
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const item = Object.assign({
+    id: 'r_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+    time: timeStr
+  }, entry);
+  charState.rollHistory.unshift(item);
+  if (charState.rollHistory.length > 75) charState.rollHistory.length = 75;
+  return item;
+}
+
+function clearRollHistory() {
+  openAppDialog({
+    title: 'Clear Roll History',
+    message: 'Clear all logged rolls and initiative entries for this runner?',
+    okLabel: 'Clear',
+    okClass: 'danger',
+    showCancel: true,
+    onConfirm: () => {
+      charState.rollHistory = [];
+      renderAll();
+      showToast('Roll history cleared.');
+    }
+  });
+}
+
+function rollD6Array(count, explodeSixes = false) {
+  const dice = [];
+  let queue = Math.max(0, parseInt(count, 10) || 0);
+  let safety = 0;
+  let isInitial = true;
+  while (queue > 0 && safety < 250) {
+    let nextQueue = 0;
+    for (let i = 0; i < queue; i++) {
+      const val = Math.floor(Math.random() * 6) + 1;
+      dice.push({ val, expl: !isInitial });
+      if (explodeSixes && val === 6) nextQueue++;
+      safety++;
+    }
+    queue = nextQueue;
+    isInitial = false;
+  }
+  return dice;
+}
+
+function evaluateSR5Dice(dice, limit, ignoreLimit = false) {
+  const totalDice = dice.length;
+  const rawHits = dice.filter(d => d.val >= 5).length;
+  const ones = dice.filter(d => d.val === 1).length;
+  const limNum = (limit !== null && limit !== undefined && limit !== '' && Number(limit) > 0) ? Number(limit) : null;
+  const cappedHits = (!ignoreLimit && limNum !== null) ? Math.min(rawHits, limNum) : rawHits;
+  const wasCapped = (!ignoreLimit && limNum !== null && rawHits > limNum);
+  const glitch = totalDice > 0 && ones > (totalDice / 2);
+  const critGlitch = glitch && cappedHits === 0;
+  return { totalDice, rawHits, cappedHits, wasCapped, ones, limNum, glitch, critGlitch };
+}
+
+function getInherentLimitForAttr(attr) {
+  const d = calcDerivedStats();
+  if (['BOD', 'AGI', 'REA', 'STR'].includes(attr)) return { val: d.physLimit, label: 'Physical Limit' };
+  if (['LOG', 'INT', 'WIL'].includes(attr)) return { val: d.mentLimit, label: 'Mental Limit' };
+  if (attr === 'CHA') return { val: d.socLimit, label: 'Social Limit' };
+  return { val: null, label: 'None' };
+}
+
+function openDiceRollModal(cfg) {
+  rollModalState = {
+    label: cfg.label || 'Skill Test',
+    subtitle: cfg.subtitle || '',
+    basePool: Math.max(0, parseInt(cfg.basePool, 10) || 0),
+    mod: parseInt(cfg.mod, 10) || 0,
+    specLabel: cfg.specLabel || '',
+    useSpec: !!cfg.useSpec,
+    noEdge: !!cfg.noEdge,
+    limit: (cfg.limit !== null && cfg.limit !== undefined && Number(cfg.limit) > 0) ? Number(cfg.limit) : '',
+    limitLabel: cfg.limitLabel || 'Limit',
+    pushEdge: false,
+    meta: cfg.meta || '',
+    followUp: cfg.followUp || null,
+    lastRollId: null
+  };
+  document.getElementById('roll-modal-title').textContent = `Roll: ${rollModalState.label}`;
+  document.getElementById('roll-modal-sub').textContent = rollModalState.subtitle || '';
+  document.getElementById('roll-modal-mod').value = rollModalState.mod;
+  document.getElementById('roll-modal-limit').value = rollModalState.limit;
+  document.getElementById('roll-modal-limit-lbl').textContent = `${rollModalState.limitLabel} (blank = none)`;
+  document.getElementById('roll-modal-edge').checked = false;
+  document.getElementById('roll-modal-result').style.display = 'none';
+  document.getElementById('roll-modal-result').innerHTML = '';
+
+  const specRow = document.getElementById('roll-modal-spec-row');
+  if (rollModalState.specLabel) {
+    specRow.style.display = 'flex';
+    document.getElementById('roll-modal-spec-lbl').textContent = `Specialization: ${rollModalState.specLabel} (+2d)`;
+    document.getElementById('roll-modal-spec').checked = rollModalState.useSpec;
+  } else {
+    specRow.style.display = 'none';
+  }
+
+  renderRollModalPreview();
+  document.getElementById('dice-roll-modal').classList.add('open');
+}
+
+function closeDiceRollModal() {
+  document.getElementById('dice-roll-modal').classList.remove('open');
+  rollModalState = null;
+}
+
+function renderRollModalPreview() {
+  if (!rollModalState) return;
+  const st = rollModalState;
+  const curEdge = getCurrentEdge();
+  const maxEdge = Number(charState.attributes.EDG) || 1;
+  const edgeCb = document.getElementById('roll-modal-edge');
+  const edgeLbl = document.getElementById('roll-modal-edge-lbl');
+  const canEdge = !st.noEdge && curEdge > 0;
+  if (!canEdge && st.pushEdge) { st.pushEdge = false; if (edgeCb) edgeCb.checked = false; }
+  if (edgeCb) edgeCb.disabled = !canEdge;
+  if (edgeLbl) {
+    edgeLbl.innerHTML = st.noEdge
+      ? `Push the Limit <span style="color:var(--rose)">(Blocked by Loss of Confidence)</span>`
+      : `Push the Limit (+${maxEdge}d, Rule of 6, No Limit) <span class="mono" style="color:var(--cyan);">[Edge ${curEdge}/${maxEdge}]</span>`;
+  }
+
+  document.getElementById('roll-modal-base').textContent = `${st.basePool}d`;
+  const specBonus = (st.specLabel && st.useSpec) ? 2 : 0;
+  const edgeBonus = st.pushEdge ? maxEdge : 0;
+  const totalPool = Math.max(0, st.basePool + st.mod + specBonus + edgeBonus);
+  const limText = st.pushEdge
+    ? 'No Limit (Edge)'
+    : (st.limit !== '' && Number(st.limit) > 0 ? `Limit ${st.limit}` : 'No Limit');
+
+  document.getElementById('roll-modal-preview').innerHTML = `
+    <span>Rolling <strong class="mono" style="color:var(--emerald);font-size:14px;">${totalPool}d6</strong></span>
+    <span class="mono" style="color:var(--cyan);">${esc(limText)}</span>
+  `;
+
+  if (st.lastRollId) {
+    const entry = (charState.rollHistory || []).find(r => r.id === st.lastRollId);
+    const resEl = document.getElementById('roll-modal-result');
+    if (entry && resEl) {
+      resEl.style.display = 'block';
+      resEl.innerHTML = renderRollResultCard(entry, true);
+    }
+  }
+}
+
+function stepRollModalMod(delta) {
+  if (!rollModalState) return;
+  rollModalState.mod = (rollModalState.mod || 0) + delta;
+  document.getElementById('roll-modal-mod').value = rollModalState.mod;
+  renderRollModalPreview();
+}
+function setRollModalMod(val) {
+  if (!rollModalState) return;
+  rollModalState.mod = parseInt(val, 10) || 0;
+  renderRollModalPreview();
+}
+function setRollModalSpec(checked) {
+  if (!rollModalState) return;
+  rollModalState.useSpec = !!checked;
+  renderRollModalPreview();
+}
+function setRollModalLimit(val) {
+  if (!rollModalState) return;
+  const n = parseInt(val, 10);
+  rollModalState.limit = (!isNaN(n) && n > 0) ? n : '';
+  renderRollModalPreview();
+}
+function setRollModalEdge(checked) {
+  if (!rollModalState) return;
+  rollModalState.pushEdge = !!checked;
+  renderRollModalPreview();
+}
+
+function executeRollModal() {
+  if (!rollModalState) return;
+  const st = rollModalState;
+  const curEdge = getCurrentEdge();
+  const maxEdge = Number(charState.attributes.EDG) || 1;
+  const useEdge = st.pushEdge && !st.noEdge && curEdge > 0;
+  if (useEdge) {
+    charState.currentEdge = curEdge - 1;
+  }
+  const specBonus = (st.specLabel && st.useSpec) ? 2 : 0;
+  const edgeBonus = useEdge ? maxEdge : 0;
+  const pool = Math.max(0, st.basePool + st.mod + specBonus + edgeBonus);
+  if (pool <= 0) {
+    showToast('Dice pool is 0 — nothing to roll.');
+    return;
+  }
+  const dice = rollD6Array(pool, useEdge);
+  const ev = evaluateSR5Dice(dice, st.limit, useEdge);
+
+  const labelSuffix = (st.specLabel && st.useSpec) ? ` (${st.specLabel})` : '';
+  const entry = pushRollHistory({
+    kind: 'test',
+    label: st.label + labelSuffix,
+    pool,
+    basePool: st.basePool,
+    mod: st.mod + specBonus,
+    limit: ev.limNum,
+    pushEdge: useEdge,
+    noEdge: st.noEdge,
+    dice,
+    rawHits: ev.rawHits,
+    hits: ev.cappedHits,
+    wasCapped: ev.wasCapped,
+    ones: ev.ones,
+    glitch: ev.glitch,
+    critGlitch: ev.critGlitch,
+    secondChanceUsed: false,
+    closeCallUsed: false,
+    meta: st.meta || '',
+    followUp: st.followUp || null
+  });
+
+  st.lastRollId = entry.id;
+  if (useEdge) {
+    st.pushEdge = false;
+    const cb = document.getElementById('roll-modal-edge');
+    if (cb) cb.checked = false;
+  }
+  renderRollModalPreview();
+  renderAll();
+}
+
+function applySecondChance(rollId) {
+  const entry = (charState.rollHistory || []).find(r => r.id === rollId);
+  if (!entry || entry.kind !== 'test' || entry.secondChanceUsed || entry.pushEdge || entry.noEdge) return;
+  const curEdge = getCurrentEdge();
+  if (curEdge <= 0) { showToast('No Edge remaining!'); return; }
+  const misses = (entry.dice || []).filter(d => d.val < 5).length;
+  if (misses <= 0) { showToast('No missed dice to re-roll!'); return; }
+
+  charState.currentEdge = curEdge - 1;
+  const keptHits = (entry.dice || []).filter(d => d.val >= 5);
+  const rerolled = rollD6Array(misses, false);
+  const combined = keptHits.concat(rerolled);
+  const ev = evaluateSR5Dice(combined, entry.limit, false);
+
+  entry.dice = combined;
+  entry.rawHits = ev.rawHits;
+  entry.hits = ev.cappedHits;
+  entry.wasCapped = ev.wasCapped;
+  entry.ones = ev.ones;
+  entry.glitch = ev.glitch;
+  entry.critGlitch = ev.critGlitch;
+  entry.secondChanceUsed = true;
+  showToast(`Second Chance (-1 Edge): ${entry.hits} hit${entry.hits === 1 ? '' : 's'}`);
+  renderAll();
+  if (rollModalState && rollModalState.lastRollId === rollId) renderRollModalPreview();
+}
+
+function applyCloseCall(rollId) {
+  const entry = (charState.rollHistory || []).find(r => r.id === rollId);
+  if (!entry || entry.kind !== 'test' || entry.closeCallUsed || (!entry.glitch && !entry.critGlitch)) return;
+  const curEdge = getCurrentEdge();
+  if (curEdge <= 0) { showToast('No Edge remaining!'); return; }
+  charState.currentEdge = curEdge - 1;
+  if (entry.critGlitch) {
+    entry.critGlitch = false;
+    entry.glitch = true;
+    showToast('Close Call (-1 Edge): Critical Glitch downgraded to Glitch.');
+  } else {
+    entry.glitch = false;
+    showToast('Close Call (-1 Edge): Glitch negated!');
+  }
+  entry.closeCallUsed = true;
+  renderAll();
+  if (rollModalState && rollModalState.lastRollId === rollId) renderRollModalPreview();
+}
+
+function renderDiceChips(dice) {
+  if (!Array.isArray(dice) || dice.length === 0) return '';
+  return `<div class="die-list">${dice.map(d => {
+    const val = (typeof d === 'object') ? d.val : d;
+    const expl = (typeof d === 'object') && !!d.expl;
+    const cls = expl ? (val >= 5 ? 'expl' : (val === 1 ? 'one' : '')) : (val >= 5 ? 'hit' : (val === 1 ? 'one' : ''));
+    return `<span class="die-chip ${cls}"${expl ? ' title="Exploded Edge die"' : ''}>${val}${expl ? '*' : ''}</span>`;
+  }).join('')}</div>`;
+}
+
+function renderRollResultCard(entry, inModal = false) {
+  const curEdge = getCurrentEdge();
+  if (entry.kind === 'init') {
+    return `<div class="roll-entry init-entry">
+      <div class="roll-entry-hdr">
+        <div>
+          <strong>${esc(entry.label)}</strong>
+          <span style="font-size:11px;color:var(--text-dim);margin-left:6px;">${esc(entry.time || '')}</span>
+        </div>
+        <span class="badge cyan" style="font-size:13px;">Score: ${entry.score}</span>
+      </div>
+      ${entry.detail ? `<div style="font-size:12px;color:var(--text-muted);">${esc(entry.detail)}</div>` : ''}
+      ${entry.dice && entry.dice.length ? renderDiceChips(entry.dice) : ''}
+    </div>`;
+  }
+  if (entry.kind === 'sum') {
+    return `<div class="roll-entry">
+      <div class="roll-entry-hdr">
+        <div>
+          <strong>${esc(entry.label)}</strong>
+          <span style="font-size:11px;color:var(--text-dim);margin-left:6px;">${esc(entry.time || '')}</span>
+        </div>
+        <span class="badge cyan" style="font-size:13px;">Total: ${entry.total}</span>
+      </div>
+      ${entry.dice && entry.dice.length ? renderDiceChips(entry.dice) : ''}
+    </div>`;
+  }
+
+  const cardCls = entry.critGlitch ? 'crit-glitch' : (entry.glitch ? 'glitch' : '');
+  const hitsBadge = `<span class="badge ${entry.hits > 0 ? 'emerald' : 'muted'}" style="font-size:13px;">${entry.hits} Hit${entry.hits === 1 ? '' : 's'}${entry.wasCapped ? ` (raw ${entry.rawHits}, lim ${entry.limit})` : (entry.limit ? ` [Lim ${entry.limit}]` : '')}</span>`;
+  const glitchBadge = entry.critGlitch
+    ? `<span class="badge rose">CRITICAL GLITCH (${entry.ones} ones)</span>`
+    : (entry.glitch ? `<span class="badge amber">GLITCH (${entry.ones} ones)</span>` : '');
+  const edgeBadges = [
+    entry.pushEdge ? '<span class="badge cyan">Push Limit</span>' : '',
+    entry.secondChanceUsed ? '<span class="badge cyan">2nd Chance</span>' : '',
+    entry.closeCallUsed ? '<span class="badge cyan">Close Call</span>' : ''
+  ].filter(Boolean).join(' ');
+
+  const can2nd = !entry.secondChanceUsed && !entry.pushEdge && !entry.noEdge && curEdge > 0 && (entry.dice || []).some(d => d.val < 5);
+  const canCC = !entry.closeCallUsed && (entry.glitch || entry.critGlitch) && curEdge > 0;
+  const fu = entry.followUp;
+  const fuBtn = (fu && fu.pool > 0)
+    ? `<button type="button" class="amber sm" onclick="openDiceRollModal({label:'${esc(fu.label).replace(/'/g,"\'")}', subtitle:'${esc(fu.subtitle || '').replace(/'/g,"\'")}', basePool:${fu.pool}, limit:null, limitLabel:'None'})">🎲 ${esc(fu.btnLabel || 'Roll Follow-Up')}</button>`
+    : '';
+
+  const actionsHtml = (can2nd || canCC || fuBtn)
+    ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+        ${can2nd ? `<button type="button" class="sm" onclick="applySecondChance('${entry.id}')">🎲 Second Chance (-1 Edge)</button>` : ''}
+        ${canCC ? `<button type="button" class="amber sm" onclick="applyCloseCall('${entry.id}')">⚡ Close Call (-1 Edge)</button>` : ''}
+        ${fuBtn}
+      </div>`
+    : '';
+
+  const wrapCls = inModal ? `roll-result-box ${cardCls}` : `roll-entry ${cardCls}`;
+  return `<div class="${wrapCls}">
+    <div class="roll-entry-hdr">
+      <div>
+        <strong>${esc(entry.label)}</strong>
+        <span class="mono" style="font-size:11px;color:var(--text-muted);margin-left:5px;">(${entry.pool}d6)</span>
+        <span style="font-size:11px;color:var(--text-dim);margin-left:5px;">${esc(entry.time || '')}</span>
+      </div>
+      <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+        ${hitsBadge} ${glitchBadge} ${edgeBadges}
+      </div>
+    </div>
+    ${entry.meta ? `<div style="font-size:12px;color:var(--cyan);font-family:var(--mono);">${esc(entry.meta)}</div>` : ''}
+    ${renderDiceChips(entry.dice)}
+    ${actionsHtml}
+  </div>`;
+}
+
+// Convenience launchers from Sheet & Popups
+function openSkillRollModal(skillName) {
+  const sDef = ACTIVE_SKILLS.find(s => s.name === skillName);
+  if (!sDef) return;
+  const blocked = isSkillBlockedForChar(skillName);
+  if (blocked) { showToast(`Cannot roll ${skillName}: ${blocked}`); return; }
+  const useWound = !!charState.applyWoundModToSheet;
+  const poolInfo = getSkillDicePool(skillName, useWound, true);
+  if (poolInfo.text === 'N/A') { showToast(`Cannot default on ${skillName}.`); return; }
+  const eff = getEffectiveSkillRating(skillName);
+  const lim = getInherentLimitForAttr(sDef.attr);
+  openDiceRollModal({
+    label: skillName,
+    subtitle: `${sDef.attr} + ${eff.rating > 0 ? 'Rating ' + eff.rating : 'Default (-1)'}${poolInfo.bonusNotes.length ? ' • ' + poolInfo.bonusNotes.join(', ') : ''}`,
+    basePool: poolInfo.pool,
+    specLabel: (!poolInfo.noSpec && eff.spec) ? eff.spec : '',
+    useSpec: false,
+    noEdge: !!poolInfo.noSpec,
+    limit: lim.val,
+    limitLabel: lim.label
+  });
+}
+
+function openKnowledgeRollModal(idx) {
+  const ks = charState.knowledgeSkills[idx];
+  if (!ks || ks.native) return;
+  const d = calcDerivedStats();
+  const useWound = !!charState.applyWoundModToSheet;
+  const mod = (useWound ? d.woundMod : 0) + getSustainedInfo().penalty;
+  const pool = Math.max(0, (Number(ks.rating) || 0) + getAttrTotal(ks.attr || 'INT') + mod);
+  openDiceRollModal({
+    label: ks.name,
+    subtitle: `${ks.cat} Knowledge (${ks.attr || 'INT'} + R${ks.rating})`,
+    basePool: pool,
+    specLabel: ks.spec || '',
+    useSpec: false,
+    limit: d.mentLimit,
+    limitLabel: 'Mental Limit'
+  });
+}
+
+function openWeaponRollModal(weaponId) {
+  const w = charState.gear.find(x => String(x.id) === String(weaponId));
+  if (!w) return;
+  const useWound = !!charState.applyWoundModToSheet;
+  const ws = getWeaponComputedStats(w, useWound, true);
+  const baseP = getSkillDicePool(ws.skill, useWound, true);
+  if (baseP.text === 'N/A') { showToast(`Cannot roll ${w.name}: ${ws.skill} unavailable.`); return; }
+  const pool = Math.max(0, baseP.pool + ws.diceBonus);
+  const eff = getEffectiveSkillRating(ws.skill);
+
+  const d = calcDerivedStats();
+  let accLim = null;
+  let accLbl = 'Accuracy';
+  if (ws.accDisplay === 'Phys') {
+    accLim = d.physLimit; accLbl = 'Physical Limit';
+  } else if (/^Phys\+(\d+)$/.test(ws.accDisplay)) {
+    accLim = d.physLimit + parseInt(ws.accDisplay.slice(5), 10); accLbl = 'Physical Limit + Mod';
+  } else {
+    const pm = String(ws.accDisplay).match(/\((\d+)\)/);
+    const bm = String(ws.accDisplay).match(/^(\d+)/);
+    accLim = pm ? parseInt(pm[1], 10) : (bm ? parseInt(bm[1], 10) : null);
+  }
+  const metaParts = [`DV ${ws.dvDisplay}`, `AP ${ws.apDisplay}`];
+  if (w.cat === 'Firearms' && ws.rcDisplay !== '—') metaParts.push(`RC ${ws.rcDisplay}`);
+  if (w.cat === 'Melee') metaParts.push(`Reach ${ws.meleeReach}`);
+  if (ws.loadedAmmo) metaParts.push(ws.loadedAmmo.name);
+
+  openDiceRollModal({
+    label: w.name,
+    subtitle: `${ws.skill}${ws.specialTags.length ? ' • ' + ws.specialTags.join(', ') : ''}`,
+    basePool: pool,
+    specLabel: (!baseP.noSpec && eff.spec) ? eff.spec : '',
+    useSpec: false,
+    noEdge: !!baseP.noSpec,
+    limit: accLim,
+    limitLabel: accLbl,
+    meta: metaParts.join(' • ')
+  });
+}
+
+function openSpellRollModal(sIdx) {
+  const s = charState.spells[sIdx];
+  if (!s) return;
+  const useWound = !!charState.applyWoundModToSheet;
+  const spPool = getSpellCastPool(s, useWound, true);
+  if (spPool.pool <= 0) { showToast('Spellcasting skill is not ranked.'); return; }
+  const effMAG = Math.max(1, getEffectiveMagicOrRes('MAG') || 1);
+  const drainAttr = charState.profile.tradition.includes('CHA') ? 'CHA' : 'LOG';
+  const drainPool = getAttrTotal('WIL') + getAttrTotal(drainAttr);
+
+  openDiceRollModal({
+    label: `Cast: ${s.name}${s.target ? ` [${s.target}]` : ''}`,
+    subtitle: `${s.cat} (${s.type}/${s.range}/${s.dur}) • Drain ${s.drain}`,
+    basePool: spPool.pool,
+    limit: effMAG,
+    limitLabel: 'Spell Force (Limit)',
+    meta: `Drain Formula: ${s.drain} (Resist ${drainPool}d WIL+${drainAttr})`,
+    followUp: {
+      label: `Drain Resist (${s.name})`,
+      subtitle: `WIL + ${drainAttr} vs. Drain ${s.drain}`,
+      pool: drainPool,
+      btnLabel: `Roll Drain (${drainPool}d)`
+    }
+  });
+}
+
+function openComplexFormRollModal(fIdx) {
+  const f = charState.complexForms[fIdx];
+  if (!f) return;
+  const useWound = !!charState.applyWoundModToSheet;
+  const swPool = getSkillDicePool('Software', useWound, true);
+  if (swPool.pool <= 0) { showToast('Software skill is not ranked.'); return; }
+  const d = calcDerivedStats();
+  const fadePool = getAttrTotal('WIL') + d.effRES;
+  openDiceRollModal({
+    label: `Thread: ${f.name}${f.choice ? ` [${f.choice}]` : ''}`,
+    subtitle: `Target: ${f.target} • Dur: ${f.dur} • FV ${f.fv}`,
+    basePool: swPool.pool,
+    limit: Math.max(1, d.effRES),
+    limitLabel: 'Level (Limit)',
+    meta: `Fading Value: ${f.fv} (Resist ${fadePool}d WIL+RES)`,
+    followUp: {
+      label: `Fading Resist (${f.name})`,
+      subtitle: `WIL + RES vs. FV ${f.fv}`,
+      pool: fadePool,
+      btnLabel: `Roll Fading (${fadePool}d)`
+    }
+  });
+}
+
+function openDerivedRollModal(key) {
+  const d = calcDerivedStats();
+  const useWound = !!charState.applyWoundModToSheet;
+  const wMod = useWound ? d.woundMod : 0;
+  const sPen = getSustainedInfo().penalty;
+  const map = {
+    defense:         { label: 'Defense Test', subtitle: 'REA + INT', pool: Math.max(0, d.defense + wMod + sPen), limit: null, limitLabel: 'None' },
+    fullDefense:     { label: 'Full Defense Test (-10 Init)', subtitle: 'REA + INT + WIL', pool: Math.max(0, d.fullDefense + wMod + sPen), limit: null, limitLabel: 'None' },
+    soak:            { label: 'Damage Resistance (Soak)', subtitle: `BOD + Armor (${d.totalArmor}) — subtract AP in Mod`, pool: d.soak, limit: null, limitLabel: 'None' },
+    composure:       { label: 'Composure Test', subtitle: 'CHA + WIL', pool: Math.max(0, d.composure + wMod + sPen), limit: null, limitLabel: 'None' },
+    judgeIntentions: { label: 'Judge Intentions', subtitle: 'CHA + INT', pool: Math.max(0, d.judgeIntentions + wMod + sPen), limit: null, limitLabel: 'None' },
+    memory:          { label: 'Memory Test', subtitle: 'LOG + WIL', pool: Math.max(0, d.memory + wMod + sPen), limit: null, limitLabel: 'None' },
+    liftCarry:       { label: 'Lift / Carry Test', subtitle: 'BOD + STR', pool: Math.max(0, d.liftCarryPool + wMod + sPen), limit: d.physLimit, limitLabel: 'Physical Limit' }
+  };
+  const cfg = map[key];
+  if (!cfg) return;
+  openDiceRollModal({ label: cfg.label, subtitle: cfg.subtitle, basePool: cfg.pool, limit: cfg.limit, limitLabel: cfg.limitLabel });
+}
+
+function runCustomRoller(mode) {
+  const lbl = (document.getElementById('custom-roll-label')?.value || '').trim() || (mode === 'sum' ? 'Custom Sum Roll' : 'Custom Test');
+  const pool = Math.max(1, Math.min(100, parseInt(document.getElementById('custom-roll-dice')?.value, 10) || 6));
+  const limRaw = parseInt(document.getElementById('custom-roll-limit')?.value, 10);
+  const lim = (!isNaN(limRaw) && limRaw > 0) ? limRaw : null;
+  const pushEdge = mode === 'test' && !!document.getElementById('custom-roll-edge')?.checked;
+
+  if (mode === 'sum') {
+    const dice = rollD6Array(pool, false);
+    const total = dice.reduce((s, d) => s + d.val, 0);
+    pushRollHistory({ kind: 'sum', label: `${lbl} (${pool}D6)`, dice, total });
+    showToast(`${lbl}: ${total}`);
+    renderAll();
+    return;
+  }
+
+  let useEdge = false;
+  let finalPool = pool;
+  if (pushEdge) {
+    const curE = getCurrentEdge();
+    if (curE <= 0) { showToast('No Edge remaining!'); return; }
+    useEdge = true;
+    charState.currentEdge = curE - 1;
+    finalPool += (Number(charState.attributes.EDG) || 1);
+  }
+  const dice = rollD6Array(finalPool, useEdge);
+  const ev = evaluateSR5Dice(dice, lim, useEdge);
+  pushRollHistory({
+    kind: 'test',
+    label: lbl,
+    pool: finalPool,
+    basePool: pool,
+    mod: 0,
+    limit: ev.limNum,
+    pushEdge: useEdge,
+    dice,
+    rawHits: ev.rawHits,
+    hits: ev.cappedHits,
+    wasCapped: ev.wasCapped,
+    ones: ev.ones,
+    glitch: ev.glitch,
+    critGlitch: ev.critGlitch,
+    secondChanceUsed: false,
+    closeCallUsed: false
+  });
+  showToast(`${lbl}: ${ev.cappedHits} hit${ev.cappedHits === 1 ? '' : 's'}${ev.critGlitch ? ' — CRITICAL GLITCH!' : (ev.glitch ? ' — GLITCH!' : '')}`);
+  renderAll();
+}
+
+function renderRollHistoryTab() {
+  const container = document.getElementById('tab-rolls');
+  if (!container) return;
+  const d = calcDerivedStats();
+  const tr = getInitTracker();
+  const hasInit = !!(tr.type && tr.score !== null && tr.score !== undefined);
+  const curEdge = getCurrentEdge();
+  const maxEdge = Number(charState.attributes.EDG) || 1;
+  const hist = Array.isArray(charState.rollHistory) ? charState.rollHistory : [];
+  const flt = uiFilters.rollHistoryFilter || 'all';
+  const filtered = hist.filter(e => {
+    if (flt === 'test') return e.kind === 'test' || e.kind === 'sum';
+    if (flt === 'init') return e.kind === 'init';
+    return true;
+  });
+
+  const initTypeLbl = tr.type === 'astralInit' ? 'Astral' : (tr.type === 'vrInit' ? 'Matrix VR' : 'Physical');
+  const prevScore = (hasInit && tr.history && tr.history.length > 0) ? tr.history[tr.history.length - 1] : null;
+  const canReset = hasInit && tr.initialScore !== null && tr.initialScore !== undefined && Number(tr.initialScore) !== Number(tr.score);
+
+  const initBarHtml = hasInit ? `
+    <div class="card" style="border-color:var(--cyan);">
+      <div class="card-header" style="margin-bottom:8px;">
+        <div>
+          <span class="card-title">Active Initiative (${initTypeLbl})</span>
+          <span class="badge ${Number(tr.score) <= 0 ? 'rose' : 'cyan'}" style="margin-left:6px;font-size:14px;">${tr.score}</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="amber sm" onclick="adjustInitTracker('${tr.type}', -5)">-5</button>
+          <button type="button" class="danger sm" onclick="adjustInitTracker('${tr.type}', -10)">-10</button>
+          ${prevScore !== null ? `<button type="button" class="sm" onclick="undoInitTracker('${tr.type}')">↩ Undo → ${prevScore}</button>` : ''}
+          ${canReset ? `<button type="button" class="sm" onclick="resetInitTracker('${tr.type}')">↺ Reset → ${tr.initialScore}</button>` : ''}
+          <button type="button" class="sm" onclick="clearInitTracker()">Clear</button>
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);">Synced live with your Character Sheet Initiative tile and Wound/Booster modifiers.</div>
+    </div>` : `
+    <div class="card">
+      <div class="card-header" style="margin-bottom:0;padding-bottom:0;border-bottom:none;">
+        <div>
+          <span class="card-title">Initiative</span>
+          <span class="mono" style="font-size:12px;color:var(--text-muted);margin-left:8px;">Physical: ${d.initBase} + ${d.initDice}D6</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="primary sm" onclick="rollInitTracker('init')">🎲 Roll Physical Init</button>
+          ${getMagicOption().attr === 'MAG' ? `<button type="button" class="sm" onclick="rollInitTracker('astralInit')">🎲 Astral</button>` : ''}
+          ${(d.livingPersona || d.deckMatrixInit) ? `<button type="button" class="sm" onclick="rollInitTracker('vrInit','hot')">🎲 VR Hot</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+
+  container.innerHTML = `
+    ${initBarHtml}
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Quick Custom Roller</span>
+        <span class="badge cyan">Edge: ${curEdge} / ${maxEdge}</span>
+      </div>
+      <div class="form-row" style="margin-bottom:8px;">
+        <div class="field" style="flex:2;min-width:160px;">
+          <label>Label</label>
+          <input type="text" id="custom-roll-label" placeholder="e.g., Perception, Surprise, Glitch Check...">
+        </div>
+        <div class="field" style="flex:0 0 84px;">
+          <label>Dice</label>
+          <input type="number" id="custom-roll-dice" min="1" max="100" value="10">
+        </div>
+        <div class="field" style="flex:0 0 84px;">
+          <label>Limit</label>
+          <input type="number" id="custom-roll-limit" min="0" placeholder="None">
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+          <input type="checkbox" id="custom-roll-edge" ${curEdge <= 0 ? 'disabled' : ''}>
+          Push the Limit (+${maxEdge}d, Rule of 6)
+        </label>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="primary sm" onclick="runCustomRoller('test')">🎲 Roll SR5 Test</button>
+          <button type="button" class="sm" onclick="runCustomRoller('sum')">🎲 Roll Xd6 Sum</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="card-title">Roll History (${filtered.length})</span>
+          <button type="button" class="sm ${flt === 'all' ? 'primary' : ''}" onclick="uiFilters.rollHistoryFilter='all'; renderRollHistoryTab()">All (${hist.length})</button>
+          <button type="button" class="sm ${flt === 'test' ? 'primary' : ''}" onclick="uiFilters.rollHistoryFilter='test'; renderRollHistoryTab()">Tests</button>
+          <button type="button" class="sm ${flt === 'init' ? 'primary' : ''}" onclick="uiFilters.rollHistoryFilter='init'; renderRollHistoryTab()">Initiative</button>
+        </div>
+        ${hist.length > 0 ? `<button type="button" class="danger sm" onclick="clearRollHistory()">Clear History</button>` : ''}
+      </div>
+      ${filtered.length === 0
+        ? `<div style="font-size:13px;color:var(--text-dim);padding:12px 4px;">No rolls logged yet. Tap any dice pool on the <strong>Sheet</strong> tab or use the Custom Roller above.</div>`
+        : `<div style="display:flex;flex-direction:column;gap:8px;">${filtered.map(e => renderRollResultCard(e, false)).join('')}</div>`}
+    </div>
+  `;
+}
+
 function getInitTracker() {
   if (!charState.initTracker || typeof charState.initTracker !== 'object') {
-    charState.initTracker = { type: null, score: null, lastEffBase: null };
+    charState.initTracker = { type: null, score: null, lastEffBase: null, lastInitDice: null, initialScore: null, history: [] };
   }
+  if (!Array.isArray(charState.initTracker.history)) charState.initTracker.history = [];
   return charState.initTracker;
+}
+
+function pushInitHistory(tr) {
+  if (!tr || tr.score === null || tr.score === undefined) return;
+  if (!Array.isArray(tr.history)) tr.history = [];
+  tr.history.push(Number(tr.score));
+  if (tr.history.length > 12) tr.history.shift();
 }
 
 function getInitTypeBase(type, d = calcDerivedStats()) {
@@ -5749,15 +6802,47 @@ function getEffectiveInitBase(type, d = calcDerivedStats()) {
 function syncInitTracker() {
   const tr = getInitTracker();
   if (!tr.type || tr.score === null || tr.score === undefined) return;
-  const curEff = getEffectiveInitBase(tr.type, calcDerivedStats());
+  const d = calcDerivedStats();
+  const curEff = getEffectiveInitBase(tr.type, d);
+  let recorded = false;
   if (tr.lastEffBase === null || tr.lastEffBase === undefined || isNaN(Number(tr.lastEffBase))) {
     tr.lastEffBase = curEff;
-    return;
+  } else {
+    const prevEff = Number(tr.lastEffBase);
+    if (curEff !== prevEff) {
+      pushInitHistory(tr);
+      recorded = true;
+      tr.score = (parseInt(tr.score, 10) || 0) + (curEff - prevEff);
+      tr.lastEffBase = curEff;
+    }
   }
-  const prevEff = Number(tr.lastEffBase);
-  if (curEff !== prevEff) {
-    tr.score = (parseInt(tr.score, 10) || 0) + (curEff - prevEff);
-    tr.lastEffBase = curEff;
+  // SR5 p. 160: Mid-turn Initiative Dice gain/loss immediately rolls & adds/subtracts delta D6
+  if (tr.type === 'init') {
+    const curDice = d.initDice;
+    if (tr.lastInitDice === null || tr.lastInitDice === undefined || isNaN(Number(tr.lastInitDice))) {
+      tr.lastInitDice = curDice;
+    } else if (curDice !== Number(tr.lastInitDice)) {
+      if (!recorded) pushInitHistory(tr);
+      const diff = curDice - Number(tr.lastInitDice);
+      const rolls = [];
+      let sum = 0;
+      for (let i = 0; i < Math.abs(diff); i++) {
+        const r = Math.floor(Math.random() * 6) + 1;
+        rolls.push(r);
+        sum += r;
+      }
+      const deltaScore = diff > 0 ? sum : -sum;
+      tr.score = (parseInt(tr.score, 10) || 0) + deltaScore;
+      tr.lastInitDice = curDice;
+      pushRollHistory({
+        kind: 'init',
+        label: `Mid-Turn Init Dice (${diff > 0 ? '+' : ''}${diff}D6)`,
+        score: tr.score,
+        detail: `${diff > 0 ? '+' : '-'}${sum} from ${Math.abs(diff)}D6 → Score ${tr.score}`,
+        dice: rolls.map(v => ({ val: v, expl: false }))
+      });
+      showToast(`Init Dice ${diff > 0 ? '+' : ''}${diff}D6 mid-turn: ${diff > 0 ? '+' : '-'}[${rolls.join(', ')}] → Score ${tr.score}`);
+    }
   }
 }
 
@@ -5767,8 +6852,13 @@ function setInitTrackerScore(type, val) {
     clearInitTracker();
     return;
   }
-  const effBase = getEffectiveInitBase(type, calcDerivedStats());
-  charState.initTracker = { type, score: parsed, lastEffBase: effBase };
+  const d = calcDerivedStats();
+  const effBase = getEffectiveInitBase(type, d);
+  const diceCount = type === 'init' ? d.initDice : (type === 'astralInit' ? 2 : 3);
+  const prev = getInitTracker();
+  const history = (prev.type === type && prev.score !== null && prev.score !== undefined) ? [...prev.history, Number(prev.score)].slice(-12) : [];
+  const initialScore = (prev.type === type && prev.initialScore !== null && prev.initialScore !== undefined) ? prev.initialScore : parsed;
+  charState.initTracker = { type, score: parsed, lastEffBase: effBase, lastInitDice: diceCount, initialScore, history };
   renderAll();
 }
 
@@ -5776,12 +6866,53 @@ function adjustInitTracker(type, delta) {
   const tr = getInitTracker();
   if (tr.type !== type || tr.score === null || tr.score === undefined) return;
   syncInitTracker();
-  tr.score = (parseInt(tr.score, 10) || 0) + delta;
+  pushInitHistory(tr);
+  const prevS = parseInt(tr.score, 10) || 0;
+  tr.score = prevS + delta;
+  const adjLbl = delta === -5 ? 'Interrupt (-5)' : (delta === -10 ? 'End Pass / Full Def (-10)' : `Adjust (${delta > 0 ? '+' : ''}${delta})`);
+  pushRollHistory({ kind: 'init', label: `Initiative: ${adjLbl}`, score: tr.score, detail: `${prevS} → ${tr.score}` });
+  renderAll();
+}
+
+function halveInitCombatParalysis(type) {
+  const tr = getInitTracker();
+  if (tr.type !== type || tr.score === null || tr.score === undefined) return;
+  syncInitTracker();
+  pushInitHistory(tr);
+  const prev = parseInt(tr.score, 10) || 0;
+  tr.score = Math.ceil(prev / 2);
+  pushRollHistory({ kind: 'init', label: 'Combat Paralysis (½ Init)', score: tr.score, detail: `Turn 1 halved: ${prev} → ${tr.score}` });
+  showToast(`Combat Paralysis (Turn 1): Halved ${prev} → ${tr.score}`);
+  renderAll();
+}
+
+function undoInitTracker(type) {
+  const tr = getInitTracker();
+  if (tr.type !== type || !tr.history || tr.history.length === 0) return;
+  const prevScore = tr.history.pop();
+  const d = calcDerivedStats();
+  tr.score = prevScore;
+  tr.lastEffBase = getEffectiveInitBase(type, d);
+  tr.lastInitDice = type === 'init' ? d.initDice : (type === 'astralInit' ? 2 : 3);
+  pushRollHistory({ kind: 'init', label: 'Initiative Undo', score: prevScore, detail: `Restored previous score ${prevScore}` });
+  showToast(`Initiative undone → ${prevScore}`);
+  renderAll();
+}
+
+function resetInitTracker(type) {
+  const tr = getInitTracker();
+  if (tr.type !== type || tr.initialScore === null || tr.initialScore === undefined) return;
+  const d = calcDerivedStats();
+  tr.score = Number(tr.initialScore);
+  tr.history = [];
+  tr.lastEffBase = getEffectiveInitBase(type, d);
+  tr.lastInitDice = type === 'init' ? d.initDice : (type === 'astralInit' ? 2 : 3);
+  showToast(`Initiative reset to turn start (${tr.score})`);
   renderAll();
 }
 
 function clearInitTracker() {
-  charState.initTracker = { type: null, score: null, lastEffBase: null };
+  charState.initTracker = { type: null, score: null, lastEffBase: null, lastInitDice: null, initialScore: null, history: [] };
   renderAll();
 }
 
@@ -5813,7 +6944,14 @@ function rollInitTracker(type, vrMode = 'cold') {
     sum += r;
   }
   const total = base + wound + sum;
-  charState.initTracker = { type, score: total, lastEffBase: base + wound };
+  charState.initTracker = { type, score: total, lastEffBase: base + wound, lastInitDice: diceCount, initialScore: total, history: [] };
+  pushRollHistory({
+    kind: 'init',
+    label: `${label} Roll`,
+    score: total,
+    detail: `Base ${base}${wound < 0 ? ` ${wound} (Wound)` : ''} + ${diceCount}D6 (${sum}) = ${total}`,
+    dice: rolls.map(v => ({ val: v, expl: false }))
+  });
   showToast(`${label}: ${base}${wound < 0 ? ` ${wound} (Wound)` : ''} + [${rolls.join(', ')}] = ${total}`);
   renderAll();
 }
@@ -5823,6 +6961,11 @@ function renderInitTrackerSection(type) {
   const isActive = (tr.type === type && tr.score !== null && tr.score !== undefined);
   const score = isActive ? Number(tr.score) : null;
   const doneForTurn = isActive && score <= 0;
+  const hasHistory = isActive && tr.history && tr.history.length > 0;
+  const prevScore = hasHistory ? tr.history[tr.history.length - 1] : null;
+  const canReset = isActive && tr.initialScore !== null && tr.initialScore !== undefined && Number(tr.initialScore) !== score;
+  const hasCombatPara = charState.qualities.some(q => q.name === 'Combat Paralysis');
+
   const rollBtns = type === 'vrInit'
     ? `<button type="button" class="primary sm" onclick="rollInitTracker('vrInit','cold')">🎲 Roll Cold (3D6)</button>
        <button type="button" class="amber sm" onclick="rollInitTracker('vrInit','hot')">🎲 Roll Hot (4D6)</button>`
@@ -5850,7 +6993,12 @@ function renderInitTrackerSection(type) {
       <button type="button" class="danger sm" style="flex:1;" onclick="adjustInitTracker('${type}', -10)">-10 (End Pass / Full Def)</button>
       <button type="button" class="sm" title="Subtract 1" onclick="adjustInitTracker('${type}', -1)">-1</button>
       <button type="button" class="sm" title="Add 1" onclick="adjustInitTracker('${type}', 1)">+1</button>
-      <button type="button" class="sm" onclick="clearInitTracker()">Clear</button>
+    </div>
+    <div class="popup-edit-actions">
+      ${hasHistory ? `<button type="button" class="sm" onclick="undoInitTracker('${type}')">↩ Undo → ${prevScore}</button>` : ''}
+      ${canReset ? `<button type="button" class="sm" onclick="resetInitTracker('${type}')">↺ Reset → ${tr.initialScore}</button>` : ''}
+      ${hasCombatPara ? `<button type="button" class="amber sm" title="Combat Paralysis: Halve Turn 1 Initiative (SR5 p. 80)" onclick="halveInitCombatParalysis('${type}')">½ Init (Turn 1)</button>` : ''}
+      <button type="button" class="sm" style="margin-left:auto;" onclick="clearInitTracker()">Clear</button>
     </div>` : ''}
     <div style="font-size:11px;color:var(--text-muted);line-height:1.4;">
       <strong>-5:</strong> Block, Dodge, Parry, Hit the Dirt, Intercept, Shake Up, Electrical • <strong>-10:</strong> End of Pass, Full Defense, Surprise<br>
@@ -5966,6 +7114,10 @@ function buildDerivedStatDetail(key) {
     if (d.spellDefense > 0) parts.push(kv('Combat Sense (Sustained Spell)', `+${d.spellDefense}`, 'var(--violet)'));
     if (Number(charState.bonusDefense) !== 0) parts.push(kv('Misc Defense Bonus', `${Number(charState.bonusDefense) > 0 ? '+' : ''}${Number(charState.bonusDefense)}`));
     parts.push(kv('Full Defense Bonus — Willpower (WIL)', `+${getAttrTotal('WIL')}`, 'var(--cyan)'));
+    parts.push(`<div class="popup-edit-sec"><div class="popup-edit-actions">
+      <button type="button" class="primary sm" style="flex:1;" onclick="closeDetailPopup(); openDerivedRollModal('defense')">🎲 Roll Defense (${d.defense}d)</button>
+      <button type="button" class="amber sm" style="flex:1;" onclick="closeDetailPopup(); openDerivedRollModal('fullDefense')">🎲 Full Defense (${d.fullDefense}d)</button>
+    </div></div>`);
 
   } else if (key === 'soak') {
     title = 'Damage Resistance (Soak)';
@@ -5998,6 +7150,9 @@ function buildDerivedStatDetail(key) {
     if (d.encumbrance.penalty > 0) {
       parts.push(`<div class="val-item" style="margin-top:4px;">Armor Encumbrance: Add-ons (+${d.encumbrance.addonArmor}) exceed STR (${d.encumbrance.effSTR}) → -${d.encumbrance.penalty} AGI &amp; REA.</div>`);
     }
+    parts.push(`<div class="popup-edit-sec"><div class="popup-edit-actions">
+      <button type="button" class="primary sm" style="flex:1;" onclick="closeDetailPopup(); openDerivedRollModal('soak')">🎲 Roll Damage Soak (${d.soak}d)</button>
+    </div></div>`);
 
   } else if (key === 'physLimit') {
     title = 'Physical Limit';
@@ -6052,6 +7207,11 @@ function buildDerivedStatDetail(key) {
     parts.push(formulaBox('CHA + WIL', 'Used to keep cool under pressure, resist fear, intimidation, and social shock.'));
     parts.push(kv('Charisma (CHA)', attrDesc('CHA')));
     parts.push(kv('Willpower (WIL)', attrDesc('WIL')));
+    const kinP1 = charState.adeptPowers.find(p => p.name === 'Kinesics');
+    if (kinP1) parts.push(kv('Kinesics (Situational: Social/Emotion Resist)', `+${Number(kinP1.level) || 1}d`, 'var(--violet)'));
+    parts.push(`<div class="popup-edit-sec"><div class="popup-edit-actions">
+      <button type="button" class="primary sm" style="flex:1;" onclick="closeDetailPopup(); openDerivedRollModal('composure')">🎲 Roll Composure (${d.composure}d)</button>
+    </div></div>`);
 
   } else if (key === 'judgeIntentions') {
     title = 'Judge Intentions';
@@ -6060,6 +7220,11 @@ function buildDerivedStatDetail(key) {
     parts.push(formulaBox('CHA + INT', 'Used to read someone\'s motives, gauge honesty, and detect bluffs or hidden hostility.'));
     parts.push(kv('Charisma (CHA)', attrDesc('CHA')));
     parts.push(kv('Intuition (INT)', attrDesc('INT')));
+    const kinP2 = charState.adeptPowers.find(p => p.name === 'Kinesics');
+    if (kinP2) parts.push(kv('Kinesics (Situational: Resist Emotion Reading)', `+${Number(kinP2.level) || 1}d`, 'var(--violet)'));
+    parts.push(`<div class="popup-edit-sec"><div class="popup-edit-actions">
+      <button type="button" class="primary sm" style="flex:1;" onclick="closeDetailPopup(); openDerivedRollModal('judgeIntentions')">🎲 Roll Judge Intentions (${d.judgeIntentions}d)</button>
+    </div></div>`);
 
   } else if (key === 'memory') {
     title = 'Memory';
@@ -6070,6 +7235,9 @@ function buildDerivedStatDetail(key) {
     parts.push(kv('Logic (LOG)', attrDesc('LOG')));
     parts.push(kv('Willpower (WIL)', attrDesc('WIL')));
     if (hasPM) parts.push(kv('Photographic Memory (Quality)', '+2', 'var(--emerald)'));
+    parts.push(`<div class="popup-edit-sec"><div class="popup-edit-actions">
+      <button type="button" class="primary sm" style="flex:1;" onclick="closeDetailPopup(); openDerivedRollModal('memory')">🎲 Roll Memory (${d.memory}d)</button>
+    </div></div>`);
 
   } else if (key === 'movement') {
     title = 'Movement Rates';
@@ -6093,6 +7261,9 @@ function buildDerivedStatDetail(key) {
     parts.push(kv('Max Lift (STR × 15)', `${d.liftKg} kg`));
     parts.push(kv('Max Carry (STR × 10)', `${d.carryKg} kg`));
     parts.push(kv('Lift / Carry Test Pool (BOD + STR)', `${d.liftCarryPool} dice`));
+    parts.push(`<div class="popup-edit-sec"><div class="popup-edit-actions">
+      <button type="button" class="primary sm" style="flex:1;" onclick="closeDetailPopup(); openDerivedRollModal('liftCarry')">🎲 Roll Lift / Carry (${d.liftCarryPool}d)</button>
+    </div></div>`);
 
   } else if (key === 'livingPersona' && d.livingPersona) {
     title = 'Living Persona';
@@ -6216,9 +7387,15 @@ function openDetailPopup(kind, ref) {
     if (sName === 'Counterspelling' && eff.rating > 0 && !blocked) {
       parts.push(`<div class="kv-row"><span>Spell Defense / Dispelling</span><strong class="mono" style="font-size:12px;color:var(--violet);">+${eff.rating}d (max ${d.effMAG} targets) / ${pool.text}</strong></div>`);
     }
+    if (sName === 'Impersonation') {
+      const vcP = charState.adeptPowers.find(p => p.name === 'Voice Control');
+      if (vcP) {
+        parts.push(`<div class="kv-row"><span>Voice Control (Situational: Voice Mimic)</span><strong class="mono" style="font-size:12px;color:var(--violet);">+${Number(vcP.level) || 1}d</strong></div>`);
+      }
+    }
 
     parts.push(`<div class="popup-edit-sec">
-      <div class="popup-edit-hdr"><span>Edit Skill</span><button type="button" class="sm" onclick="closeDetailPopup(); openEditDrawer('skills')">Bulk Skills Editor →</button></div>
+      <div class="popup-edit-hdr"><span>Edit Skill</span><span style="display:inline-flex;gap:6px;">${!blocked && pool.text !== 'N/A' ? `<button type="button" class="primary sm" onclick="closeDetailPopup(); openSkillRollModal('${safeName}')">🎲 Roll (${esc(pool.text)})</button>` : ''}<button type="button" class="sm" onclick="closeDetailPopup(); openEditDrawer('skills')">Bulk Editor →</button></span></div>
       <div class="popup-edit-row">
         <span>Rating (Min ${eff.base}, Max ${maxS})</span>
         <div class="stepper">
@@ -6379,6 +7556,7 @@ function openDetailPopup(kind, ref) {
         <div class="popup-edit-hdr"><span>Manage Spell</span></div>
         ${spOpts ? `<div class="popup-edit-row"><span>Target Attribute</span>${renderChoiceSelect(spOpts, s.target, `setSpellTarget(${idx}, this.value)`)}</div>` : ''}
         <div class="popup-edit-actions">
+          ${spPool.pool > 0 ? `<button type="button" class="success sm" onclick="closeDetailPopup(); openSpellRollModal(${idx})">🎲 Roll Cast (${spPool.pool}d)</button>` : ''}
           ${s.dur === 'S' ? `<button type="button" class="primary sm" onclick="closeDetailPopup(); openSustainModal('${safeSp}')">${sustEntry ? 'Edit Sustained' : 'Sustain Spell'}</button>` : ''}
           ${sustEntry ? `<button type="button" class="amber sm" onclick="dropSustainedSpell('${safeSp}')">Drop Sustained</button>` : ''}
           <button type="button" class="danger sm" onclick="popupRemoveList('spell', ${idx})">Remove Spell</button>
@@ -6786,6 +7964,62 @@ function openDetailPopup(kind, ref) {
           </div>
           ${focusOpts ? `<div class="popup-edit-row"><span>Spell Category</span>${renderChoiceSelect(focusOpts, g.target || getFocusCategory(g), `setGearTarget('${g.id}', this.value)`)}</div>` : ''}
         ` : ''}
+        ${g.cat === 'Augmentations' && g.sub === 'Cyberlimb' ? (() => {
+          const cs = getCyberlimbStats(g);
+          const meatStr = getAttrTotal('STR'), meatAgi = getAttrTotal('AGI');
+          const avgStr = Math.floor((meatStr + cs.totalStr) / 2);
+          const avgAgi = Math.floor((meatAgi + cs.totalAgi) / 2);
+          const weakStr = Math.min(meatStr, cs.totalStr);
+          const weakAgi = Math.min(meatAgi, cs.totalAgi);
+          return `
+            <div class="kv-row" style="font-size:12px;">
+              <span>1-Limb / 2-Limb Avg / Weakest</span>
+              <strong class="mono" style="color:var(--cyan);">STR ${cs.totalStr}/${avgStr}/${weakStr} • AGI ${cs.totalAgi}/${avgAgi}/${weakAgi}</strong>
+            </div>
+            <div class="popup-edit-row">
+              <span>Custom Base (3–${cs.maxStr}/${cs.maxAgi})</span>
+              <span style="display:inline-flex;gap:8px;align-items:center;">
+                <label style="font-size:11px;color:var(--text-muted);">STR <input type="number" min="3" max="${cs.maxStr}" value="${cs.customStr}" style="width:52px;text-align:center;min-height:28px;padding:2px;" onchange="setCyberlimbField('${g.id}','customStr',this.value)"></label>
+                <label style="font-size:11px;color:var(--text-muted);">AGI <input type="number" min="3" max="${cs.maxAgi}" value="${cs.customAgi}" style="width:52px;text-align:center;min-height:28px;padding:2px;" onchange="setCyberlimbField('${g.id}','customAgi',this.value)"></label>
+              </span>
+            </div>
+            <div class="popup-edit-row">
+              <span>Enhancements (0–3, uses Cap)</span>
+              <span style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <label style="font-size:11px;color:var(--text-muted);">+STR <input type="number" min="0" max="3" value="${cs.enhStr}" style="width:46px;text-align:center;min-height:28px;padding:2px;" onchange="setCyberlimbField('${g.id}','enhStr',this.value)"></label>
+                <label style="font-size:11px;color:var(--text-muted);">+AGI <input type="number" min="0" max="3" value="${cs.enhAgi}" style="width:46px;text-align:center;min-height:28px;padding:2px;" onchange="setCyberlimbField('${g.id}','enhAgi',this.value)"></label>
+                <label style="font-size:11px;color:var(--text-muted);">+Arm <input type="number" min="0" max="3" value="${cs.enhArm}" style="width:46px;text-align:center;min-height:28px;padding:2px;" onchange="setCyberlimbField('${g.id}','enhArm',this.value)"></label>
+              </span>
+            </div>`;
+        })() : ''}
+        ${(() => {
+          const cap = getGearCapacityInfo(g);
+          if (!cap) return '';
+          const over = cap.used > cap.max;
+          return `<div class="popup-edit-row">
+            <span>${cap.isCyberlimb ? 'Other Mods Cap' : 'Capacity Used'} <span class="badge ${over ? 'rose' : 'muted'}" style="margin-left:4px;">${cap.used} / ${cap.max}</span></span>
+            <input type="number" min="0" value="${Number(g.capUsed) || 0}" style="width:64px;text-align:center;min-height:28px;padding:3px;" onchange="setGearCapUsed('${g.id}', this.value)">
+          </div>`;
+        })()}
+        ${(g.cat === 'Firearms' || g.cat === 'Melee') ? (() => {
+          const limbs = charState.gear.filter(x => x.cat === 'Augmentations' && x.sub === 'Cyberlimb');
+          if (limbs.length === 0) return '';
+          return `<div class="popup-edit-row">
+            <span>Limb Used</span>
+            <select style="flex:1;min-width:140px;" onchange="setWeaponLimbLink('${g.id}', this.value)">
+              <option value="" ${!g.limbId ? 'selected' : ''}>Natural (Meat)</option>
+              ${limbs.map(lb => {
+                const ls = getCyberlimbStats(lb);
+                return `<option value="${lb.id}" ${String(g.limbId) === String(lb.id) ? 'selected' : ''}>1-Limb: ${esc(lb.name)} (AGI ${ls.totalAgi}, STR ${ls.totalStr})</option>
+                        <option value="avg:${lb.id}" ${String(g.limbId) === 'avg:' + String(lb.id) ? 'selected' : ''}>2-Limb Avg: ${esc(lb.name)} + Meat</option>`;
+              }).join('')}
+            </select>
+          </div>`;
+        })() : ''}
+        ${hasWirelessBonusItem(g) ? `<div class="popup-edit-row">
+          <span>Wireless Matrix Bonus</span>
+          <button type="button" class="sm ${isGearWirelessOn(g) ? 'success' : 'amber'}" onclick="toggleGearWireless('${g.id}')">${isGearWirelessOn(g) ? 'Wireless: ON' : 'Wireless: OFF'}</button>
+        </div>` : ''}
         ${attachRow}
         <div class="popup-edit-row">
           <span>Notes</span>
@@ -6835,7 +8069,7 @@ function openKarmaModal() {
     <div class="kv-row"><span>Attributes Overflow</span><span class="mono" style="color:${k.attrKarma>0?'var(--rose)':'var(--text-dim)'}">-${k.attrKarma}</span></div>
     <div class="kv-row"><span>Special Attributes Overflow</span><span class="mono" style="color:${k.specAttrKarma>0?'var(--rose)':'var(--text-dim)'}">-${k.specAttrKarma}</span></div>
     <div class="kv-row"><span>Skills &amp; Knowledge Overflow</span><span class="mono" style="color:${k.skillKarma>0?'var(--rose)':'var(--text-dim)'}">-${k.skillKarma}</span></div>
-    <div class="kv-row"><span>Magic (Extra Spells / Forms / Mystic PP)</span><span class="mono" style="color:${k.magicKarma>0?'var(--rose)':'var(--text-dim)'}">-${k.magicKarma}</span></div>
+    <div class="kv-row"><span>Magic (Extra Spells / Forms / Mystic PP${k.initKarma>0 ? ' / Initiation' : ''})</span><span class="mono" style="color:${k.magicKarma>0?'var(--rose)':'var(--text-dim)'}">-${k.magicKarma}</span></div>
     <div class="kv-row"><span>Positive Qualities</span><span class="mono" style="color:${k.posQualKarma>0?'var(--rose)':'var(--text-dim)'}">-${k.posQualKarma}</span></div>
     ${k.boughtOffKarma > 0 ? `<div class="kv-row"><span>Bought-Off Negative Qualities</span><span class="mono" style="color:var(--rose)">-${k.boughtOffKarma}</span></div>` : ''}
     <div class="kv-row"><span>Contacts Overflow</span><span class="mono" style="color:${k.contactKarma>0?'var(--rose)':'var(--text-dim)'}">-${k.contactKarma}</span></div>
@@ -7218,9 +8452,15 @@ function stepAttr(key, delta) {
   else if (key === 'MAG') min = mOpt.attr === 'MAG' ? mOpt.base : 0;
   else if (key === 'RES') min = mOpt.attr === 'RES' ? mOpt.base : 0;
 
+  const lock = (charState.mode === 'career' && charState.chargenLock && charState.chargenLock.attributes) ? charState.chargenLock.attributes : null;
+  const lockMin = lock ? Math.max(min, Number(lock[key]) || min) : min;
   const max = (key === 'MAG' || key === 'RES') ? (getAttrMax(key) + getEssenceMagicLoss()) : getAttrMax(key);
   const cur = Number(charState.attributes[key]) || min;
-  charState.attributes[key] = Math.max(min, Math.min(max, cur + delta));
+  if (delta < 0 && lock && cur <= lockMin) {
+    showToast(`${key} is locked at CharGen rating ${lockMin} in Career Mode.`);
+    return;
+  }
+  charState.attributes[key] = Math.max(lockMin, Math.min(max, cur + delta));
   renderAll();
 }
 
@@ -7406,8 +8646,14 @@ function stepSkillGroup(gId, delta) {
     showToast(`${gId} group is broken in Individual Skills. Reset individual overrides to raise as a group.`);
     return;
   }
+  const lock = (charState.mode === 'career' && charState.chargenLock && charState.chargenLock.skillGroups) ? charState.chargenLock.skillGroups : null;
+  const lockMin = lock ? Math.max(freeR, Number(lock[gId]) || 0) : freeR;
+  if (delta < 0 && lock && cur <= lockMin) {
+    showToast(`${gId} group is locked at CharGen rating ${lockMin} in Career Mode.`);
+    return;
+  }
   const maxGrp = charState.mode === 'career' ? 12 : 6;
-  const next = Math.max(freeR, Math.min(maxGrp, cur + delta));
+  const next = Math.max(lockMin, Math.min(maxGrp, cur + delta));
   if (next <= freeR) delete charState.skillGroups[gId];
   else charState.skillGroups[gId] = next;
   renderAll();
@@ -7430,8 +8676,14 @@ function stepSkill(sName, delta) {
   const wasBroken = b.groupName ? getSkillGroupBrokenInfo(b.groupName).broken : false;
   const obj = charState.skills[sName] || { rating: 0, spec: '' };
   const curEff = Math.max(b.base, Number(obj.rating) || 0);
+  const lockObj = (charState.mode === 'career' && charState.chargenLock && charState.chargenLock.skills) ? charState.chargenLock.skills[sName] : null;
+  const lockMin = lockObj ? Math.max(b.base, Number(lockObj.rating) || 0) : b.base;
+  if (delta < 0 && lockObj && curEff <= lockMin) {
+    showToast(`${sName} is locked at CharGen rating ${lockMin} in Career Mode.`);
+    return;
+  }
   const maxSkill = getSkillMax(sName);
-  const next = Math.max(b.base, Math.min(maxSkill, curEff + delta));
+  const next = Math.max(lockMin, Math.min(maxSkill, curEff + delta));
 
   if (next <= b.base && (!obj.spec || obj.spec.trim() === '')) {
     delete charState.skills[sName];
@@ -7975,6 +9227,40 @@ function renderMagicTab() {
         </table>
       </div>
     </div>` : ''}
+    ${((charState.mode === 'career' || getInitiationGrade() > 0) && (mOpt.attr === 'MAG' || mOpt.attr === 'RES')) ? (() => {
+      const isRes = mOpt.attr === 'RES';
+      const titleLbl = isRes ? 'Submersion (Career Mode)' : 'Initiation (Career Mode)';
+      const artLbl = isRes ? 'Echo' : 'Metamagic';
+      const artList = isRes ? ECHOES_LIST : METAMAGICS_LIST;
+      const grade = getInitiationGrade();
+      const nextCost = 10 + ((grade + 1) * 3);
+      const arts = (charState.initiation && Array.isArray(charState.initiation.arts)) ? charState.initiation.arts : [];
+      return `
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <span class="card-title">${titleLbl}</span>
+            <span class="badge violet" style="margin-left:6px;">Grade ${grade} (+${grade} Max ${mOpt.attr})</span>
+            ${mc.initKarma > 0 ? `<span class="badge rose" style="margin-left:4px;">-${mc.initKarma} Karma</span>` : ''}
+          </div>
+          <div class="stepper">
+            <button type="button" ${grade <= 0 ? 'disabled' : ''} onclick="stepInitiationGrade(-1)">-</button>
+            <span class="num">${grade}</span>
+            <button type="button" onclick="stepInitiationGrade(1)" title="Next Grade costs ${nextCost} Karma (10 + Grade×3)">+</button>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">
+          Raises natural ${mOpt.attr} cap to <strong>${getAttrMax(mOpt.attr) + getEssenceMagicLoss()}</strong> (Next grade: <strong>${nextCost} Karma</strong>, SR5 ${isRes ? 'p. 257' : 'p. 324'}).
+        </div>
+        <div class="form-row" style="margin-bottom:8px;">
+          <select id="init-art-select" style="flex:1;min-width:160px;">
+            ${artList.map(a => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}
+          </select>
+          <button type="button" class="primary sm" onclick="addInitiationArt(document.getElementById('init-art-select').value)">+ Add ${artLbl}</button>
+        </div>
+        ${arts.length > 0 ? `<div style="display:flex;flex-wrap:wrap;gap:6px;">${arts.map((a, idx) => `<span class="badge violet" style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;">${esc(a)} <button type="button" class="sm" style="padding:0 4px;min-height:18px;font-size:10px;border:none;background:transparent;color:inherit;" onclick="removeInitiationArt(${idx})">✕</button></span>`).join('')}</div>` : `<div style="font-size:12px;color:var(--text-dim);">No ${artLbl}s logged yet.</div>`}
+      </div>`;
+    })() : ''}
   `;
 }
 
@@ -8765,15 +10051,34 @@ function getWeaponComputedStats(weapon, applyWound = false, applySustain = false
     rcModified = true;
   }
 
+  // Optional Cyberlimb linking (1-Limb or 2-Limb Average)
+  let limbAgiDelta = 0;
+  let effectiveStrForWeapon = getAttrTotal('STR');
+  if (weapon.limbId) {
+    const isAvg = String(weapon.limbId).startsWith('avg:');
+    const rawLimbId = isAvg ? String(weapon.limbId).slice(4) : String(weapon.limbId);
+    const limb = charState.gear.find(g => g.cat === 'Augmentations' && g.sub === 'Cyberlimb' && String(g.id) === rawLimbId);
+    if (limb) {
+      const ls = getCyberlimbStats(limb);
+      const meatAgi = getAttrTotal('AGI');
+      const meatStr = getAttrTotal('STR');
+      const useAgi = isAvg ? Math.floor((meatAgi + ls.totalAgi) / 2) : ls.totalAgi;
+      const useStr = isAvg ? Math.floor((meatStr + ls.totalStr) / 2) : ls.totalStr;
+      limbAgiDelta = useAgi - meatAgi;
+      effectiveStrForWeapon = useStr;
+      specialTags.push(isAvg ? `2-Limb Avg (AGI ${useAgi}${weapon.cat === 'Melee' ? ', STR ' + useStr : ''})` : `Cyberlimb (AGI ${useAgi}${weapon.cat === 'Melee' ? ', STR ' + useStr : ''})`);
+    }
+  }
+
   // Compute display DV (handles Melee (STR+X) evaluation, numeric modifiers & ammo damage type changes)
   let dvDisplay = weapon.dv || '—';
   let dvModified = false;
   if (weapon.cat === 'Melee' && weapon.dv) {
     const strM = String(weapon.dv).match(/^\(STR\+(\d+)\)([PS])$/i);
     if (strM) {
-      const val = getAttrTotal('STR') + parseInt(strM[1], 10) + dvBonus;
+      const val = effectiveStrForWeapon + parseInt(strM[1], 10) + dvBonus;
       dvDisplay = `${val}${strM[2].toUpperCase()}`;
-      if (dvBonus !== 0) dvModified = true;
+      if (dvBonus !== 0 || effectiveStrForWeapon !== getAttrTotal('STR')) dvModified = true;
     }
   }
   const meleeReach = weapon.cat === 'Melee' ? (parseInt(weapon.reach, 10) || 0) + (getMetatypeData().reach || 0) : 0;
@@ -8825,13 +10130,26 @@ function getWeaponComputedStats(weapon, applyWound = false, applySustain = false
     }
   }
 
-  // Check Smartlink dice bonus if Smartgun is attached (or built-in)
-  let diceBonus = 0;
+  // Check Smartlink wireless dice bonus if Smartgun is attached (or built-in)
+  let diceBonus = limbAgiDelta;
+  const attachedSmartMod = attachedMods.find(m => /smartgun/i.test(m.name || ''));
+  const smartgunWifiOn = attachedSmartMod ? isGearWirelessOn(attachedSmartMod) : isGearWirelessOn(weapon);
   if (hasSmartgun) {
-    const hasImplantedSmartlink = charState.gear.some(g => g.cat === 'Augmentations' && /smartlink/i.test(g.name + ' ' + (g.stats || '')));
-    const hasGearSmartlink = charState.gear.some(g => g.cat !== 'Augmentations' && /smartlink/i.test((g.name || '') + ' ' + (g.notes || '')));
-    if (hasImplantedSmartlink) { diceBonus += 2; specialTags.push('+2d Smartlink'); }
-    else if (hasGearSmartlink) { diceBonus += 1; specialTags.push('+1d Smartlink'); }
+    const impSmart = charState.gear.find(g => g.cat === 'Augmentations' && /smartlink/i.test(g.name + ' ' + (g.stats || '')));
+    const gearSmart = charState.gear.find(g => g.cat !== 'Augmentations' && /smartlink/i.test((g.name || '') + ' ' + (g.notes || '')));
+    if (!smartgunWifiOn) {
+      specialTags.push('Smartgun Wi-Fi OFF');
+    } else if (impSmart) {
+      if (isGearWirelessOn(impSmart)) { diceBonus += 2; specialTags.push('+2d Smartlink'); }
+      else { specialTags.push('Smartlink Wi-Fi OFF'); }
+    } else if (gearSmart) {
+      if (isGearWirelessOn(gearSmart)) { diceBonus += 1; specialTags.push('+1d Smartlink'); }
+      else { specialTags.push('Smartlink Wi-Fi OFF'); }
+    }
+    if (smartgunWifiOn && (impSmart || gearSmart) && (charState.situational && charState.situational.vertigoActive) && charState.qualities.some(q => q.name === 'Simsense Vertigo')) {
+      diceBonus -= 2;
+      specialTags.push('Simsense Vertigo -2');
+    }
   }
   if (weapon.cat === 'Melee') {
     const fociInfo = getActiveFociInfo();
@@ -8842,9 +10160,9 @@ function getWeaponComputedStats(weapon, applyWound = false, applySustain = false
   }
 
   let poolText = basePool.text;
-  if (diceBonus > 0 && basePool.pool > 0) {
+  if (diceBonus !== 0 && basePool.pool > 0) {
     const eff = getEffectiveSkillRating(sk);
-    const p = basePool.pool + diceBonus;
+    const p = Math.max(0, basePool.pool + diceBonus);
     poolText = (eff.spec && !basePool.noSpec) ? `${p} (${p + 2})` : `${p}`;
   }
 
@@ -8959,7 +10277,7 @@ function finalizeAddGear(item, isAug, grade, unitCost, qty, note) {
     : Math.max(0, Number(unitCost) || 0);
   const cleanName = isBatch10 ? String(item.name || '').replace(/\s*\(10x\)/i, '').trim() : item.name;
   const cleanSub = isBatch10 ? 'Ammo' : item.sub;
-  const totalCost = cleanUnit * cleanQty;
+  const totalCost = Math.round(cleanUnit * cleanQty);
   const ledgerId = (uiFilters.deductOnAdd && totalCost > 0) ? (Date.now() + Math.random()) : null;
   const ammoCls = isBatch10 ? (item.fixedAmmoClass || getDefaultCatalogAmmoClass()) : undefined;
   const classTag = (isBatch10 && ammoCls) ? ` [${ammoCls}]` : '';
@@ -9172,7 +10490,7 @@ function removeGear(id, refund = false) {
       charState.ledger.push({
         id: Date.now() + Math.random(),
         desc: `Refunded ${item.name}`,
-        amount: getGearValue(item),
+        amount: Math.round(getGearValue(item)),
         date: new Date().toLocaleDateString()
       });
     }
@@ -9314,7 +10632,21 @@ function stepWeaponAmmo(weaponId, delta) {
   const maxA = getWeaponMaxAmmo(w);
   if (maxA <= 0) return;
   const cur = getWeaponCurrentAmmo(w);
-  w.currentAmmo = Math.max(0, Math.min(maxA, cur + delta));
+  const loadedAmmo = getLoadedAmmoForWeapon(w);
+  if (delta > 0 && loadedAmmo) {
+    const room = maxA - cur;
+    if (room <= 0) return;
+    const res = getGearQty(loadedAmmo);
+    if (res <= 0) {
+      showToast(`No reserve ${loadedAmmo.name} left!`);
+      return;
+    }
+    const take = Math.min(delta, room, res);
+    w.currentAmmo = cur + take;
+    loadedAmmo.qty = res - take;
+  } else {
+    w.currentAmmo = Math.max(0, Math.min(maxA, cur + delta));
+  }
   renderAll();
 }
 
@@ -9366,7 +10698,7 @@ function quickBuyAmmo10(ammoId) {
   const g = charState.gear.find(x => String(x.id) === String(ammoId));
   if (!g) return;
   g.qty = getGearQty(g) + 10;
-  const cost10 = (Number(g.cost) || 0) * 10;
+  const cost10 = Math.round((Number(g.cost) || 0) * 10);
   const clsTag = g.ammoClass ? ` [${g.ammoClass}]` : '';
   if (uiFilters.deductOnAdd && cost10 > 0) {
     charState.ledger.push({
@@ -10093,6 +11425,71 @@ function renderNuyenTab() {
    TAB 8: FULL CHARACTER SHEET (PRINTABLE DOSSIER)
    ============================================================================ */
 
+function openApplyDamageModal() {
+  const hasPlatelets = charState.gear.some(g => g.cat === 'Augmentations' && /platelet factories/i.test(g.name || ''));
+  const note = document.getElementById('apply-dmg-platelet-note');
+  if (note) note.style.display = hasPlatelets ? 'block' : 'none';
+  const amtEl = document.getElementById('apply-dmg-amt');
+  if (amtEl) amtEl.value = 3;
+  document.getElementById('apply-damage-modal').classList.add('open');
+}
+
+function closeApplyDamageModal() {
+  document.getElementById('apply-damage-modal').classList.remove('open');
+}
+
+function confirmApplyDamage() {
+  const type = document.getElementById('apply-dmg-type').value;
+  let amt = Math.max(0, parseInt(document.getElementById('apply-dmg-amt').value, 10) || 0);
+  if (amt <= 0) { closeApplyDamageModal(); return; }
+  const d = calcDerivedStats();
+  if (!charState.condition) charState.condition = { phys: 0, stun: 0, overflow: 0, matrix: 0 };
+  const notes = [];
+
+  if (type === 'stun') {
+    const curS = charState.condition.stun || 0;
+    const roomS = Math.max(0, d.stunBoxes - curS);
+    const takeS = Math.min(amt, roomS);
+    charState.condition.stun = curS + takeS;
+    const excessS = amt - takeS;
+    if (takeS > 0) notes.push(`+${takeS}S`);
+    if (excessS > 0) {
+      const spillP = Math.floor(excessS / 2);
+      if (spillP > 0) {
+        const curP = charState.condition.phys || 0;
+        const roomP = Math.max(0, d.physBoxes - curP);
+        const takeP = Math.min(spillP, roomP);
+        charState.condition.phys = curP + takeP;
+        const excessP = spillP - takeP;
+        if (takeP > 0) notes.push(`+${takeP}P (Stun overflow)`);
+        if (excessP > 0) {
+          charState.condition.overflow = Math.min(d.overflow, (charState.condition.overflow || 0) + excessP);
+          notes.push(`+${excessP} Overflow`);
+        }
+      }
+    }
+  } else {
+    const hasPlatelets = charState.gear.some(g => g.cat === 'Augmentations' && /platelet factories/i.test(g.name || ''));
+    if (hasPlatelets && amt >= 2) {
+      amt -= 1;
+      notes.push('Platelet Factories -1P');
+    }
+    const curP = charState.condition.phys || 0;
+    const roomP = Math.max(0, d.physBoxes - curP);
+    const takeP = Math.min(amt, roomP);
+    charState.condition.phys = curP + takeP;
+    const excessP = amt - takeP;
+    if (takeP > 0) notes.push(`+${takeP}P`);
+    if (excessP > 0) {
+      charState.condition.overflow = Math.min(d.overflow, (charState.condition.overflow || 0) + excessP);
+      notes.push(`+${excessP} Overflow`);
+    }
+  }
+  closeApplyDamageModal();
+  showToast(`Damage applied: ${notes.join(', ') || '0'}`);
+  renderAll();
+}
+
 function toggleConditionBox(type, boxNum) {
   if (!charState.condition) charState.condition = { phys: 0, stun: 0, overflow: 0, matrix: 0 };
   if ((charState.condition[type] || 0) === boxNum) charState.condition[type] = boxNum - 1;
@@ -10451,10 +11848,23 @@ function renderFullSheetTab() {
             ${sustain.count > 0 ? `<span class="badge ${sustain.penalty<0?'rose':'violet'}">Sust: ${sustain.penalty}d</span>` : ''}
             ${d.astralActive ? `<span class="badge amber" title="Astral Perception active: -2 dice to physical-plane tests">Dual: -2 Phys</span>` : ''}
           </h4>
-          <label class="no-print" style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted);margin-bottom:6px;cursor:pointer;">
-            <input type="checkbox" ${useWound?'checked':''} onchange="charState.applyWoundModToSheet=this.checked; renderAll()">
-            Apply Wound Mod to pools &amp; Init
-          </label>
+          <div class="no-print" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-muted);cursor:pointer;">
+              <input type="checkbox" ${useWound?'checked':''} onchange="charState.applyWoundModToSheet=this.checked; renderAll()">
+              Apply Wound Mod to pools &amp; Init
+            </label>
+            <button type="button" class="danger sm" style="padding:2px 8px;min-height:24px;font-size:11px;" onclick="openApplyDamageModal()">+ Damage</button>
+          </div>
+          ${charState.qualities.some(q => q.name === 'Unsteady Hands') ? `
+          <label class="no-print" style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--amber);margin-bottom:4px;cursor:pointer;">
+            <input type="checkbox" ${charState.situational && charState.situational.unsteadyActive ? 'checked' : ''} onchange="if(!charState.situational)charState.situational={}; charState.situational.unsteadyActive=this.checked; renderAll()">
+            Unsteady Hands Stressed (-2 AGI skills)
+          </label>` : ''}
+          ${charState.qualities.some(q => q.name === 'Simsense Vertigo') ? `
+          <label class="no-print" style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--amber);margin-bottom:6px;cursor:pointer;">
+            <input type="checkbox" ${charState.situational && charState.situational.vertigoActive ? 'checked' : ''} onchange="if(!charState.situational)charState.situational={}; charState.situational.vertigoActive=this.checked; renderAll()">
+            Simsense Vertigo AR/VR Active (-2 Matrix/Smartlink)
+          </label>` : ''}
           <div style="display:flex; gap:18px; flex-wrap:wrap;">
             <div>
               <div style="font-size:11px;color:var(--text-muted)">Physical (${charState.condition.phys}/${d.physBoxes})</div>
@@ -10491,7 +11901,7 @@ function renderFullSheetTab() {
               ownedSkills.map(s => `<tr>
                 <td><strong class="tap-item" title="Tap for skill breakdown &amp; edit" onclick="openDetailPopup('skill', '${s.name.replace(/'/g,"\\'")}')">${s.name}</strong></td>
                 <td class="center mono">${s.rating}</td>
-                <td class="center mono" style="color:var(--emerald);font-weight:700">${s.poolText}</td>
+                <td class="center mono" style="color:var(--emerald);font-weight:700"><span class="roll-pill" title="Tap to roll ${esc(s.name)}" onclick="openSkillRollModal('${s.name.replace(/'/g,"\'")}')">🎲 ${s.poolText}</span></td>
                 <td style="font-size:11px;color:var(--text-muted)">${s.spec ? 'Spec: '+esc(s.spec) : s.source}${s.name === 'Counterspelling' ? ` • Spell Def: +${s.rating}d (${d.effMAG} targets) / Dispel: ${s.poolText}` : ''}</td>
               </tr>`).join('')}
           </tbody>
@@ -10521,7 +11931,7 @@ function renderFullSheetTab() {
           <tbody>
             ${charState.knowledgeSkills.map((ks, kIdx) => `<tr class="drag-item" data-drag-list="knowledgeSkills" data-drag-key="${kIdx}">
               <td><strong class="tap-item" title="Tap to edit knowledge skill" onclick="openDetailPopup('knowledge', ${kIdx})">${esc(ks.name)}</strong> <span style="font-size:11px;color:var(--text-dim)">(${ks.cat})</span></td>
-              <td class="mono right">${ks.native ? 'Native' : `R${ks.rating} (${ks.rating+getAttrTotal(ks.attr)}${ks.spec?`/${ks.rating+getAttrTotal(ks.attr)+2}`:''}d)${ks.spec?` [${esc(ks.spec)}]`:''}`}</td>
+              <td class="mono right">${ks.native ? 'Native' : `<span class="roll-pill" title="Tap to roll ${esc(ks.name)}" onclick="openKnowledgeRollModal(${kIdx})">🎲 R${ks.rating} (${ks.rating+getAttrTotal(ks.attr)}${ks.spec?`/${ks.rating+getAttrTotal(ks.attr)+2}`:''}d)</span>${ks.spec?` [${esc(ks.spec)}]`:''}`}</td>
             </tr>`).join('')}
           </tbody>
         </table>
@@ -10565,7 +11975,7 @@ function renderFullSheetTab() {
               <div class="weapon-card drag-item" data-drag-list="gear" data-drag-group="Weapons" data-drag-key="${w.id}">
                 <div class="wc-hdr">
                   <div class="wc-title"><span class="tap-item" title="Tap for weapon details" onclick="openDetailPopup('gear', '${w.id}')">${esc(w.name)}</span><span class="wc-skill">(${esc(ws.skill)})</span></div>
-                  <div class="wc-pool" title="Attack Dice Pool">${esc(ws.poolText)}${/^\d+$/.test(ws.poolText) ? 'd' : ''}</div>
+                  <div class="wc-pool roll-pill" title="Tap to roll ${esc(w.name)}" onclick="openWeaponRollModal('${w.id}')">🎲 ${esc(ws.poolText)}${/^\d+$/.test(ws.poolText) ? 'd' : ''}</div>
                 </div>
                 <div class="wc-stats">
                   <div class="wc-stat"><span class="wc-stat-lbl">Acc</span><span class="wc-stat-val ${ws.accModified?'mod':''}">${esc(ws.accDisplay)}</span></div>
@@ -10612,7 +12022,7 @@ function renderFullSheetTab() {
         <div class="card-header">
           <div>
             <span class="card-title">Spellbook (${charState.spells.length})</span>
-            <span class="badge violet" style="margin-left:6px;">Cast: ${getSkillDicePool('Spellcasting', useWound, true).pool}d | Drain: ${drainPool}d${getEffectiveSkillRating('Counterspelling').rating > 0 ? ` | Def: +${getEffectiveSkillRating('Counterspelling').rating}d` : ''}</span>
+            <span class="badge violet" style="margin-left:6px;">Cast: ${getSkillDicePool('Spellcasting', useWound, true).pool}d | Drain: ${drainPool}d${getEffectiveSkillRating('Counterspelling').rating > 0 ? ` | Def: +${getEffectiveSkillRating('Counterspelling').rating}d` : ''}${getInitiationGrade() > 0 ? ` | Init G${getInitiationGrade()}` : ''}</span>
           </div>
           <button class="sm no-print" onclick="openEditDrawer('magic')">+ Add Magic</button>
         </div>
@@ -10658,7 +12068,7 @@ function renderFullSheetTab() {
                     : (s.dur === 'I' ? 'Instant' : (s.dur === 'P' ? 'Perm' : esc(s.dur || '—')));
                   return `<tr class="drag-item" data-drag-list="spells" data-drag-key="${sIdx}">
                     <td><strong class="tap-item" title="Tap for spell details &amp; edit" onclick="openDetailPopup('spell', ${sIdx})">${esc(s.name)}${s.target ? ` [${esc(s.target)}]` : ''}</strong>${statusBadge}</td>
-                    <td class="mono center" style="font-weight:700;color:${hasBonus?'var(--emerald)':'var(--text)'};" title="${esc(poolTitle)}">${spPool.pool > 0 ? spPool.pool + 'd' : '—'}</td>
+                    <td class="mono center" style="font-weight:700;color:${hasBonus?'var(--emerald)':'var(--text)'};" title="${esc(poolTitle)}">${spPool.pool > 0 ? `<span class="roll-pill" onclick="openSpellRollModal(${sIdx})">🎲 ${spPool.pool}d</span>` : '—'}</td>
                     <td class="mono center">${esc(s.type || '—')}</td>
                     <td class="mono center" style="white-space:nowrap;">${esc(s.range || '—')}</td>
                     <td class="mono center" style="white-space:nowrap;">${esc(s.drain || '—')}</td>
@@ -10729,7 +12139,7 @@ function renderFullSheetTab() {
           <thead><tr><th>Complex Form</th><th>Tgt/Dur</th><th>FV</th><th>Effect</th></tr></thead>
           <tbody>
             ${charState.complexForms.length === 0 ? '<tr><td colspan="4" class="center" style="color:var(--text-dim)">No complex forms selected.</td></tr>' :
-              charState.complexForms.map((f, fIdx) => `<tr class="drag-item" data-drag-list="complexForms" data-drag-key="${fIdx}"><td><strong class="tap-item" title="Tap for complex form details &amp; edit" onclick="openDetailPopup('complexForm', ${fIdx})">${esc(f.name)}${f.choice ? ` [${esc(f.choice)}]` : ''}</strong></td><td class="mono">${f.target}/${f.dur}</td><td class="mono">${f.fv}</td><td style="font-size:11px">${esc(f.desc)}</td></tr>`).join('')}
+              charState.complexForms.map((f, fIdx) => `<tr class="drag-item" data-drag-list="complexForms" data-drag-key="${fIdx}"><td><strong class="tap-item" title="Tap for complex form details &amp; edit" onclick="openDetailPopup('complexForm', ${fIdx})">${esc(f.name)}${f.choice ? ` [${esc(f.choice)}]` : ''}</strong></td><td class="mono">${f.target}/${f.dur}</td><td class="mono">${f.fv} <button type="button" class="sm no-print" style="padding:1px 5px;min-height:20px;font-size:10px;margin-left:3px;" title="Roll Threading" onclick="openComplexFormRollModal(${fIdx})">🎲</button></td><td style="font-size:11px">${esc(f.desc)}</td></tr>`).join('')}
           </tbody>
         </table>
       </div>` : ''}
@@ -11073,14 +12483,49 @@ async function triggerImportJson() {
   document.getElementById('import-file').click();
 }
 
+function validateImportedCharacter(parsed) {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('JSON root must be an object.');
+  }
+  if (!parsed.priorities || typeof parsed.priorities !== 'object') {
+    throw new Error('Missing or invalid priorities object.');
+  }
+  const reqCols = ['metatype', 'attributes', 'magic', 'skills', 'resources'];
+  const seen = new Set();
+  for (const col of reqCols) {
+    const lvl = parsed.priorities[col];
+    if (!PRIORITY_LEVELS.includes(lvl)) {
+      throw new Error(`Invalid priority for "${col}" (expected A–E).`);
+    }
+    if (seen.has(lvl)) {
+      throw new Error(`Duplicate priority "${lvl}" in imported file.`);
+    }
+    seen.add(lvl);
+  }
+  if (!parsed.attributes || typeof parsed.attributes !== 'object' || Array.isArray(parsed.attributes)) {
+    throw new Error('Missing or invalid attributes object.');
+  }
+  // Ensure expected array & object fields cannot crash rendering
+  const arrFields = ['gear', 'spells', 'adeptPowers', 'complexForms', 'qualities', 'contacts', 'ledger', 'knowledgeSkills', 'boughtOffQualities', 'sustainedSpells', 'activeAdeptPowers', 'priorityFreeSkills', 'rollHistory'];
+  arrFields.forEach(k => {
+    if (parsed[k] !== undefined && !Array.isArray(parsed[k])) parsed[k] = [];
+  });
+  const objFields = ['profile', 'skills', 'skillGroups', 'attrAug', 'condition'];
+  objFields.forEach(k => {
+    if (parsed[k] !== undefined && (!parsed[k] || typeof parsed[k] !== 'object' || Array.isArray(parsed[k]))) {
+      delete parsed[k];
+    }
+  });
+  return parsed;
+}
+
 function importCharacter(event) {
   const file = event.target.files[0];
   if (!file) return;
   const reader = new FileReader();
   reader.onload = (e) => {
     try {
-      const parsed = JSON.parse(e.target.result);
-      if (!parsed.priorities || !parsed.attributes) throw new Error('Invalid SR5 sheet file');
+      const parsed = validateImportedCharacter(JSON.parse(e.target.result));
       closeJsonModal();
       addImportedCharToRoster(parsed, file.name);
       if (rosterState.activeId) jsonCustomNames[rosterState.activeId] = file.name;
@@ -11197,8 +12642,7 @@ function copyJsonText() {
 function loadJsonText() {
   const ta = document.getElementById('json-textarea');
   try {
-    const parsed = JSON.parse(ta.value);
-    if (!parsed.priorities || !parsed.attributes) throw new Error('Invalid SR5 sheet JSON');
+    const parsed = validateImportedCharacter(JSON.parse(ta.value));
     closeJsonModal();
     addImportedCharToRoster(parsed, 'Pasted JSON');
   } catch (err) {
@@ -11222,6 +12666,8 @@ document.getElementById('nav-tabs').addEventListener('click', (e) => {
    ============================================================================ */
 const OVERLAY_CLOSE_ORDER = [
   ['app-dialog-modal', closeAppDialog],
+  ['apply-damage-modal', closeApplyDamageModal],
+  ['dice-roll-modal', closeDiceRollModal],
   ['info-detail-modal', closeDetailPopup],
   ['sustain-spell-modal', closeSustainModal],
   ['adept-power-modal', closeAdeptPowerModal],
