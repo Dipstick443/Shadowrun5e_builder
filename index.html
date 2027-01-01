@@ -1894,7 +1894,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v53</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v54</div>
       </div>
     </div>
   </div>
@@ -1914,8 +1914,8 @@
     </div>
 
     <nav class="nav-tabs" id="nav-tabs">
-      <button class="tab-btn active" data-tab="sheet">1. Sheet</button>
-      <button class="tab-btn" data-tab="priority">2. Setup &amp; Priority</button>
+      <button class="tab-btn" data-tab="priority">1. Setup</button>
+      <button class="tab-btn active" data-tab="sheet">2. Sheet</button>
       <button class="tab-btn" data-tab="actions" id="tab-btn-actions">3. Actions</button>
       <button class="tab-btn" data-tab="rolls" id="tab-btn-rolls">4. Roll History</button>
     </nav>
@@ -1923,11 +1923,11 @@
 </div>
 
 <main class="container">
-  <!-- TAB 1: UNIFIED LIVE CHARACTER SHEET -->
-  <section id="tab-sheet" class="tab-panel active"></section>
-
-  <!-- TAB 2: SETUP & PRIORITY TABLE -->
+  <!-- TAB 1: SETUP & PRIORITY TABLE -->
   <section id="tab-priority" class="tab-panel"></section>
+
+  <!-- TAB 2: UNIFIED LIVE CHARACTER SHEET -->
+  <section id="tab-sheet" class="tab-panel active"></section>
 
   <!-- TAB 3: COMBAT ACTIONS & INITIATIVE -->
   <section id="tab-actions" class="tab-panel"></section>
@@ -2293,6 +2293,10 @@
         <span id="roll-modal-limit-lbl" style="font-size:12px;">Limit (blank = none)</span>
         <input type="number" id="roll-modal-limit" min="0" placeholder="None" style="width:74px;text-align:center;min-height:30px;padding:3px;" oninput="setRollModalLimit(this.value)">
       </div>
+      <div id="roll-modal-ammo-row" style="display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <span id="roll-modal-ammo-lbl" style="font-size:12px;">Ammo / Rounds</span>
+        <select id="roll-modal-ammo-select" style="min-height:30px;padding:3px 6px;font-size:12px;" onchange="setRollModalAmmoCost(this.value)"></select>
+      </div>
       <label id="roll-modal-edge-row" style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;cursor:pointer;">
         <span id="roll-modal-edge-lbl">Push the Limit (Edge)</span>
         <input type="checkbox" id="roll-modal-edge" onchange="setRollModalEdge(this.checked)">
@@ -2382,7 +2386,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v53';
+const APP_VERSION = 'v54';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxNegQuality: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -3195,7 +3199,8 @@ function createBlankCharacter() {
     sustainedSpells: [],
     activeAdeptPowers: [],
     rollHistory: [],
-    actionTracker: { freeUsed: false, simpleUsed: 0, complexUsed: false, attackUsed: false, fullDefenseActive: false, fullMatrixDefActive: false }
+    actionTracker: { freeUsed: false, simpleUsed: 0, complexUsed: false, attackUsed: false, fullDefenseActive: false, fullMatrixDefActive: false },
+    settings: { autoApplyOutcomes: true, autoTrackAmmo: false }
   };
 }
 
@@ -3956,6 +3961,12 @@ function migrateCharacterState(c) {
   if (!Array.isArray(merged.rollHistory)) merged.rollHistory = [];
   if (!merged.actionTracker || typeof merged.actionTracker !== 'object') {
     merged.actionTracker = { freeUsed: false, simpleUsed: 0, complexUsed: false, attackUsed: false, fullDefenseActive: false, fullMatrixDefActive: false };
+  }
+  if (!merged.settings || typeof merged.settings !== 'object') {
+    merged.settings = { autoApplyOutcomes: true, autoTrackAmmo: false };
+  } else {
+    if (merged.settings.autoApplyOutcomes === undefined) merged.settings.autoApplyOutcomes = true;
+    if (merged.settings.autoTrackAmmo === undefined) merged.settings.autoTrackAmmo = false;
   }
   if (merged.chargenLock === undefined) merged.chargenLock = null;
   if (merged.currentEdge !== null && merged.currentEdge !== undefined) {
@@ -5662,7 +5673,7 @@ function getValidationIssues() {
   const isChargen = charState.mode !== 'career';
 
   if (k.available < 0) {
-    issues.push({ level: 'err', text: `Overspent Karma by ${Math.abs(k.available)} (Available: ${k.available}).`, tab: 'priority', tabLabel: 'Setup & Priority' });
+    issues.push({ level: 'err', text: `Overspent Karma by ${Math.abs(k.available)} (Available: ${k.available}).`, tab: 'priority', tabLabel: 'Setup' });
   }
   if (n.balance < 0) {
     issues.push({ level: 'err', text: `Negative Nuyen balance (${fmtNuyenBal(n.balance)}¥).`, tab: 'nuyen', tabLabel: 'Nuyen' });
@@ -5692,7 +5703,7 @@ function getValidationIssues() {
       issues.push({ level: 'warn', text: `${mC.freeForms - charState.complexForms.length} unselected Free Complex Form(s).`, tab: 'magic', tabLabel: 'Magic' });
     }
     if (k.available > 7) {
-      issues.push({ level: 'warn', text: `${k.available} unspent Karma exceeds the 7 Karma CharGen carryover cap (SR5 p. 98).`, tab: 'priority', tabLabel: 'Setup & Priority' });
+      issues.push({ level: 'warn', text: `${k.available} unspent Karma exceeds the 7 Karma CharGen carryover cap (SR5 p. 98).`, tab: 'priority', tabLabel: 'Setup' });
     }
     if (aC.atMaxAttrs.length > 1) {
       issues.push({ level: 'warn', text: `Only 1 Physical/Mental attribute may be at natural max at CharGen (${aC.atMaxAttrs.join(', ')}).`, tab: 'attributes', tabLabel: 'Attributes' });
@@ -6317,6 +6328,8 @@ function openDiceRollModal(cfg) {
     glitchReduce: Number(cfg.glitchReduce) || 0,
     glitchReason: cfg.glitchReason || '',
     followUp: cfg.followUp || null,
+    outcome: cfg.outcome || null,
+    ammoInfo: cfg.ammoInfo ? Object.assign({}, cfg.ammoInfo) : null,
     lastRollId: null
   };
   document.getElementById('roll-modal-title').textContent = `Roll: ${rollModalState.label}`;
@@ -6337,8 +6350,42 @@ function openDiceRollModal(cfg) {
     specRow.style.display = 'none';
   }
 
+  const ammoRow = document.getElementById('roll-modal-ammo-row');
+  const ammoLbl = document.getElementById('roll-modal-ammo-lbl');
+  const ammoSel = document.getElementById('roll-modal-ammo-select');
+  if (rollModalState.ammoInfo && ammoRow && ammoSel) {
+    const ai = rollModalState.ammoInfo;
+    const g = charState.gear.find(x => String(x.id) === String(ai.gearId));
+    ammoRow.style.display = 'flex';
+    const autoOn = !!(charState.settings && charState.settings.autoTrackAmmo);
+    if (ai.kind === 'firearm' && g) {
+      const curA = getWeaponCurrentAmmo(g);
+      const maxA = getWeaponMaxAmmo(g);
+      ammoLbl.innerHTML = `Rounds Fired <span class="mono" style="color:${curA <= 0 ? 'var(--rose)' : 'var(--amber)'};">(${curA}/${maxA})</span>${autoOn ? ' <span class="badge emerald">Auto</span>' : ''}`;
+      const shotOpts = [
+        [1, '1 rd (SS / SA)'],
+        [3, '3 rds (SA Burst / BF)'],
+        [6, '6 rds (Long Burst / FA)'],
+        [10, '10 rds (Full-Auto)'],
+        [20, '20 rds (Suppressive)']
+      ];
+      ammoSel.innerHTML = shotOpts.map(([v, t]) => `<option value="${v}" ${Number(ai.cost || 1) === v ? 'selected' : ''}>${t}</option>`).join('');
+    } else if (g) {
+      const q = getGearQty(g);
+      ammoLbl.innerHTML = `Quantity Used <span class="mono" style="color:${q <= 0 ? 'var(--rose)' : 'var(--amber)'};">(${q} left)</span>${autoOn ? ' <span class="badge emerald">Auto</span>' : ''}`;
+      ammoSel.innerHTML = `<option value="1" selected>1 unit</option>`;
+    }
+  } else if (ammoRow) {
+    ammoRow.style.display = 'none';
+  }
+
   renderRollModalPreview();
   document.getElementById('dice-roll-modal').classList.add('open');
+}
+
+function setRollModalAmmoCost(val) {
+  if (!rollModalState || !rollModalState.ammoInfo) return;
+  rollModalState.ammoInfo.cost = Math.max(1, parseInt(val, 10) || 1);
 }
 
 function closeDiceRollModal() {
@@ -6413,6 +6460,171 @@ function setRollModalEdge(checked) {
   renderRollModalPreview();
 }
 
+function buildDynamicFollowUp(entry) {
+  const oc = entry && entry.outcome ? entry.outcome : null;
+  if (!oc) return entry ? entry.followUp : null;
+  if (oc.type === 'spellCast') {
+    const force = Math.max(1, Number(oc.force) || Number(entry.limit) || 1);
+    const baseDV = calcSpellDrainForForce(oc.drainFormula, force);
+    const incomingDV = Math.max(2, baseDV + (oc.isReckless ? 3 : 0));
+    const effMAG = Math.max(1, getEffectiveMagicOrRes('MAG') || 1);
+    const dmgType = (entry.hits > effMAG) ? 'phys' : 'stun';
+    const dChar = dmgType === 'phys' ? 'P' : 'S';
+    return {
+      label: `Drain Resist (${oc.spellName}${oc.isReckless ? ', Reckless' : ''})`,
+      subtitle: `WIL + ${oc.drainAttr} vs. ${incomingDV}${dChar} Drain (F${force}${oc.isReckless ? ', +3 Reckless' : ''})`,
+      pool: oc.drainPool,
+      btnLabel: `Roll Drain (${oc.drainPool}d vs ${incomingDV}${dChar})`,
+      outcome: { type: 'drain', incomingDV, dmgType, sourceLabel: `${oc.spellName} Drain` }
+    };
+  }
+  if (oc.type === 'complexForm') {
+    const level = Math.max(1, Number(oc.level) || Number(entry.limit) || 1);
+    const incomingDV = calcFadingForLevel(oc.fvFormula, level);
+    const effRES = Math.max(1, getEffectiveMagicOrRes('RES') || 1);
+    const dmgType = (entry.hits > effRES) ? 'phys' : 'stun';
+    const dChar = dmgType === 'phys' ? 'P' : 'S';
+    return {
+      label: `Fading Resist (${oc.formName})`,
+      subtitle: `WIL + RES vs. ${incomingDV}${dChar} Fading (L${level})`,
+      pool: oc.fadePool,
+      btnLabel: `Roll Fading (${oc.fadePool}d vs ${incomingDV}${dChar})`,
+      outcome: { type: 'drain', incomingDV, dmgType, sourceLabel: `${oc.formName} Fading` }
+    };
+  }
+  return entry.followUp || null;
+}
+
+function applyRollOutcome(rollId, isResync = false) {
+  const entry = (charState.rollHistory || []).find(r => r.id === rollId);
+  if (!entry || !entry.outcome) return;
+  if (entry.outcomeApplied && !isResync) return;
+  const oc = entry.outcome;
+
+  if (oc.type === 'adeptBoost') {
+    if (!Array.isArray(charState.activeAdeptPowers)) charState.activeAdeptPowers = [];
+    const hits = Math.max(0, Number(entry.hits) || 0);
+    const idx = charState.activeAdeptPowers.findIndex(x => x.key === oc.key);
+    if (hits > 0) {
+      const rec = { key: oc.key, name: oc.name, target: oc.target || 'AGI', hits };
+      if (idx >= 0) charState.activeAdeptPowers[idx] = rec;
+      else charState.activeAdeptPowers.push(rec);
+      const noBoostAug = getAttrAugBreakdown(oc.target || 'AGI', false).cappedTotal;
+      const effAdd = Math.min(Math.max(0, 4 - noBoostAug), hits);
+      entry.outcomeApplied = true;
+      entry.outcomeSummary = `Active: +${effAdd} ${oc.target || 'AGI'} (${hits * 2}t)`;
+      if (!isResync) showToast(`Activated ${oc.name} [${oc.target || 'AGI'}]: +${effAdd} for ${hits * 2} turns`);
+    } else {
+      if (idx >= 0 && isResync) charState.activeAdeptPowers.splice(idx, 1);
+      entry.outcomeApplied = true;
+      entry.outcomeSummary = `0 hits (Boost failed)`;
+      if (!isResync) showToast(`${oc.name} [${oc.target || 'AGI'}]: 0 hits — not activated.`);
+    }
+  } else if (oc.type === 'drain') {
+    const incoming = Math.max(0, Number(oc.incomingDV) || 0);
+    const dmgType = oc.dmgType === 'phys' ? 'phys' : 'stun';
+    const dChar = dmgType === 'phys' ? 'P' : 'S';
+    if (!charState.condition) charState.condition = { phys: 0, stun: 0, overflow: 0, matrix: 0 };
+    if (isResync && entry.appliedDmgPrev) {
+      charState.condition.phys = entry.appliedDmgPrev.phys;
+      charState.condition.stun = entry.appliedDmgPrev.stun;
+      charState.condition.overflow = entry.appliedDmgPrev.overflow;
+    } else if (!entry.appliedDmgPrev) {
+      entry.appliedDmgPrev = {
+        phys: charState.condition.phys || 0,
+        stun: charState.condition.stun || 0,
+        overflow: charState.condition.overflow || 0
+      };
+    }
+    const unresisted = Math.max(0, incoming - (Number(entry.hits) || 0));
+    entry.outcomeApplied = true;
+    if (unresisted > 0) {
+      // Drain / Fading bypasses Platelet Factories (SR5 p. 282 / p. 459)
+      const res = applyDamageToCondition(dmgType, unresisted, true);
+      entry.outcomeSummary = `${res.notes.join(', ') || ('+' + unresisted + dChar)} applied`;
+      if (!isResync) showToast(`${oc.sourceLabel || 'Drain'}: ${entry.outcomeSummary}`);
+    } else {
+      entry.outcomeSummary = `0${dChar} (Fully Resisted)`;
+      if (!isResync) showToast(`${oc.sourceLabel || 'Drain'}: Fully resisted!`);
+    }
+  } else if (oc.type === 'spellCast' && oc.isSustained) {
+    if (!Array.isArray(charState.sustainedSpells)) charState.sustainedSpells = [];
+    const hits = Math.max(0, Number(entry.hits) || 0);
+    const force = Math.max(1, Number(oc.force) || Number(entry.limit) || 1);
+    const idx = charState.sustainedSpells.findIndex(item => (typeof item === 'string' ? item : item && item.name) === oc.spellName);
+    if (hits > 0) {
+      const rec = {
+        name: oc.spellName,
+        force,
+        hits,
+        applyToSelf: !/^Decrease /i.test(oc.spellName),
+        target: oc.target || ''
+      };
+      if (idx >= 0) charState.sustainedSpells[idx] = rec;
+      else charState.sustainedSpells.push(rec);
+      const effDesc = describeSustainedSpellEffect(rec.name, force, hits, rec.applyToSelf, rec.target);
+      entry.outcomeApplied = true;
+      entry.outcomeSummary = `Sustaining F${force} (${hits}h${effDesc ? ', ' + effDesc : ''})`;
+      if (!isResync) showToast(`Sustaining ${oc.spellName} F${force} (${hits} hits)`);
+    } else {
+      entry.outcomeApplied = true;
+      entry.outcomeSummary = `0 hits (Spell failed)`;
+      if (!isResync) showToast(`${oc.spellName}: 0 hits — not sustained.`);
+    }
+  }
+
+  if (!isResync) {
+    renderAll();
+    if (rollModalState && rollModalState.lastRollId === rollId) renderRollModalPreview();
+  }
+}
+
+function applyRollAmmo(rollId, silent = false) {
+  const entry = (charState.rollHistory || []).find(r => r.id === rollId);
+  if (!entry || !entry.ammoInfo || entry.ammoApplied) return;
+  const ai = entry.ammoInfo;
+  const g = charState.gear.find(x => String(x.id) === String(ai.gearId));
+  if (!g) return;
+  const cost = Math.max(1, parseInt(ai.cost, 10) || 1);
+
+  if (ai.kind === 'firearm') {
+    const maxA = getWeaponMaxAmmo(g);
+    if (maxA <= 0) return;
+    const cur = getWeaponCurrentAmmo(g);
+    const next = Math.max(0, cur - cost);
+    g.currentAmmo = next;
+    entry.ammoApplied = true;
+    entry.ammoSummary = `-${cost} rd${cost === 1 ? '' : 's'} (${next}/${maxA})`;
+    if (!silent) showToast(next === 0 ? `${g.name}: Magazine empty (0/${maxA})` : `${g.name}: ${entry.ammoSummary}`);
+  } else {
+    const cur = getGearQty(g);
+    const next = Math.max(0, cur - cost);
+    g.qty = next;
+    entry.ammoApplied = true;
+    entry.ammoSummary = `-${cost} (${next} left)`;
+    if (!silent) showToast(`${g.name}: ${entry.ammoSummary}`);
+  }
+
+  if (!silent) {
+    renderAll();
+    if (rollModalState && rollModalState.lastRollId === rollId) renderRollModalPreview();
+  }
+}
+
+function openFollowUpRoll(rollId) {
+  const entry = (charState.rollHistory || []).find(r => r.id === rollId);
+  if (!entry || !entry.followUp) return;
+  const fu = entry.followUp;
+  openDiceRollModal({
+    label: fu.label,
+    subtitle: fu.subtitle || '',
+    basePool: fu.pool,
+    limit: null,
+    limitLabel: 'None',
+    outcome: fu.outcome ? Object.assign({}, fu.outcome) : null
+  });
+}
+
 function executeRollModal() {
   if (!rollModalState) return;
   const st = rollModalState;
@@ -6431,6 +6643,13 @@ function executeRollModal() {
   }
   const dice = rollD6Array(pool, useEdge);
   const ev = evaluateSR5Dice(dice, st.limit, useEdge, st.glitchReduce || 0);
+
+  const outcomeClone = st.outcome ? Object.assign({}, st.outcome) : null;
+  if (outcomeClone && outcomeClone.type === 'spellCast') {
+    outcomeClone.force = (st.limit !== '' && Number(st.limit) > 0) ? Number(st.limit) : (outcomeClone.force || 1);
+  } else if (outcomeClone && outcomeClone.type === 'complexForm') {
+    outcomeClone.level = (st.limit !== '' && Number(st.limit) > 0) ? Number(st.limit) : (outcomeClone.level || 1);
+  }
 
   const labelSuffix = (st.specLabel && st.useSpec) ? ` (${st.specLabel})` : '';
   const entry = pushRollHistory({
@@ -6455,8 +6674,30 @@ function executeRollModal() {
     secondChanceUsed: false,
     closeCallUsed: false,
     meta: st.meta || '',
-    followUp: st.followUp || null
+    outcome: outcomeClone,
+    outcomeApplied: false,
+    outcomeSummary: '',
+    ammoInfo: st.ammoInfo ? Object.assign({}, st.ammoInfo) : null,
+    ammoApplied: false,
+    ammoSummary: '',
+    followUp: st.followUp ? Object.assign({}, st.followUp) : null
   });
+
+  // Compute dynamic Drain / Fading follow-up based on actual Force/Level and post-limit hits
+  if (entry.outcome && (entry.outcome.type === 'spellCast' || entry.outcome.type === 'complexForm')) {
+    entry.followUp = buildDynamicFollowUp(entry);
+  }
+
+  const autoOutcomes = !charState.settings || charState.settings.autoApplyOutcomes !== false;
+  if (autoOutcomes && entry.outcome) {
+    if (entry.outcome.type === 'adeptBoost' || entry.outcome.type === 'drain' || (entry.outcome.type === 'spellCast' && entry.outcome.isSustained)) {
+      applyRollOutcome(entry.id, true);
+    }
+  }
+  const autoAmmo = !!(charState.settings && charState.settings.autoTrackAmmo);
+  if (autoAmmo && entry.ammoInfo) {
+    applyRollAmmo(entry.id, true);
+  }
 
   st.lastRollId = entry.id;
   if (useEdge) {
@@ -6498,6 +6739,12 @@ function applySecondChance(rollId) {
   entry.glitch = initGlitch;
   entry.critGlitch = initCrit;
   entry.secondChanceUsed = true;
+
+  if (entry.outcome && (entry.outcome.type === 'spellCast' || entry.outcome.type === 'complexForm')) {
+    entry.followUp = buildDynamicFollowUp(entry);
+  }
+  if (entry.outcomeApplied) applyRollOutcome(rollId, true);
+
   showToast(`Second Chance (-1 Edge): ${entry.hits} hit${entry.hits === 1 ? '' : 's'}${initCrit || initGlitch ? ' (initial glitch stands)' : ''}`);
   renderAll();
   if (rollModalState && rollModalState.lastRollId === rollId) renderRollModalPreview();
@@ -6522,6 +6769,12 @@ function applyPostEdgePushLimit(rollId) {
   entry.hits = totalRawHits;
   entry.wasCapped = false;
   entry.postEdgeUsed = true;
+
+  if (entry.outcome && (entry.outcome.type === 'spellCast' || entry.outcome.type === 'complexForm')) {
+    entry.followUp = buildDynamicFollowUp(entry);
+  }
+  if (entry.outcomeApplied) applyRollOutcome(rollId, true);
+
   showToast(`Post-Edge Push the Limit (+${maxEdge}d, Rule of 6, No Limit): ${entry.hits} hit${entry.hits === 1 ? '' : 's'}`);
   renderAll();
   if (rollModalState && rollModalState.lastRollId === rollId) renderRollModalPreview();
@@ -6594,7 +6847,9 @@ function renderRollResultCard(entry, inModal = false) {
     entry.postEdgeUsed ? '<span class="badge cyan">Post-Edge</span>' : '',
     entry.secondChanceUsed ? '<span class="badge cyan">2nd Chance</span>' : '',
     entry.closeCallUsed ? '<span class="badge cyan">Close Call</span>' : '',
-    entry.glitchReason ? `<span class="badge amber">${esc(entry.glitchReason)}</span>` : ''
+    entry.glitchReason ? `<span class="badge amber">${esc(entry.glitchReason)}</span>` : '',
+    entry.outcomeApplied && entry.outcomeSummary ? `<span class="badge violet">✓ ${esc(entry.outcomeSummary)}</span>` : '',
+    entry.ammoApplied && entry.ammoSummary ? `<span class="badge muted">✓ ${esc(entry.ammoSummary)}</span>` : ''
   ].filter(Boolean).join(' ');
 
   const edgeSpent = hasRollSpentEdge(entry);
@@ -6604,15 +6859,39 @@ function renderRollResultCard(entry, inModal = false) {
   const canCC = !edgeSpent && (entry.glitch || entry.critGlitch) && curEdge > 0;
   const fu = entry.followUp;
   const fuBtn = (fu && fu.pool > 0)
-    ? `<button type="button" class="amber sm" onclick="openDiceRollModal({label:'${esc(fu.label).replace(/'/g,"\'")}', subtitle:'${esc(fu.subtitle || '').replace(/'/g,"\'")}', basePool:${fu.pool}, limit:null, limitLabel:'None'})">🎲 ${esc(fu.btnLabel || 'Roll Follow-Up')}</button>`
+    ? `<button type="button" class="amber sm" onclick="openFollowUpRoll('${entry.id}')">🎲 ${esc(fu.btnLabel || 'Roll Follow-Up')}</button>`
     : '';
 
-  const actionsHtml = (canPostPush || can2nd || canCC || fuBtn)
+  let applyOutcomeBtn = '';
+  if (entry.outcome && !entry.outcomeApplied) {
+    const oc = entry.outcome;
+    if (oc.type === 'adeptBoost') {
+      applyOutcomeBtn = `<button type="button" class="success sm" onclick="applyRollOutcome('${entry.id}')">✓ Activate ${esc(oc.target || 'AGI')} Boost (${entry.hits}h)</button>`;
+    } else if (oc.type === 'drain') {
+      const unr = Math.max(0, (Number(oc.incomingDV) || 0) - (Number(entry.hits) || 0));
+      const dChar = oc.dmgType === 'phys' ? 'P' : 'S';
+      applyOutcomeBtn = `<button type="button" class="${unr > 0 ? 'danger' : 'success'} sm" onclick="applyRollOutcome('${entry.id}')">✓ Apply ${unr}${dChar} Drain</button>`;
+    } else if (oc.type === 'spellCast' && oc.isSustained) {
+      applyOutcomeBtn = `<button type="button" class="success sm" onclick="applyRollOutcome('${entry.id}')">✓ Sustain F${oc.force || entry.limit || 1} (${entry.hits}h)</button>`;
+    }
+  }
+
+  let applyAmmoBtn = '';
+  if (entry.ammoInfo && !entry.ammoApplied) {
+    const ai = entry.ammoInfo;
+    const cost = Math.max(1, parseInt(ai.cost, 10) || 1);
+    const lbl = ai.kind === 'firearm' ? `-${cost} rd${cost === 1 ? '' : 's'}` : `-${cost} qty`;
+    applyAmmoBtn = `<button type="button" class="sm" onclick="applyRollAmmo('${entry.id}')">🔫 Deduct ${lbl}</button>`;
+  }
+
+  const actionsHtml = (canPostPush || can2nd || canCC || fuBtn || applyOutcomeBtn || applyAmmoBtn)
     ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+        ${applyOutcomeBtn}
+        ${applyAmmoBtn}
+        ${fuBtn}
         ${canPostPush ? `<button type="button" class="sm" onclick="applyPostEdgePushLimit('${entry.id}')">⚡ Push Limit (+${maxEdge}d, -1 Edge)</button>` : ''}
         ${can2nd ? `<button type="button" class="sm" onclick="applySecondChance('${entry.id}')">🎲 Second Chance (-1 Edge)</button>` : ''}
         ${canCC ? `<button type="button" class="amber sm" onclick="applyCloseCall('${entry.id}')">⚡ Close Call (-1 Edge)</button>` : ''}
-        ${fuBtn}
       </div>`
     : '';
 
@@ -6685,7 +6964,7 @@ function openKnowledgeRollModal(idx) {
   });
 }
 
-function openWeaponRollModal(weaponId) {
+function openWeaponRollModal(weaponId, defaultShots = 1) {
   const w = charState.gear.find(x => String(x.id) === String(weaponId));
   if (!w) return;
   const useWound = !!charState.applyWoundModToSheet;
@@ -6713,6 +6992,12 @@ function openWeaponRollModal(weaponId) {
   if (ws.loadedAmmo) metaParts.push(ws.loadedAmmo.name);
 
   const gInfo = getGlitchReduceInfo({ skillName: ws.skill, isTech: w.cat === 'Firearms' });
+  let ammoInfo = null;
+  if (w.cat === 'Firearms' && getWeaponMaxAmmo(w) > 0) {
+    ammoInfo = { kind: 'firearm', gearId: w.id, cost: Math.max(1, parseInt(defaultShots, 10) || 1) };
+  } else if (w.cat === 'Melee' && w.sub === 'Thrown') {
+    ammoInfo = { kind: 'thrown', gearId: w.id, cost: 1 };
+  }
   openDiceRollModal({
     label: w.name,
     subtitle: `${ws.skill}${ws.specialTags.length ? ' • ' + ws.specialTags.join(', ') : ''}${gInfo.reason ? ' • ' + gInfo.reason : ''}`,
@@ -6724,11 +7009,12 @@ function openWeaponRollModal(weaponId) {
     limitLabel: accLbl,
     meta: metaParts.join(' • '),
     glitchReduce: gInfo.reduce,
-    glitchReason: gInfo.reason
+    glitchReason: gInfo.reason,
+    ammoInfo
   });
 }
 
-function openSpellRollModal(sIdx) {
+function openSpellRollModal(sIdx, isReckless = false) {
   const s = charState.spells[sIdx];
   if (!s) return;
   const useWound = !!charState.applyWoundModToSheet;
@@ -6739,17 +7025,22 @@ function openSpellRollModal(sIdx) {
   const drainPool = getAttrTotal('WIL') + getAttrTotal(drainAttr);
 
   openDiceRollModal({
-    label: `Cast: ${s.name}${s.target ? ` [${s.target}]` : ''}`,
-    subtitle: `${s.cat} (${s.type}/${s.range}/${s.dur}) • Drain ${s.drain}`,
+    label: `${isReckless ? 'Reckless Cast' : 'Cast'}: ${s.name}${s.target ? ` [${s.target}]` : ''}`,
+    subtitle: `${s.cat} (${s.type}/${s.range}/${s.dur}) • Drain ${s.drain}${isReckless ? ' +3 (Reckless)' : ''}`,
     basePool: spPool.pool,
     limit: effMAG,
     limitLabel: 'Spell Force (Limit)',
-    meta: `Drain Formula: ${s.drain} (Resist ${drainPool}d WIL+${drainAttr})`,
-    followUp: {
-      label: `Drain Resist (${s.name})`,
-      subtitle: `WIL + ${drainAttr} vs. Drain ${s.drain}`,
-      pool: drainPool,
-      btnLabel: `Roll Drain (${drainPool}d)`
+    meta: `Drain Formula: ${s.drain}${isReckless ? ' +3' : ''} (Resist ${drainPool}d WIL+${drainAttr})`,
+    outcome: {
+      type: 'spellCast',
+      spellName: s.name,
+      isSustained: s.dur === 'S',
+      target: s.target || '',
+      force: effMAG,
+      drainFormula: s.drain || 'F',
+      isReckless: !!isReckless,
+      drainAttr,
+      drainPool
     }
   });
 }
@@ -6815,11 +7106,19 @@ function getAdeptPowerRollOptions(p) {
         limit: null,
         limitLabel: 'None',
         meta: `Drain ${lvl}S when boost ends (Resist ${drainPool}d BOD+WIL)`,
+        outcome: {
+          type: 'adeptBoost',
+          key: getAdeptPowerKey(p),
+          name: p.name,
+          target,
+          level: lvl
+        },
         followUp: {
           label: `Adept Drain (Attribute Boost ${lvl})`,
           subtitle: `BOD + WIL vs. ${lvl}S Stun Drain`,
           pool: drainPool,
-          btnLabel: `Roll Drain (${drainPool}d)`
+          btnLabel: `Roll Drain (${drainPool}d vs ${lvl}S)`,
+          outcome: { type: 'drain', incomingDV: lvl, dmgType: 'stun', sourceLabel: `Attribute Boost ${lvl} Drain` }
         }
       }
     });
@@ -6833,7 +7132,8 @@ function getAdeptPowerRollOptions(p) {
         basePool: drainPool,
         limit: null,
         limitLabel: 'None',
-        meta: `Incoming Drain: ${lvl}S`
+        meta: `Incoming Drain: ${lvl}S`,
+        outcome: { type: 'drain', incomingDV: lvl, dmgType: 'stun', sourceLabel: `Attribute Boost ${lvl} Drain` }
       }
     });
   } else if (p.name === 'Adrenaline Boost') {
@@ -6847,7 +7147,8 @@ function getAdeptPowerRollOptions(p) {
         basePool: drainPool,
         limit: null,
         limitLabel: 'None',
-        meta: `Incoming Drain: ${lvl}S`
+        meta: `Incoming Drain: ${lvl}S`,
+        outcome: { type: 'drain', incomingDV: lvl, dmgType: 'stun', sourceLabel: `Adrenaline Boost ${lvl} Drain` }
       }
     });
   } else if (p.name === 'Missile Parry') {
@@ -7036,11 +7337,12 @@ function openComplexFormRollModal(fIdx) {
     limit: Math.max(1, d.effRES),
     limitLabel: 'Level (Limit)',
     meta: `Fading Value: ${f.fv} (Resist ${fadePool}d WIL+RES)`,
-    followUp: {
-      label: `Fading Resist (${f.name})`,
-      subtitle: `WIL + RES vs. FV ${f.fv}`,
-      pool: fadePool,
-      btnLabel: `Roll Fading (${fadePool}d)`
+    outcome: {
+      type: 'complexForm',
+      formName: f.name,
+      level: Math.max(1, d.effRES),
+      fvFormula: f.fv || 'L',
+      fadePool
     }
   });
 }
@@ -7417,7 +7719,8 @@ function openGrenadeThrowRoll(gearId) {
     noEdge: !!pInfo.noSpec,
     limit: d.physLimit,
     limitLabel: 'Physical Limit',
-    meta: g.stats ? `${g.stats} • Threshold 3 (2D6m scatter)` : 'Threshold 3 (2D6m scatter)'
+    meta: g.stats ? `${g.stats} • Threshold 3 (2D6m scatter)` : 'Threshold 3 (2D6m scatter)',
+    ammoInfo: { kind: 'thrown', gearId: g.id, cost: 1 }
   });
 }
 
@@ -7628,7 +7931,7 @@ function getCharacterActions() {
         name: 'Reckless Spellcasting', cat: 'Magic',
         desc: `Cast ${sp.name} as a Simple Action (+3 Drain; ${sp.cat}, ${sp.type}/${sp.range}/${sp.dur}). May cast two spells this way in one Action Phase (SR5 p. 281).`,
         extraBtn: renderActionPicker('recklessSpell', opts, String(selIdx)),
-        rollJs: `openSpellRollModal(${selIdx})`,
+        rollJs: `openSpellRollModal(${selIdx}, true)`,
         rollLabel: `Cast (${spPool}d)`
       });
     } else {
@@ -7720,7 +8023,7 @@ function getCharacterActions() {
       name: 'Fire Semi-Auto Burst / Long Burst / Full-Auto', cat: 'Combat', isAttack: true,
       desc: `SA Burst (3 rds, -2 Def), Long Burst (6 rds, -5 Def), Full-Auto (10 rds, -9 Def), or Suppressive Fire (20 rds). Selected: ${selW.name} (${selW.mode || '—'}).`,
       extraBtn: renderActionPicker('burstGun', opts, selId),
-      rollJs: `openWeaponRollModal('${selW.id}')`, rollLabel: `Fire (${weaponPoolStr(selW)})`
+      rollJs: `openWeaponRollModal('${selW.id}', 3)`, rollLabel: `Fire (${weaponPoolStr(selW)})`
     });
   }
   if (bows.length > 0) {
@@ -9815,7 +10118,39 @@ function renderPriorityTab() {
         </p>
       </div>
     </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Roll Automation &amp; Sheet Sync Settings</span>
+        <span class="badge cyan">Saved Per Character</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
+          <input type="checkbox" ${(!charState.settings || charState.settings.autoApplyOutcomes !== false) ? 'checked' : ''} onchange="setCharSetting('autoApplyOutcomes', this.checked)" style="margin-top:2px;">
+          <div>
+            <strong>Auto-apply roll outcomes to Sheet</strong>
+            <div style="font-size:12px;color:var(--text-muted);">Automatically activate <strong>Attribute Boost</strong> with rolled hits, sustain rolled <strong>Sustained Spells</strong>, and add unresisted <strong>Drain / Fading</strong> directly to your Stun or Physical Condition Monitor (updates cleanly if you spend Edge afterward). When off, a 1-click <em>Apply</em> button appears on each roll.</div>
+          </div>
+        </label>
+        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;">
+          <input type="checkbox" ${(charState.settings && charState.settings.autoTrackAmmo) ? 'checked' : ''} onchange="setCharSetting('autoTrackAmmo', this.checked)" style="margin-top:2px;">
+          <div>
+            <strong>Auto-deduct Ammo on Weapon &amp; Grenade rolls</strong>
+            <div style="font-size:12px;color:var(--text-muted);">Automatically subtract fired rounds (selectable per shot: 1 / 3 / 6 / 10 / 20 rds) from a firearm's loaded magazine and deduct 1 unit when throwing grenades or thrown weapons. When off, a manual deduct button still appears on each roll.</div>
+          </div>
+        </label>
+      </div>
+    </div>
   `;
+}
+
+function setCharSetting(key, val) {
+  if (!charState.settings || typeof charState.settings !== 'object') {
+    charState.settings = { autoApplyOutcomes: true, autoTrackAmmo: false };
+  }
+  charState.settings[key] = !!val;
+  showToast(`Setting updated: ${key === 'autoTrackAmmo' ? 'Auto-track Ammo' : 'Auto-apply Outcomes'} ${val ? 'ON' : 'OFF'}`);
+  renderAll();
 }
 
 /* ============================================================================
@@ -12814,6 +13149,62 @@ function openApplyDamageModal() {
 
 function closeApplyDamageModal() {
   document.getElementById('apply-damage-modal').classList.remove('open');
+}
+
+function applyDamageToCondition(type, rawAmt, skipPlatelets = false) {
+  let amt = Math.max(0, parseInt(rawAmt, 10) || 0);
+  if (amt <= 0) return { applied: 0, notes: [] };
+  const d = calcDerivedStats();
+  if (!charState.condition) charState.condition = { phys: 0, stun: 0, overflow: 0, matrix: 0 };
+  const notes = [];
+
+  if (type === 'stun') {
+    const curS = charState.condition.stun || 0;
+    const roomS = Math.max(0, d.stunBoxes - curS);
+    const takeS = Math.min(amt, roomS);
+    charState.condition.stun = curS + takeS;
+    const excessS = amt - takeS;
+    if (takeS > 0) notes.push(`+${takeS}S`);
+    if (excessS > 0) {
+      const spillP = Math.floor(excessS / 2);
+      if (spillP > 0) {
+        const curP = charState.condition.phys || 0;
+        const roomP = Math.max(0, d.physBoxes - curP);
+        const takeP = Math.min(spillP, roomP);
+        charState.condition.phys = curP + takeP;
+        const excessP = spillP - takeP;
+        if (takeP > 0) notes.push(`+${takeP}P (Stun overflow)`);
+        if (excessP > 0) {
+          charState.condition.overflow = Math.min(d.overflow, (charState.condition.overflow || 0) + excessP);
+          notes.push(`+${excessP} Overflow`);
+        }
+      }
+    }
+  } else {
+    const hasPlatelets = !skipPlatelets && charState.gear.some(g => g.cat === 'Augmentations' && /platelet factories/i.test(g.name || ''));
+    if (hasPlatelets && amt >= 2) {
+      amt -= 1;
+      notes.push('Platelet Factories -1P');
+    }
+    const curP = charState.condition.phys || 0;
+    const roomP = Math.max(0, d.physBoxes - curP);
+    const takeP = Math.min(amt, roomP);
+    charState.condition.phys = curP + takeP;
+    const excessP = amt - takeP;
+    if (takeP > 0) notes.push(`+${takeP}P`);
+    if (excessP > 0) {
+      charState.condition.overflow = Math.min(d.overflow, (charState.condition.overflow || 0) + excessP);
+      notes.push(`+${excessP} Overflow`);
+    }
+  }
+  return { applied: amt, notes };
+}
+
+function calcFadingForLevel(fvFormula, level) {
+  const l = Math.max(1, Number(level) || 1);
+  const m = String(fvFormula || 'L').match(/L\s*([+-]\s*\d+)?/i);
+  const mod = (m && m[1]) ? parseInt(m[1].replace(/\s+/g, ''), 10) : 0;
+  return Math.max(2, l + mod);
 }
 
 function confirmApplyDamage() {
