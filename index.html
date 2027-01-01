@@ -552,8 +552,8 @@
     .sticky-dock { padding: 6px 8px; }
     .hud-pills {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 4px;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
       width: 100%;
     }
     .pill {
@@ -1397,6 +1397,33 @@
     min-width: 0;
   }
   .init-roll-box { display: none; }
+  .init-active-badge {
+    min-width: 38px;
+    height: 34px;
+    padding: 0 7px;
+    border-radius: 6px;
+    border: 1.5px solid var(--cyan);
+    background: var(--cyan-dim);
+    color: var(--cyan);
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    line-height: 1;
+  }
+  .init-active-badge.astral {
+    border-color: var(--violet);
+    background: var(--violet-dim);
+    color: #ddd6fe;
+  }
+  .init-active-badge.done {
+    border-color: rgba(244, 63, 94, 0.55);
+    background: var(--rose-dim);
+    color: #fda4af;
+  }
 
   /* Cyberdeck ASDF grid */
   .deck-grid {
@@ -1703,7 +1730,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v39</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v40</div>
       </div>
     </div>
   </div>
@@ -1719,14 +1746,6 @@
       <div class="pill emerald clickable" id="pill-nuyen" onclick="openEditDrawer('nuyen')" title="Tap to open Nuyen Ledger">
         <span class="lbl">Nuyen ⓘ</span>
         <span class="val" id="hud-nuyen">6,000¥</span>
-      </div>
-      <div class="pill amber clickable" id="pill-ess" onclick="openEssenceModal()" title="Tap for Essence &amp; Augmentations Summary">
-        <span class="lbl">Essence ⓘ</span>
-        <span class="val" id="hud-ess">6.00</span>
-      </div>
-      <div class="pill clickable" id="pill-init" onclick="openInitModal()" title="Tap for Initiative Breakdown">
-        <span class="lbl">Init ⓘ</span>
-        <span class="val" id="hud-init">2 + 1D6</span>
       </div>
     </div>
 
@@ -2106,7 +2125,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v39';
+const APP_VERSION = 'v40';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -2904,6 +2923,7 @@ function createBlankCharacter() {
     condition: { phys: 0, stun: 0, overflow: 0, matrix: 0 },
     deckConfig: { A: '', S: '', D: '', F: '', os: 0 },
     currentEdge: null,
+    initTracker: { type: null, score: null },
     sustainedSpells: [],
     activeAdeptPowers: []
   };
@@ -3465,6 +3485,7 @@ function migrateCharacterState(c) {
   if (merged.condition.overflow === undefined) merged.condition.overflow = 0;
   if (merged.condition.matrix === undefined) merged.condition.matrix = 0;
   if (!merged.deckConfig || typeof merged.deckConfig !== 'object') merged.deckConfig = { A: '', S: '', D: '', F: '', os: 0 };
+  if (!merged.initTracker || typeof merged.initTracker !== 'object') merged.initTracker = { type: null, score: null };
   if (merged.currentEdge !== null && merged.currentEdge !== undefined) {
     const maxE = Number(merged.attributes && merged.attributes.EDG) || 1;
     merged.currentEdge = Math.max(0, Math.min(maxE, Number(merged.currentEdge) || 0));
@@ -5570,6 +5591,120 @@ function buildAttributeDetail(key) {
   return { title, badges, parts };
 }
 
+function getInitTracker() {
+  if (!charState.initTracker || typeof charState.initTracker !== 'object') {
+    charState.initTracker = { type: null, score: null };
+  }
+  return charState.initTracker;
+}
+
+function setInitTrackerScore(type, val) {
+  const parsed = parseInt(val, 10);
+  if (isNaN(parsed)) {
+    clearInitTracker();
+    return;
+  }
+  charState.initTracker = { type, score: parsed };
+  renderAll();
+}
+
+function adjustInitTracker(type, delta) {
+  const tr = getInitTracker();
+  if (tr.type !== type || tr.score === null || tr.score === undefined) return;
+  tr.score = (parseInt(tr.score, 10) || 0) + delta;
+  renderAll();
+}
+
+function clearInitTracker() {
+  charState.initTracker = { type: null, score: null };
+  renderAll();
+}
+
+function rollInitTracker(type, vrMode = 'cold') {
+  const d = calcDerivedStats();
+  const useWound = !!charState.applyWoundModToSheet;
+  const wound = useWound ? d.woundMod : 0;
+  let base = 0;
+  let diceCount = 1;
+  let label = 'Physical Init';
+
+  if (type === 'init') {
+    base = d.initBase;
+    diceCount = d.initDice;
+    label = 'Physical Init';
+  } else if (type === 'astralInit') {
+    base = getAttrTotal('INT') * 2;
+    diceCount = 2;
+    label = 'Astral Init';
+  } else if (type === 'vrInit') {
+    const intl = getAttrTotal('INT');
+    if (d.livingPersona) {
+      base = getAttrTotal('LOG') + intl;
+    } else {
+      const deck = charState.gear.find(g => g.cat === 'Electronics' && g.sub === 'Cyberdeck');
+      const m = deck && deck.stats ? deck.stats.match(/(\d+)\/(\d+)\/(\d+)\/(\d+)/) : null;
+      const topAttr = m ? Math.max(+m[1], +m[2], +m[3], +m[4]) : 0;
+      base = topAttr + intl;
+    }
+    diceCount = (vrMode === 'hot') ? 4 : 3;
+    label = vrMode === 'hot' ? 'VR Hot-Sim Init' : 'VR Cold-Sim Init';
+  } else {
+    return;
+  }
+
+  const rolls = [];
+  let sum = 0;
+  for (let i = 0; i < diceCount; i++) {
+    const r = Math.floor(Math.random() * 6) + 1;
+    rolls.push(r);
+    sum += r;
+  }
+  const total = base + sum + wound;
+  charState.initTracker = { type, score: total };
+  showToast(`${label}: ${base} + [${rolls.join(', ')}]${wound < 0 ? ` ${wound}` : ''} = ${total}`);
+  renderAll();
+}
+
+function renderInitTrackerSection(type) {
+  const tr = getInitTracker();
+  const isActive = (tr.type === type && tr.score !== null && tr.score !== undefined);
+  const score = isActive ? Number(tr.score) : null;
+  const doneForTurn = isActive && score <= 0;
+  const rollBtns = type === 'vrInit'
+    ? `<button type="button" class="primary sm" onclick="rollInitTracker('vrInit','cold')">🎲 Roll Cold (3D6)</button>
+       <button type="button" class="amber sm" onclick="rollInitTracker('vrInit','hot')">🎲 Roll Hot (4D6)</button>`
+    : `<button type="button" class="primary sm" onclick="rollInitTracker('${type}')">🎲 Roll Initiative</button>`;
+
+  const statusBadge = isActive
+    ? `<span class="badge ${doneForTurn ? 'rose' : 'emerald'}">${doneForTurn ? '≤ 0 (Done for Turn)' : 'Active'}</span>`
+    : `<span class="badge muted">Inactive</span>`;
+
+  return `<div class="popup-edit-sec" style="margin-top:0;padding-top:0;border-top:none;">
+    <div class="popup-edit-hdr">
+      <span>Combat Turn Tracker</span>
+      ${statusBadge}
+    </div>
+    <div class="popup-edit-row">
+      <span>Current Score</span>
+      <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <input type="number" id="init-tracker-input" placeholder="Score" style="width:74px;text-align:center;min-height:32px;padding:4px;font-family:var(--mono);font-weight:700;" value="${isActive ? score : ''}" onchange="setInitTrackerScore('${type}', this.value)">
+        ${rollBtns}
+      </div>
+    </div>
+    ${isActive ? `
+    <div class="popup-edit-actions">
+      <button type="button" class="amber sm" style="flex:1;" onclick="adjustInitTracker('${type}', -5)">-5 (Interrupt)</button>
+      <button type="button" class="danger sm" style="flex:1;" onclick="adjustInitTracker('${type}', -10)">-10 (End Pass / Full Def)</button>
+      <button type="button" class="sm" title="Subtract 1" onclick="adjustInitTracker('${type}', -1)">-1</button>
+      <button type="button" class="sm" title="Add 1" onclick="adjustInitTracker('${type}', 1)">+1</button>
+      <button type="button" class="sm" onclick="clearInitTracker()">Clear</button>
+    </div>` : ''}
+    <div style="font-size:11px;color:var(--text-muted);line-height:1.4;">
+      <strong>-5:</strong> Block, Dodge, Parry, Hit the Dirt, Intercept, Shake Up, Electrical • <strong>-10:</strong> End of Pass, Full Defense, Surprise
+    </div>
+  </div>`;
+}
+
 function buildDerivedStatDetail(key) {
   const d = calcDerivedStats();
   const meta = getMetatypeData();
@@ -5619,6 +5754,7 @@ function buildDerivedStatDetail(key) {
     if (Number(charState.bonusInitDice) > 0) parts.push(kv('Misc Bonus Init Dice', `+${Number(charState.bonusInitDice)}D6`));
     if (d.spellInitBlocked) parts.push('<div class="val-item" style="margin-top:4px;">Increase Reflexes does not stack with Wired Reflexes, Synaptic Booster, or Improved Reflexes.</div>');
     if (d.woundMod < 0) parts.push(kv('Current Wound Modifier (applies to roll)', `${d.woundMod}`, 'var(--rose)'));
+    parts.push(renderInitTrackerSection('init'));
 
   } else if (key === 'astralInit') {
     title = 'Astral Initiative';
@@ -5629,6 +5765,7 @@ function buildDerivedStatDetail(key) {
     parts.push(kv('Intuition (INT)', attrDesc('INT')));
     parts.push(kv(`INT × 2`, `${intl * 2}`));
     parts.push(kv('Astral Initiative Dice', '+2D6'));
+    parts.push(renderInitTrackerSection('astralInit'));
 
   } else if (key === 'vrInit') {
     const isLP = !!d.livingPersona;
@@ -5654,6 +5791,7 @@ function buildDerivedStatDetail(key) {
       parts.push(kv('Cold-Sim VR Dice', '+3D6'));
       parts.push(kv('Hot-Sim VR Dice (+2 Matrix actions)', '+4D6', 'var(--amber)'));
     }
+    parts.push(renderInitTrackerSection('vrInit'));
 
   } else if (key === 'defense') {
     title = 'Defense & Full Defense';
@@ -6634,8 +6772,6 @@ function renderHud() {
   pillKarma.className = k.available < 0 ? 'pill rose clickable' : 'pill cyan clickable';
 
   document.getElementById('hud-nuyen').textContent = `${fmtNuyenBal(n.balance)}¥`;
-  document.getElementById('hud-ess').textContent = d.ESS.toFixed(2);
-  document.getElementById('hud-init').textContent = `${d.initBase} + ${d.initDice}D6`;
   document.getElementById('hud-subtitle').textContent =
     `${charState.profile.name || 'Unnamed'} • ${charState.metatype} ${mOpt.label} • ${APP_VERSION}`;
 
@@ -10017,45 +10153,56 @@ function renderFullSheetTab() {
               const pairLivingVR = (!pairAstral && !!d.livingPersona);
               const pairDeckVR = (!pairAstral && !pairLivingVR && !!d.deckMatrixInit);
               const hasSecondInit = pairAstral || pairLivingVR || pairDeckVR;
-              const initTile = `<div class="combat-tile init-tile tap-tile ${hasSecondInit ? '' : 'span-2'}" title="Tap for Initiative formula &amp; breakdown" onclick="openDetailPopup('derived','init')">
+              const trInit = getInitTracker();
+              const renderInitBadge = (t, isViolet = false) => {
+                if (trInit.type !== t || trInit.score === null || trInit.score === undefined) return '';
+                const sc = Number(trInit.score);
+                const cls = sc <= 0 ? 'done' : (isViolet ? 'astral' : '');
+                return `<div class="init-active-badge no-print ${cls}" title="Active Initiative Score: ${sc}">${sc}</div>`;
+              };
+              const initTile = `<div class="combat-tile init-tile tap-tile ${hasSecondInit ? '' : 'span-2'}" title="Tap for Initiative tracker &amp; breakdown" onclick="openDetailPopup('derived','init')">
                 <div class="init-tile-row">
                   <div class="init-tile-main">
                     <span class="ct-lbl">Initiative</span>
                     <span class="ct-val">${d.initBase} + ${d.initDice}D6</span>
                   </div>
+                  ${renderInitBadge('init', false)}
                   <div class="init-roll-box" title="Rolled Initiative"></div>
                 </div>
               </div>`;
               let secondInitTile = '';
               if (pairAstral) {
-                secondInitTile = `<div class="combat-tile astral-tile tap-tile" title="Tap for Astral Initiative formula" onclick="openDetailPopup('derived','astralInit')">
+                secondInitTile = `<div class="combat-tile astral-tile tap-tile" title="Tap for Astral Initiative tracker &amp; formula" onclick="openDetailPopup('derived','astralInit')">
                   <div class="init-tile-row">
                     <div class="init-tile-main">
                       <span class="ct-lbl">Astral Init</span>
                       <span class="ct-val">${d.astralInit}</span>
                     </div>
+                    ${renderInitBadge('astralInit', true)}
                     <div class="init-roll-box" title="Rolled Astral Initiative"></div>
                   </div>
                 </div>`;
               } else if (pairLivingVR) {
-                secondInitTile = `<div class="combat-tile astral-tile tap-tile" title="Tap for Matrix VR Initiative formula" onclick="openDetailPopup('derived','vrInit')">
+                secondInitTile = `<div class="combat-tile astral-tile tap-tile" title="Tap for Matrix VR Initiative tracker &amp; formula" onclick="openDetailPopup('derived','vrInit')">
                   <div class="init-tile-row">
                     <div class="init-tile-main">
                       <span class="ct-lbl">VR Init (Cold)</span>
                       <span class="ct-val">${d.livingPersona.coldInit}</span>
                       <span class="ct-sub">Hot: ${d.livingPersona.hotInit}</span>
                     </div>
+                    ${renderInitBadge('vrInit', true)}
                     <div class="init-roll-box" title="Rolled VR Initiative"></div>
                   </div>
                 </div>`;
               } else if (pairDeckVR) {
-                secondInitTile = `<div class="combat-tile astral-tile tap-tile" title="Tap for Matrix VR Initiative formula" onclick="openDetailPopup('derived','vrInit')">
+                secondInitTile = `<div class="combat-tile astral-tile tap-tile" title="Tap for Matrix VR Initiative tracker &amp; formula" onclick="openDetailPopup('derived','vrInit')">
                   <div class="init-tile-row">
                     <div class="init-tile-main">
                       <span class="ct-lbl">Deck VR (Cold)</span>
                       <span class="ct-val">${d.deckMatrixInit.cold}</span>
                       <span class="ct-sub">Hot: ${d.deckMatrixInit.hot}</span>
                     </div>
+                    ${renderInitBadge('vrInit', true)}
                     <div class="init-roll-box" title="Rolled Deck VR Initiative"></div>
                   </div>
                 </div>`;
@@ -10091,7 +10238,7 @@ function renderFullSheetTab() {
               <tr class="tap-tile" title="Tap for Movement formula" onclick="openDetailPopup('derived','movement')"><td>Movement (Walk / Run)</td><td class="mono right"><strong>${d.walk}m / ${d.run}m</strong></td></tr>
               <tr class="tap-tile" title="Tap for Lift / Carry formula" onclick="openDetailPopup('derived','liftCarry')"><td>Lift / Carry</td><td class="mono right"><strong>${d.liftKg} / ${d.carryKg}kg (${d.liftCarryPool}d)</strong></td></tr>
               ${d.livingPersona?`<tr class="tap-tile" title="Tap for Living Persona breakdown" onclick="openDetailPopup('derived','livingPersona')"><td>Living Persona (A/S/D/F)</td><td class="mono right"><strong>${d.livingPersona.attack}/${d.livingPersona.sleaze}/${d.livingPersona.dataProcessing}/${d.livingPersona.firewall} (DR ${d.livingPersona.deviceRating})</strong></td></tr>`:''}
-              ${(mOpt.attr === 'MAG' && d.deckMatrixInit)?`<tr class="tap-tile" title="Tap for Deck VR Initiative formula" onclick="openDetailPopup('derived','vrInit')"><td>Deck VR Init (Cold / Hot)</td><td class="mono right"><strong>${d.deckMatrixInit.cold} / ${d.deckMatrixInit.hot}</strong></td></tr>`:''}
+              ${(mOpt.attr === 'MAG' && d.deckMatrixInit)?`<tr class="tap-tile" title="Tap for Deck VR Initiative tracker &amp; formula" onclick="openDetailPopup('derived','vrInit')"><td>Deck VR Init (Cold / Hot)</td><td class="mono right"><strong>${d.deckMatrixInit.cold} / ${d.deckMatrixInit.hot}</strong>${(getInitTracker().type === 'vrInit' && getInitTracker().score !== null) ? ` <span class="badge ${Number(getInitTracker().score) <= 0 ? 'rose' : 'violet'} no-print" style="margin-left:4px;">${Number(getInitTracker().score)}</span>` : ''}</td></tr>`:''}
               <tr class="tap-tile" title="Tap for Lifestyle cost breakdown" onclick="openDetailPopup('derived','lifestyle')"><td>Lifestyle</td><td class="mono right"><strong>${esc(charState.lifestyleKey)} (${fmtNum(getLifestyleCost().total)}¥/mo)</strong></td></tr>
               <tr class="tap-tile" title="Tap for Reputation breakdown" onclick="openDetailPopup('derived','reputation')"><td>Reputation (SC / Not / PA)</td><td class="mono right"><strong>${d.streetCred} / ${d.notoriety} / ${d.publicAwareness}</strong></td></tr>
               <tr class="tap-tile" title="Tap for Karma Breakdown" onclick="openKarmaModal()"><td>Karma (Avail / Total)</td><td class="mono right"><strong>${k.available} / ${k.totalEarned}</strong></td></tr>
