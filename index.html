@@ -1787,6 +1787,77 @@
   .roll-result-box.glitch { border-color: var(--amber); }
   .roll-result-box.crit-glitch { border-color: var(--rose); background: rgba(244, 63, 94, 0.1); }
 
+  /* v49 Combat Actions Tab */
+  .action-slot-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .action-slot-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    background: var(--bg-elev);
+    border: 1px solid var(--border-bright);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .action-slot-pill.avail { border-color: rgba(16, 185, 129, 0.55); background: var(--emerald-dim); color: #6ee7b7; }
+  .action-slot-pill.partial { border-color: rgba(245, 158, 11, 0.55); background: var(--amber-dim); color: #fcd34d; }
+  .action-slot-pill.spent { border-color: var(--border); background: var(--bg-input); color: var(--text-dim); text-decoration: line-through; }
+  .action-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .action-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .action-row-main {
+    min-width: 0;
+    flex: 1;
+  }
+  .action-row-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-weight: 700;
+    font-size: 13px;
+  }
+  .action-row-desc {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    line-height: 1.38;
+  }
+  .action-row-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    flex-shrink: 0;
+  }
+  @media screen and (max-width: 720px) {
+    .action-row { flex-direction: column; align-items: stretch; gap: 6px; }
+    .action-row-btns { justify-content: flex-start; }
+  }
+
 </style>
 </head>
 <body>
@@ -1814,7 +1885,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v47</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v51</div>
       </div>
     </div>
   </div>
@@ -1836,7 +1907,8 @@
     <nav class="nav-tabs" id="nav-tabs">
       <button class="tab-btn active" data-tab="sheet">1. Sheet</button>
       <button class="tab-btn" data-tab="priority">2. Setup &amp; Priority</button>
-      <button class="tab-btn" data-tab="rolls" id="tab-btn-rolls">3. Roll History</button>
+      <button class="tab-btn" data-tab="actions" id="tab-btn-actions">3. Actions</button>
+      <button class="tab-btn" data-tab="rolls" id="tab-btn-rolls">4. Roll History</button>
     </nav>
   </div>
 </div>
@@ -1848,7 +1920,10 @@
   <!-- TAB 2: SETUP & PRIORITY TABLE -->
   <section id="tab-priority" class="tab-panel"></section>
 
-  <!-- TAB 3: ROLL HISTORY & DICE ROLLER -->
+  <!-- TAB 3: COMBAT ACTIONS & INITIATIVE -->
+  <section id="tab-actions" class="tab-panel"></section>
+
+  <!-- TAB 4: ROLL HISTORY & DICE ROLLER -->
   <section id="tab-rolls" class="tab-panel"></section>
 </main>
 
@@ -2158,10 +2233,13 @@
         <div style="font-size:12px;font-weight:700;">Activation Hits</div>
         <div style="font-size:11px;color:var(--text-muted);">Roll MAG + Power Rating (uncapped)</div>
       </div>
-      <div class="stepper">
-        <button type="button" onclick="stepAdeptModalHits(-1)">−</button>
-        <input type="number" id="adept-hits-input" min="0" value="1" style="width:62px;text-align:center;min-height:32px;padding:4px;" oninput="setAdeptModalHits(this.value)">
-        <button type="button" onclick="stepAdeptModalHits(1)">+</button>
+      <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="primary sm" title="Auto-roll MAG + Rating and fill hits" onclick="rollAdeptBoostModal()">🎲 Roll</button>
+        <div class="stepper">
+          <button type="button" onclick="stepAdeptModalHits(-1)">−</button>
+          <input type="number" id="adept-hits-input" min="0" value="1" style="width:62px;text-align:center;min-height:32px;padding:4px;" oninput="setAdeptModalHits(this.value)">
+          <button type="button" onclick="stepAdeptModalHits(1)">+</button>
+        </div>
       </div>
     </div>
     <div id="adept-modal-preview" class="kv-row total" style="margin:0;font-size:12px;"></div>
@@ -2295,7 +2373,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v47';
+const APP_VERSION = 'v51';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxNegQuality: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -2629,7 +2707,7 @@ const ADEPT_POWERS = [
   { name: 'Spell Resistance', cost: 0.5, perLevel: true, desc: '+1 die/level to resist spells.' },
   { name: 'Traceless Walk', cost: 1.0, perLevel: false, desc: 'Leave no footprints, bypass pressure/vibration sensors, -4 to hear footsteps.' },
   { name: 'Voice Control', cost: 0.5, perLevel: true, desc: 'Mimic/throw voice; +1 die/level to Impersonation (voice mimic).' },
-  { name: 'Wall Running', cost: 0.5, perLevel: false, desc: 'Run vertically up walls (1m per Gymnastics hit).' }
+  { name: 'Wall Running', cost: 0.5, perLevel: false, desc: 'Run up walls (Running + STR [MAG], 1m/hit) or across walls with Sprint.' }
 ];
 
 const COMPLEX_FORMS = [
@@ -3107,7 +3185,8 @@ function createBlankCharacter() {
     situational: { unsteadyActive: false, vertigoActive: false },
     sustainedSpells: [],
     activeAdeptPowers: [],
-    rollHistory: []
+    rollHistory: [],
+    actionTracker: { freeUsed: false, simpleUsed: 0, complexUsed: false, attackUsed: false, fullDefenseActive: false, fullMatrixDefActive: false }
   };
 }
 
@@ -3136,7 +3215,11 @@ let uiFilters = {
   gearCustomPct: 100,
   confirmGearPrice: false,
   showPriorityInCareer: false,
-  rollHistoryFilter: 'all'
+  rollHistoryFilter: 'all',
+  actionType: 'all',
+  actionCat: 'All',
+  actionSearch: '',
+  collapsedActionGroups: {}
 };
 let pendingBuyGear = null;
 let pendingSellGearId = null;
@@ -3861,6 +3944,9 @@ function migrateCharacterState(c) {
   if (!Array.isArray(merged.initiation.arts)) merged.initiation.arts = [];
   if (!merged.situational || typeof merged.situational !== 'object') merged.situational = { unsteadyActive: false, vertigoActive: false };
   if (!Array.isArray(merged.rollHistory)) merged.rollHistory = [];
+  if (!merged.actionTracker || typeof merged.actionTracker !== 'object') {
+    merged.actionTracker = { freeUsed: false, simpleUsed: 0, complexUsed: false, attackUsed: false, fullDefenseActive: false, fullMatrixDefActive: false };
+  }
   if (merged.chargenLock === undefined) merged.chargenLock = null;
   if (merged.currentEdge !== null && merged.currentEdge !== undefined) {
     const maxE = Number(merged.attributes && merged.attributes.EDG) || 1;
@@ -5244,6 +5330,7 @@ window.addEventListener('storage', (e) => {
         renderHud();
         if (activeTab === 'sheet') renderFullSheetTab();
         else if (activeTab === 'priority') renderPriorityTab();
+        else if (activeTab === 'actions') renderActionsTab();
         else if (activeTab === 'rolls') renderRollHistoryTab();
         if (activeDrawer) renderDrawerPanel(activeDrawer);
         showToast('Synced updates from another open tab.');
@@ -5540,6 +5627,7 @@ function renderAll() {
     renderHud();
     if (activeTab === 'sheet') renderFullSheetTab();
     else if (activeTab === 'priority') renderPriorityTab();
+    else if (activeTab === 'actions') renderActionsTab();
     else if (activeTab === 'rolls') renderRollHistoryTab();
     if (activeDrawer) renderDrawerPanel(activeDrawer);
     refreshDetailPopupIfOpen();
@@ -5709,7 +5797,7 @@ function switchToTab(tabName) {
     return;
   }
   closeEditDrawer();
-  activeTab = (tabName === 'priority' || tabName === 'rolls') ? tabName : 'sheet';
+  activeTab = (tabName === 'priority' || tabName === 'rolls' || tabName === 'actions') ? tabName : 'sheet';
   syncMainTabClasses();
   const activeBtn = document.querySelector(`#nav-tabs .tab-btn[data-tab="${activeTab}"]`);
   if (activeBtn) activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
@@ -6572,6 +6660,273 @@ function openSpellRollModal(sIdx) {
   });
 }
 
+function getAdeptPowerRollOptions(p) {
+  if (!p) return [];
+  const d = calcDerivedStats();
+  const useWound = !!charState.applyWoundModToSheet;
+  const wMod = useWound ? d.woundMod : 0;
+  const sPen = getSustainedInfo().penalty;
+  const lvl = Number(p.level) || 1;
+  const effMAG = Math.max(0, d.effMAG);
+  const drainPool = getAttrTotal('BOD', false) + getAttrTotal('WIL');
+  const opts = [];
+
+  if (p.name === 'Wall Running') {
+    const runP = getSkillDicePool('Running', useWound, true);
+    const runEff = getEffectiveSkillRating('Running');
+    const sprintStep = (charState.metatype === 'Dwarf' || charState.metatype === 'Troll') ? 1 : 2;
+    opts.push({
+      id: 'wall_up',
+      shortLabel: `Up (${runP.pool}d [MAG ${effMAG}])`,
+      btnLabel: `Run Up Wall (${runP.pool}d [MAG ${effMAG}])`,
+      cfg: {
+        label: 'Wall Running (Up Wall)',
+        subtitle: `Simple Action • Running + STR [Magic] • 1m vertically per hit`,
+        basePool: runP.pool,
+        specLabel: (!runP.noSpec && runEff.spec) ? runEff.spec : '',
+        useSpec: false,
+        noEdge: !!runP.noSpec,
+        limit: effMAG > 0 ? effMAG : null,
+        limitLabel: 'Magic Limit',
+        meta: 'Hits = meters climbed vertically (fall at end of movement unless you reach a ledge)'
+      }
+    });
+    opts.push({
+      id: 'wall_across',
+      shortLabel: `Across (${runP.pool}d [Phys ${d.physLimit}])`,
+      btnLabel: `Run Across Wall / Sprint (${runP.pool}d [Phys ${d.physLimit}])`,
+      cfg: {
+        label: 'Wall Running (Across / Sprint)',
+        subtitle: `Complex Sprint Action • Running + STR [Physical] • +${sprintStep}m/hit to Run (${d.run}m)`,
+        basePool: runP.pool,
+        specLabel: (!runP.noSpec && runEff.spec) ? runEff.spec : '',
+        useSpec: false,
+        noEdge: !!runP.noSpec,
+        limit: d.physLimit,
+        limitLabel: 'Physical Limit',
+        meta: `Run Rate ${d.run}m + ${sprintStep}m per hit (${charState.metatype}) — fall at end of movement`
+      }
+    });
+  } else if (p.name === 'Attribute Boost') {
+    const target = p.target || 'AGI';
+    const actPool = Math.max(0, effMAG + lvl + wMod + sPen);
+    opts.push({
+      id: 'attr_boost',
+      shortLabel: `Activate (${actPool}d)`,
+      btnLabel: `Roll Activation (${actPool}d)`,
+      cfg: {
+        label: `Attribute Boost [${target}]`,
+        subtitle: `Simple Action • MAG (${effMAG}) + Rating (${lvl}) • +1 ${target}/hit (max +4 aug) for 2×hits turns`,
+        basePool: actPool,
+        limit: null,
+        limitLabel: 'None',
+        meta: `Drain ${lvl}S when boost ends (Resist ${drainPool}d BOD+WIL)`,
+        followUp: {
+          label: `Adept Drain (Attribute Boost ${lvl})`,
+          subtitle: `BOD + WIL vs. ${lvl}S Stun Drain`,
+          pool: drainPool,
+          btnLabel: `Roll Drain (${drainPool}d)`
+        }
+      }
+    });
+    opts.push({
+      id: 'attr_boost_drain',
+      shortLabel: `Drain (${drainPool}d)`,
+      btnLabel: `Roll Drain (${drainPool}d vs ${lvl}S)`,
+      cfg: {
+        label: `Adept Drain (Attribute Boost ${lvl})`,
+        subtitle: `BOD + WIL vs. ${lvl}S Stun Drain (when boost ends)`,
+        basePool: drainPool,
+        limit: null,
+        limitLabel: 'None',
+        meta: `Incoming Drain: ${lvl}S`
+      }
+    });
+  } else if (p.name === 'Adrenaline Boost') {
+    opts.push({
+      id: 'adrenaline_drain',
+      shortLabel: `Drain (${drainPool}d)`,
+      btnLabel: `Roll Drain (${drainPool}d vs ${lvl}S)`,
+      cfg: {
+        label: `Adept Drain (Adrenaline Boost ${lvl})`,
+        subtitle: `BOD + WIL vs. ${lvl}S Stun Drain (start of next Combat Turn)`,
+        basePool: drainPool,
+        limit: null,
+        limitLabel: 'None',
+        meta: `Incoming Drain: ${lvl}S`
+      }
+    });
+  } else if (p.name === 'Missile Parry') {
+    const parryPool = Math.max(0, d.defense + lvl + wMod + sPen);
+    opts.push({
+      id: 'missile_parry',
+      shortLabel: `Parry (${parryPool}d)`,
+      btnLabel: `Roll Missile Parry (${parryPool}d)`,
+      cfg: {
+        label: `Missile Parry ${lvl}`,
+        subtitle: `Interrupt (-5 Init, 1 empty hand) • Defense (${d.defense}) + Level (${lvl})`,
+        basePool: parryPool,
+        limit: null,
+        limitLabel: 'None',
+        meta: 'Net hits vs. ranged attack pluck the slow projectile out of the air'
+      }
+    });
+  } else if (p.name === 'Light Body') {
+    const gymP = getSkillDicePool('Gymnastics', useWound, true);
+    const gymEff = getEffectiveSkillRating('Gymnastics');
+    const jumpPool = gymP.pool + lvl;
+    const maxRunJump = +((getAttrTotal('AGI') + lvl) * 1.5).toFixed(1);
+    opts.push({
+      id: 'light_body_jump',
+      shortLabel: `Jump (${jumpPool}d)`,
+      btnLabel: `Roll Jump (${jumpPool}d [Phys ${d.physLimit}])`,
+      cfg: {
+        label: `Light Body Jump ${lvl}`,
+        subtitle: `Gymnastics + AGI + Light Body (${lvl}) [Physical]`,
+        basePool: jumpPool,
+        specLabel: (!gymP.noSpec && gymEff.spec) ? gymEff.spec : '',
+        useSpec: false,
+        noEdge: !!gymP.noSpec,
+        limit: d.physLimit,
+        limitLabel: 'Physical Limit',
+        meta: `1m/hit standing • 2m/hit running (max ${maxRunJump}m) • 0.5m/hit vertical • -${lvl}m fall`
+      }
+    });
+  } else if (p.name === 'Danger Sense') {
+    const surpPool = Math.max(0, getAttrTotal('REA') + getAttrTotal('INT') + lvl + d.combatSenseLvl + wMod + sPen);
+    opts.push({
+      id: 'danger_sense',
+      shortLabel: `Surprise (${surpPool}d)`,
+      btnLabel: `Roll Surprise (${surpPool}d)`,
+      cfg: {
+        label: `Surprise Test (Danger Sense ${lvl})`,
+        subtitle: `REA + INT + Danger Sense (${lvl})${d.combatSenseLvl ? ` + Combat Sense (${d.combatSenseLvl})` : ''}`,
+        basePool: surpPool,
+        limit: null,
+        limitLabel: 'None',
+        meta: 'Threshold 3 to avoid being surprised (SR5 p. 192)'
+      }
+    });
+  } else if (p.name === 'Voice Control') {
+    const impP = getSkillDicePool('Impersonation', useWound, true);
+    const impEff = getEffectiveSkillRating('Impersonation');
+    const mimicPool = impP.pool + lvl;
+    opts.push({
+      id: 'voice_mimic',
+      shortLabel: `Mimic (${mimicPool}d)`,
+      btnLabel: `Roll Voice Mimic (${mimicPool}d [Soc ${d.socLimit}])`,
+      cfg: {
+        label: `Voice Control Mimic ${lvl}`,
+        subtitle: `Impersonation + CHA + Voice Control (${lvl}) [Social]`,
+        basePool: mimicPool,
+        specLabel: (!impP.noSpec && impEff.spec) ? impEff.spec : '',
+        useSpec: false,
+        noEdge: !!impP.noSpec,
+        limit: d.socLimit,
+        limitLabel: 'Social Limit',
+        meta: `Throw voice up to ${effMAG * 5}m (MAG × 5m)`
+      }
+    });
+  } else if (p.name === 'Natural Immunity') {
+    const dwarfB = charState.metatype === 'Dwarf' ? 2 : 0;
+    const qualB = charState.qualities.some(q => q.name.startsWith('Resistance to Pathogens/Toxins')) ? 1 : 0;
+    const resPool = getAttrTotal('BOD') + getAttrTotal('WIL') + lvl + dwarfB + qualB;
+    opts.push({
+      id: 'nat_immunity',
+      shortLabel: `Resist (${resPool}d)`,
+      btnLabel: `Roll Toxin/Disease Resist (${resPool}d)`,
+      cfg: {
+        label: `Toxin / Disease Resistance`,
+        subtitle: `BOD + WIL + Natural Immunity (${lvl})${dwarfB ? ' + Dwarf (+2)' : ''}${qualB ? ' + Quality (+1)' : ''}`,
+        basePool: resPool,
+        limit: null,
+        limitLabel: 'None'
+      }
+    });
+  } else if (p.name === 'Spell Resistance') {
+    const manaPool = getAttrTotal('WIL') + lvl;
+    const physPool = getAttrTotal('BOD') + lvl;
+    opts.push({
+      id: 'spell_res_mana',
+      shortLabel: `vs Mana (${manaPool}d)`,
+      btnLabel: `Resist Mana Spell (${manaPool}d)`,
+      cfg: {
+        label: `Spell Resistance (Mana)`,
+        subtitle: `WIL + Spell Resistance (${lvl})`,
+        basePool: manaPool,
+        limit: null,
+        limitLabel: 'None'
+      }
+    });
+    opts.push({
+      id: 'spell_res_phys',
+      shortLabel: `vs Phys (${physPool}d)`,
+      btnLabel: `Resist Physical Spell (${physPool}d)`,
+      cfg: {
+        label: `Spell Resistance (Physical)`,
+        subtitle: `BOD + Spell Resistance (${lvl})`,
+        basePool: physPool,
+        limit: null,
+        limitLabel: 'None'
+      }
+    });
+  }
+
+  return opts;
+}
+
+function openAdeptPowerRollModal(pIdx, optId) {
+  const p = charState.adeptPowers[pIdx];
+  if (!p) return;
+  const opts = getAdeptPowerRollOptions(p);
+  const chosen = optId ? opts.find(o => o.id === optId) : opts[0];
+  if (!chosen) return;
+  openDiceRollModal(chosen.cfg);
+}
+
+function rollAdeptBoostModal() {
+  if (!adeptModalState || !adeptModalState.power) return;
+  const p = adeptModalState.power;
+  const d = calcDerivedStats();
+  const lvl = Number(p.level) || 1;
+  const target = p.target || 'AGI';
+  const useWound = !!charState.applyWoundModToSheet;
+  const pool = Math.max(0, d.effMAG + lvl + (useWound ? d.woundMod : 0) + getSustainedInfo().penalty);
+  if (pool <= 0) { showToast('Activation pool is 0.'); return; }
+  const dice = rollD6Array(pool, false);
+  const ev = evaluateSR5Dice(dice, null, false);
+  const drainPool = getAttrTotal('BOD', false) + getAttrTotal('WIL');
+  pushRollHistory({
+    kind: 'test',
+    label: `Attribute Boost [${target}]`,
+    pool,
+    basePool: pool,
+    mod: 0,
+    limit: null,
+    pushEdge: false,
+    dice,
+    rawHits: ev.rawHits,
+    hits: ev.cappedHits,
+    wasCapped: false,
+    ones: ev.ones,
+    glitch: ev.glitch,
+    critGlitch: ev.critGlitch,
+    secondChanceUsed: false,
+    closeCallUsed: false,
+    meta: `Drain ${lvl}S when boost ends (Resist ${drainPool}d BOD+WIL)`,
+    followUp: {
+      label: `Adept Drain (Attribute Boost ${lvl})`,
+      subtitle: `BOD + WIL vs. ${lvl}S Stun Drain`,
+      pool: drainPool,
+      btnLabel: `Roll Drain (${drainPool}d)`
+    }
+  });
+  adeptModalState.hits = ev.cappedHits;
+  renderAdeptPowerModalControls();
+  showToast(`Attribute Boost [${target}] (${pool}d6): ${ev.cappedHits} hit${ev.cappedHits === 1 ? '' : 's'}${ev.critGlitch ? ' — CRITICAL GLITCH!' : (ev.glitch ? ' — GLITCH!' : '')}`);
+  saveToLocal();
+}
+
 function openComplexFormRollModal(fIdx) {
   const f = charState.complexForms[fIdx];
   if (!f) return;
@@ -6667,9 +7022,6 @@ function runCustomRoller(mode) {
 function renderRollHistoryTab() {
   const container = document.getElementById('tab-rolls');
   if (!container) return;
-  const d = calcDerivedStats();
-  const tr = getInitTracker();
-  const hasInit = !!(tr.type && tr.score !== null && tr.score !== undefined);
   const curEdge = getCurrentEdge();
   const maxEdge = Number(charState.attributes.EDG) || 1;
   const hist = Array.isArray(charState.rollHistory) ? charState.rollHistory : [];
@@ -6680,44 +7032,7 @@ function renderRollHistoryTab() {
     return true;
   });
 
-  const initTypeLbl = tr.type === 'astralInit' ? 'Astral' : (tr.type === 'vrInit' ? 'Matrix VR' : 'Physical');
-  const prevScore = (hasInit && tr.history && tr.history.length > 0) ? tr.history[tr.history.length - 1] : null;
-  const canReset = hasInit && tr.initialScore !== null && tr.initialScore !== undefined && Number(tr.initialScore) !== Number(tr.score);
-
-  const initBarHtml = hasInit ? `
-    <div class="card" style="border-color:var(--cyan);">
-      <div class="card-header" style="margin-bottom:8px;">
-        <div>
-          <span class="card-title">Active Initiative (${initTypeLbl})</span>
-          <span class="badge ${Number(tr.score) <= 0 ? 'rose' : 'cyan'}" style="margin-left:6px;font-size:14px;">${tr.score}</span>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="amber sm" onclick="adjustInitTracker('${tr.type}', -5)">-5</button>
-          <button type="button" class="danger sm" onclick="adjustInitTracker('${tr.type}', -10)">-10</button>
-          ${prevScore !== null ? `<button type="button" class="sm" onclick="undoInitTracker('${tr.type}')">↩ Undo → ${prevScore}</button>` : ''}
-          ${canReset ? `<button type="button" class="sm" onclick="resetInitTracker('${tr.type}')">↺ Reset → ${tr.initialScore}</button>` : ''}
-          <button type="button" class="sm" onclick="clearInitTracker()">Clear</button>
-        </div>
-      </div>
-      <div style="font-size:11px;color:var(--text-muted);">Synced live with your Character Sheet Initiative tile and Wound/Booster modifiers.</div>
-    </div>` : `
-    <div class="card">
-      <div class="card-header" style="margin-bottom:0;padding-bottom:0;border-bottom:none;">
-        <div>
-          <span class="card-title">Initiative</span>
-          <span class="mono" style="font-size:12px;color:var(--text-muted);margin-left:8px;">Physical: ${d.initBase} + ${d.initDice}D6</span>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button type="button" class="primary sm" onclick="rollInitTracker('init')">🎲 Roll Physical Init</button>
-          ${getMagicOption().attr === 'MAG' ? `<button type="button" class="sm" onclick="rollInitTracker('astralInit')">🎲 Astral</button>` : ''}
-          ${(d.livingPersona || d.deckMatrixInit) ? `<button type="button" class="sm" onclick="rollInitTracker('vrInit','hot')">🎲 VR Hot</button>` : ''}
-        </div>
-      </div>
-    </div>`;
-
   container.innerHTML = `
-    ${initBarHtml}
-
     <div class="card">
       <div class="card-header">
         <span class="card-title">Quick Custom Roller</span>
@@ -6760,10 +7075,761 @@ function renderRollHistoryTab() {
         ${hist.length > 0 ? `<button type="button" class="danger sm" onclick="clearRollHistory()">Clear History</button>` : ''}
       </div>
       ${filtered.length === 0
-        ? `<div style="font-size:13px;color:var(--text-dim);padding:12px 4px;">No rolls logged yet. Tap any dice pool on the <strong>Sheet</strong> tab or use the Custom Roller above.</div>`
+        ? `<div style="font-size:13px;color:var(--text-dim);padding:12px 4px;">No rolls logged yet. Tap any dice pool on the <strong>Sheet</strong> or <strong>Actions</strong> tab, or use the Custom Roller above.</div>`
         : `<div style="display:flex;flex-direction:column;gap:8px;">${filtered.map(e => renderRollResultCard(e, false)).join('')}</div>`}
     </div>
   `;
+}
+
+/* ============================================================================
+   TAB 3: COMBAT ACTIONS & INITIATIVE PASS ECONOMY
+   ============================================================================ */
+
+function getActionTracker() {
+  if (!charState.actionTracker || typeof charState.actionTracker !== 'object') {
+    charState.actionTracker = { freeUsed: false, simpleUsed: 0, complexUsed: false, attackUsed: false, fullDefenseActive: false, fullMatrixDefActive: false };
+  }
+  return charState.actionTracker;
+}
+
+function resetActionEconomy(silent = false) {
+  charState.actionTracker = { freeUsed: false, simpleUsed: 0, complexUsed: false, attackUsed: false, fullDefenseActive: false, fullMatrixDefActive: false };
+  if (!silent) {
+    showToast('Action slots refreshed (1 Free • 2 Simple / 1 Complex).');
+    renderAll();
+  }
+}
+
+function nextInitiativePassAndRefresh() {
+  const tr = getInitTracker();
+  const hasInit = !!(tr.type && tr.score !== null && tr.score !== undefined);
+  const prevAt = getActionTracker();
+  // Full Defense / Full Matrix Defense persist for the rest of the Combat Turn
+  charState.actionTracker = {
+    freeUsed: false, simpleUsed: 0, complexUsed: false, attackUsed: false,
+    fullDefenseActive: !!prevAt.fullDefenseActive,
+    fullMatrixDefActive: !!prevAt.fullMatrixDefActive
+  };
+  if (hasInit) {
+    syncInitTracker();
+    pushInitHistory(tr);
+    const prevS = parseInt(tr.score, 10) || 0;
+    tr.score = prevS - 10;
+    pushRollHistory({ kind: 'init', label: 'Next Pass (-10 Init)', score: tr.score, detail: `${prevS} → ${tr.score} (Actions refreshed)` });
+    showToast(`Next Pass: Init ${prevS} → ${tr.score}${tr.score <= 0 ? ' (Done for Turn)' : ' • Actions refreshed'}`);
+  } else {
+    showToast('Actions refreshed (no active Initiative score to deduct).');
+  }
+  renderAll();
+}
+
+function toggleFreeActionSlot() {
+  const at = getActionTracker();
+  at.freeUsed = !at.freeUsed;
+  renderAll();
+}
+
+function toggleSimpleSlot(slotNum) {
+  const at = getActionTracker();
+  if (at.complexUsed) {
+    at.complexUsed = false;
+    at.simpleUsed = slotNum === 1 ? 0 : 1;
+  } else {
+    at.simpleUsed = (at.simpleUsed >= slotNum) ? (slotNum - 1) : slotNum;
+  }
+  renderAll();
+}
+
+function toggleComplexSlot() {
+  const at = getActionTracker();
+  if (at.complexUsed) {
+    at.complexUsed = false;
+    at.simpleUsed = 0;
+  } else {
+    at.complexUsed = true;
+    at.simpleUsed = 2;
+  }
+  renderAll();
+}
+
+function spendActionSlot(actionType, label, isAttack = false, interruptCost = 0) {
+  const at = getActionTracker();
+  if (actionType === 'free') {
+    at.freeUsed = true;
+    showToast(`Used Free Action: ${label}`);
+  } else if (actionType === 'simple') {
+    if (at.complexUsed || at.simpleUsed >= 2) {
+      showToast('No Simple Actions left this pass — use Next Pass (-10 Init) or Refresh.');
+      return;
+    }
+    at.simpleUsed = Math.min(2, (at.simpleUsed || 0) + 1);
+    if (isAttack) at.attackUsed = true;
+    const left = 2 - at.simpleUsed;
+    showToast(`Used Simple: ${label} (${left} Simple left)`);
+  } else if (actionType === 'complex') {
+    if (at.complexUsed || at.simpleUsed > 0) {
+      showToast('Complex Action requires both Simple slots (0/2 used).');
+      return;
+    }
+    at.complexUsed = true;
+    at.simpleUsed = 2;
+    if (isAttack) at.attackUsed = true;
+    showToast(`Used Complex: ${label} (Action Phase complete)`);
+  } else if (actionType === 'interrupt') {
+    const tr = getInitTracker();
+    const cost = Math.abs(Number(interruptCost) || 5);
+    if (tr.type && tr.score !== null && tr.score !== undefined) {
+      syncInitTracker();
+      const prevS = parseInt(tr.score, 10) || 0;
+      if (prevS < cost) {
+        showToast(`Not enough Initiative Score (${prevS}) for ${label} (needs ${cost}).`);
+        return;
+      }
+      pushInitHistory(tr);
+      tr.score = prevS - cost;
+      if (label === 'Full Defense') at.fullDefenseActive = true;
+      if (label === 'Full Matrix Defense') at.fullMatrixDefActive = true;
+      pushRollHistory({ kind: 'init', label: `Interrupt: ${label} (-${cost})`, score: tr.score, detail: `${prevS} → ${tr.score}` });
+      showToast(`Interrupt ${label} (-${cost} Init): ${prevS} → ${tr.score}`);
+    } else {
+      if (label === 'Full Defense') at.fullDefenseActive = true;
+      if (label === 'Full Matrix Defense') at.fullMatrixDefActive = true;
+      showToast(`Interrupt: ${label} (-${cost} Init — no active tracker)`);
+    }
+  }
+  renderAll();
+}
+
+function toggleActionGroupCollapse(groupKey) {
+  if (!uiFilters.collapsedActionGroups) uiFilters.collapsedActionGroups = {};
+  uiFilters.collapsedActionGroups[groupKey] = !uiFilters.collapsedActionGroups[groupKey];
+  renderActionsTab();
+}
+
+function setAllActionGroupsCollapsed(collapsed) {
+  uiFilters.collapsedActionGroups = {
+    free: collapsed, simple: collapsed, complex: collapsed, interrupt: collapsed
+  };
+  renderActionsTab();
+}
+
+function openQuickInterruptDefenseRoll(mode, skillName) {
+  const d = calcDerivedStats();
+  const useWound = !!charState.applyWoundModToSheet;
+  const wMod = useWound ? d.woundMod : 0;
+  const sPen = getSustainedInfo().penalty;
+  const skR = skillName ? getEffectiveSkillRating(skillName).rating : 0;
+  const pool = Math.max(0, d.defense + skR + wMod + sPen);
+  openDiceRollModal({
+    label: `${mode} Defense (${skillName})`,
+    subtitle: `Interrupt (-5 Init) • Defense (${d.defense}) + ${skillName} (${skR}) [Physical]`,
+    basePool: pool,
+    limit: d.physLimit,
+    limitLabel: 'Physical Limit',
+    meta: 'Single attack only; using a skill applies Physical Limit (SR5 p. 190–191)'
+  });
+}
+
+function openQuickDrawRoll(weaponId) {
+  const w = charState.gear.find(x => String(x.id) === String(weaponId));
+  if (!w) return;
+  const d = calcDerivedStats();
+  const useWound = !!charState.applyWoundModToSheet;
+  const sk = w.skill || 'Pistols';
+  const skR = getEffectiveSkillRating(sk).rating;
+  const rea = getAttrTotal('REA');
+  const mod = (useWound ? d.woundMod : 0) + getSustainedInfo().penalty;
+  const pool = Math.max(0, skR + rea + mod);
+  openDiceRollModal({
+    label: `Quick Draw (${w.name})`,
+    subtitle: `${sk} (${skR}) + REA (${rea}) [Physical] — Threshold 3 (2 w/ Quick-Draw Holster)`,
+    basePool: pool,
+    limit: d.physLimit,
+    limitLabel: 'Physical Limit',
+    meta: 'Success: draw & fire in one Simple Action. Fail: clears weapon only.'
+  });
+}
+
+function openSprintRoll() {
+  const d = calcDerivedStats();
+  const useWound = !!charState.applyWoundModToSheet;
+  const runP = getSkillDicePool('Running', useWound, true);
+  const runEff = getEffectiveSkillRating('Running');
+  const sprintStep = (charState.metatype === 'Dwarf' || charState.metatype === 'Troll') ? 1 : 2;
+  openDiceRollModal({
+    label: 'Sprint (Running)',
+    subtitle: `Complex Action • Running + STR [Physical] • +${sprintStep}m/hit to Run (${d.run}m)`,
+    basePool: runP.pool,
+    specLabel: (!runP.noSpec && runEff.spec) ? runEff.spec : '',
+    useSpec: false,
+    noEdge: !!runP.noSpec,
+    limit: d.physLimit,
+    limitLabel: 'Physical Limit',
+    meta: `Run Rate ${d.run}m + ${sprintStep}m per hit (${charState.metatype})`
+  });
+}
+
+function openStandUpRoll() {
+  const d = calcDerivedStats();
+  const bod = getAttrTotal('BOD');
+  const wil = getAttrTotal('WIL');
+  const pool = Math.max(0, bod + wil + d.woundMod + getSustainedInfo().penalty);
+  openDiceRollModal({
+    label: 'Stand Up (Wounded)',
+    subtitle: `Simple Action • BOD (${bod}) + WIL (${wil}) (Threshold 2, Wound Mod ${d.woundMod})`,
+    basePool: pool,
+    limit: null,
+    limitLabel: 'None',
+    meta: 'Threshold 2 to stand up while wounded (SR5 p. 166)'
+  });
+}
+
+function getCharacterActions() {
+  const d = calcDerivedStats();
+  const mOpt = getMagicOption();
+  const gear = charState.gear || [];
+  const firearms = gear.filter(g => g.cat === 'Firearms');
+  const meleeWeaps = gear.filter(g => g.cat === 'Melee' && !['Projectile', 'Thrown'].includes(g.sub));
+  const bows = gear.filter(g => g.cat === 'Melee' && g.sub === 'Projectile' && /\bbow\b/i.test(g.name || ''));
+  const crossbows = gear.filter(g => g.cat === 'Melee' && g.sub === 'Projectile' && /crossbow/i.test(g.name || ''));
+  const thrownWeaps = gear.filter(g => (g.cat === 'Melee' && g.sub === 'Thrown') || (g.cat === 'Accessories' && g.sub === 'Grenade'));
+  const allWeapons = [...firearms, ...meleeWeaps, ...bows, ...crossbows, ...thrownWeaps];
+
+  const hasSmartgun = firearms.some(w => {
+    const std = getWeaponStandardMods(w);
+    const att = gear.filter(m => !isAmmoItem(m) && String(m.attachedTo) === String(w.id));
+    return std.some(s => /smartgun/i.test(s)) || att.some(m => /smartgun/i.test(m.name || ''));
+  });
+  const hasClipSmartgun = firearms.some(w => {
+    if (!/\(c\)/i.test(w.ammo || '')) return false;
+    const std = getWeaponStandardMods(w);
+    const att = gear.filter(m => !isAmmoItem(m) && String(m.attachedTo) === String(w.id));
+    return std.some(s => /smartgun/i.test(s)) || att.some(m => /smartgun/i.test(m.name || ''));
+  });
+  const hasClipGun = firearms.some(w => /\(c\)/i.test(w.ammo || ''));
+  const complexReloadGuns = firearms.filter(w => /\((?:m|cy|b|d|belt|ml)\)/i.test(w.ammo || ''));
+  const multiModeGuns = firearms.filter(w => String(w.mode || '').includes('/') || w.sub === 'Shotgun');
+  const burstOrFaGuns = firearms.filter(w => /\b(?:SA|BF|FA)\b/i.test(w.mode || ''));
+  const quickDrawWeaps = [
+    ...firearms.filter(w => ['Taser', 'Hold-Out', 'Light Pistol', 'Heavy Pistol', 'Machine Pistol'].includes(w.sub)),
+    ...thrownWeaps
+  ];
+  const hasHiddenSlide = gear.some(g => /hidden arm slide/i.test(g.name || ''));
+  const hasCyberdeck = gear.some(g => g.cat === 'Electronics' && g.sub === 'Cyberdeck');
+  const hasCommlink = gear.some(g => (g.cat === 'Electronics' && g.sub === 'Commlink') || /commlink/i.test(g.name || ''));
+  const isTechno = mOpt.id === 'technomancer';
+  const hasMatrixAccess = hasCyberdeck || hasCommlink || isTechno;
+  const hasControlRig = gear.some(g => g.cat === 'Augmentations' && /control rig/i.test(g.name || ''));
+  const hasVehicles = gear.some(g => g.cat === 'Vehicles');
+  const hasDNI = isTechno || hasCyberdeck || hasControlRig || gear.some(g => /datajack|trodes|commlink \(implanted\)/i.test(g.name || ''));
+
+  const canCastSpells = (mOpt.id === 'magician' || mOpt.id === 'mystic_adept' || (mOpt.id === 'aspected' && (!charState.priorityFreeGroup || charState.priorityFreeGroup === 'Sorcery'))) && (charState.spells.length > 0 || getEffectiveSkillRating('Spellcasting').rating > 0);
+  const canAstralPerceive = (mOpt.id === 'magician' || mOpt.id === 'mystic_adept' || charState.adeptPowers.some(p => p.name === 'Astral Perception'));
+  const canAstralProject = (mOpt.id === 'magician');
+  const hasBondedFocus = gear.some(g => g.cat === 'Magical' && g.sub === 'Focus' && g.bonded);
+  const hasSummoning = getEffectiveSkillRating('Summoning').rating > 0;
+  const hasBinding = getEffectiveSkillRating('Binding').rating > 0;
+  const hasBanishing = getEffectiveSkillRating('Banishing').rating > 0;
+  const hasGunnery = getEffectiveSkillRating('Gunnery').rating > 0;
+  const hasUnarmed = getEffectiveSkillRating('Unarmed Combat').rating > 0;
+  const hasGymnastics = getEffectiveSkillRating('Gymnastics').rating > 0;
+  const parrySkill = ['Blades', 'Clubs', 'Exotic Melee Weapon'].find(sk => getEffectiveSkillRating(sk).rating > 0 && meleeWeaps.some(w => w.skill === sk));
+
+  const maxAim = Math.ceil(getAttrTotal('WIL') / 2);
+  const agi = getAttrTotal('AGI');
+  const useWound = !!charState.applyWoundModToSheet;
+  const firstFirearm = firearms[0] || null;
+  const firstBow = bows[0] || crossbows[0] || null;
+  const firstThrown = thrownWeaps[0] || null;
+  const firstMelee = meleeWeaps[0] || null;
+
+  const free = [];
+  const simple = [];
+  const complex = [];
+  const interrupt = [];
+
+  // ================= FREE ACTIONS =================
+  free.push({ name: 'Call a Shot', cat: 'Combat', desc: 'Combine with an Attack action for Called Shot effects (usually -4 dice; SR5 p. 178).' });
+  free.push({ name: 'Multiple Attacks', cat: 'Combat', desc: 'Split your attack dice pool across multiple targets in the same Action Phase (SR5 p. 196).' });
+  free.push({ name: 'Run', cat: 'Movement', desc: `Declare Running up to ${d.run}m this Combat Turn (Walk rate is ${d.walk}m; -2 to attacks while running).` });
+  free.push({ name: 'Drop Prone', cat: 'Movement', desc: 'Kneel or drop prone if not surprised (+1 Defense vs. ranged, -2 Defense vs. melee).' });
+  free.push({ name: 'Drop Object', cat: 'Gear', desc: 'Drop one or two held objects immediately.' });
+  free.push({ name: 'Speak / Text / Transmit Phrase', cat: 'Social / Misc', desc: 'Say a short sentence, gesture, or send a quick DNI text phrase.' });
+  if (hasDNI || hasSmartgun) {
+    free.push({ name: 'Change Linked Device Mode', cat: 'Gear', desc: 'Switch firing mode on a smartgun, toggle linked cyberware/optics, or toggle wireless via DNI.' });
+  }
+  if (hasClipSmartgun) {
+    free.push({ name: 'Eject Smartgun Clip', cat: 'Combat', desc: 'Mentally eject a clip from a linked smartgun (still takes a Simple Action to insert a new clip).' });
+  }
+  if (hasHiddenSlide) {
+    free.push({ name: 'Ready Weapon (Hidden Arm Slide)', cat: 'Gear', desc: 'Snap a concealed hold-out or light pistol into your hand as a Free Action.' });
+  }
+  if (hasCyberdeck) {
+    free.push({ name: 'Reconfigure Deck (Swap ASDF)', cat: 'Matrix', desc: 'Swap any two Matrix attributes on your Cyberdeck.' });
+    free.push({ name: 'Load / Unload / Swap Program', cat: 'Matrix', desc: 'Load, unload, or swap running programs on your Cyberdeck.' });
+  }
+  charState.adeptPowers.forEach((p, idx) => {
+    const pKey = getAdeptPowerKey(p).replace(/'/g, "\\'");
+    const lvl = Number(p.level) || 1;
+    if (p.name === 'Adrenaline Boost') {
+      free.push({
+        name: `Adrenaline Boost ${lvl}`, cat: 'Adept',
+        desc: `+${lvl * 2} Initiative Score for this Combat Turn (resist ${lvl}S Drain at start of next turn).`,
+        extraBtn: `<button type="button" class="sm" onclick="toggleActiveAdeptPower('${pKey}')">Toggle</button>`,
+        rollJs: `openAdeptPowerRollModal(${idx}, 'adrenaline_drain')`, rollLabel: 'Drain'
+      });
+    } else if (p.name === 'Killing Hands') {
+      free.push({
+        name: 'Killing Hands', cat: 'Adept',
+        desc: 'Choose Physical or Stun unarmed damage; counts as magical/astral.',
+        extraBtn: `<button type="button" class="sm" onclick="toggleActiveAdeptPower('${pKey}')">Toggle</button>`
+      });
+    } else if (p.name === 'Voice Control') {
+      free.push({
+        name: `Voice Control ${lvl}`, cat: 'Adept',
+        desc: `Modulate, mimic (+${lvl}d Impersonation), or throw voice up to ${d.effMAG * 5}m.`,
+        rollJs: `openAdeptPowerRollModal(${idx}, 'voice_mimic')`, rollLabel: 'Mimic'
+      });
+    }
+  });
+
+  // ================= SIMPLE ACTIONS =================
+  simple.push({
+    name: 'Observe in Detail', cat: 'Social / Misc',
+    desc: 'Take a closer look/listen with a Perception test.',
+    rollJs: `openSkillRollModal('Perception')`, rollLabel: `Perception (${getSkillDicePool('Perception', useWound, true).pool}d)`
+  });
+  simple.push({
+    name: 'Take Cover', cat: 'Combat',
+    desc: 'Move behind cover (+2 Defense for Partial Cover, +4 Defense for Good Cover).'
+  });
+  simple.push({
+    name: 'Stand Up', cat: 'Movement',
+    desc: `Rise from prone.${d.woundMod < 0 ? ' Wounded: requires BOD + WIL (2) test.' : ''}`,
+    rollJs: d.woundMod < 0 ? `openStandUpRoll()` : '', rollLabel: 'BOD+WIL (2)'
+  });
+  simple.push({ name: 'Pick Up / Put Down Object', cat: 'Gear', desc: 'Carefully pick up an item within reach or set down a held object.' });
+  simple.push({ name: 'Use Simple Device / Change Device Mode', cat: 'Gear', desc: 'Press a button, trigger a simple gadget, or manually toggle a device mode.' });
+
+  if (allWeapons.length > 0) {
+    simple.push({ name: 'Ready / Draw Weapon', cat: 'Gear', desc: 'Draw a firearm, melee weapon, or grenade into your hand.' });
+  }
+  if (firearms.length > 0 || bows.length > 0 || crossbows.length > 0 || thrownWeaps.length > 0) {
+    simple.push({ name: 'Take Aim', cat: 'Combat', desc: `+1 dice pool OR +1 Accuracy on next ranged attack (stackable up to +${maxAim} = ⌈WIL/2⌉; lost if you take any other action).` });
+  }
+  if (firearms.length > 0) {
+    const gunNames = firearms.map(w => w.name).join(', ');
+    simple.push({
+      name: 'Fire Weapon (SS / SA / BF / FA)', cat: 'Combat', isAttack: true,
+      desc: `Fire a ready firearm (1 rd SS/SA, 3 rds BF, or 6 rds FA). Owned: ${gunNames}.`,
+      rollJs: `openWeaponRollModal('${firstFirearm.id}')`, rollLabel: firearms.length === 1 ? firstFirearm.name : 'Fire Primary'
+    });
+  }
+  if (multiModeGuns.length > 0) {
+    simple.push({ name: 'Change Gun Mode / Choke', cat: 'Combat', desc: 'Manually switch firing mode or shotgun choke (Free Action if wireless Smartgun).' });
+  }
+  if (hasClipGun) {
+    simple.push({ name: 'Remove / Insert Clip (c)', cat: 'Gear', desc: '1 Simple Action to remove an empty clip; 1 Simple Action to insert a fresh clip.' });
+  }
+  if (quickDrawWeaps.length > 0) {
+    const qdw = quickDrawWeaps[0];
+    simple.push({
+      name: 'Quick Draw', cat: 'Combat', isAttack: true,
+      desc: 'Draw and fire a pistol or small thrown weapon in one Simple Action (Weapon Skill + REA [Phys] (3)).',
+      rollJs: `openQuickDrawRoll('${qdw.id}')`, rollLabel: 'Quick Draw'
+    });
+  }
+  if (bows.length > 0) {
+    simple.push({ name: 'Nock Arrow (Bow)', cat: 'Gear', desc: 'Insert 1 arrow onto your bowstring (use Complex "Load and Fire Bow" to do both at once).' });
+  }
+  if (bows.length > 0 || crossbows.length > 0) {
+    simple.push({
+      name: bows.length > 0 ? 'Fire Bow' : 'Fire Crossbow', cat: 'Combat', isAttack: true,
+      desc: `Fire a loaded ${bows.length > 0 ? 'bow' : 'crossbow'} (${firstBow.name}).`,
+      rollJs: `openWeaponRollModal('${firstBow.id}')`, rollLabel: firstBow.name
+    });
+  }
+  if (thrownWeaps.length > 0) {
+    simple.push({
+      name: 'Throw Weapon / Grenade', cat: 'Combat', isAttack: true,
+      desc: `Throw a ready grenade or thrown weapon (${thrownWeaps.map(w => w.name).join(', ')}).`,
+      rollJs: firstThrown.cat === 'Melee' ? `openWeaponRollModal('${firstThrown.id}')` : `openSkillRollModal('Throwing Weapons')`,
+      rollLabel: 'Throw'
+    });
+  }
+  if (canCastSpells) {
+    simple.push({
+      name: 'Reckless Spellcasting', cat: 'Magic', isAttack: true,
+      desc: 'Cast a spell as a Simple Action at the cost of +3 Drain (SR5 p. 281).',
+      rollJs: charState.spells.length > 0 ? `openSpellRollModal(0)` : `openSkillRollModal('Spellcasting')`,
+      rollLabel: 'Cast'
+    });
+  }
+  if (hasBondedFocus) {
+    simple.push({ name: 'Activate Focus', cat: 'Magic', desc: 'Activate one of your bonded foci (visible on the astral plane while active).' });
+  }
+  if (canAstralPerceive) {
+    const astP = charState.adeptPowers.find(p => p.name === 'Astral Perception');
+    simple.push({
+      name: 'Shift Perception (Astral)', cat: astP ? 'Adept' : 'Magic',
+      desc: 'Switch to or from Astral Perception (Dual-Natured, -2 dice to physical-plane tests while active).',
+      extraBtn: astP ? `<button type="button" class="sm" onclick="toggleActiveAdeptPower('${getAdeptPowerKey(astP).replace(/'/g,"\\'")}')">Toggle</button>` : ''
+    });
+  }
+  if (hasSummoning || hasBinding) {
+    simple.push({ name: 'Call / Command / Dismiss Spirit', cat: 'Magic', desc: 'Call a standby spirit, issue a service command, or dismiss a spirit.' });
+  }
+  charState.adeptPowers.forEach((p, idx) => {
+    const pKey = getAdeptPowerKey(p).replace(/'/g, "\\'");
+    if (p.name === 'Attribute Boost') {
+      const target = p.target || 'AGI';
+      const lvl = Number(p.level) || 1;
+      simple.push({
+        name: `Attribute Boost [${target}]`, cat: 'Adept',
+        desc: `Roll MAG + ${lvl} (${d.effMAG + lvl}d) to boost ${target} dice pools by +1/hit for 2×hits turns.`,
+        extraBtn: `<button type="button" class="sm" onclick="openAdeptPowerModal('${pKey}')">Activate</button>`,
+        rollJs: `openAdeptPowerRollModal(${idx}, 'attr_boost')`, rollLabel: 'Roll'
+      });
+    } else if (p.name === 'Wall Running') {
+      simple.push({
+        name: 'Wall Running (Up Wall)', cat: 'Adept',
+        desc: `Run vertically up a sheer wall (Running + STR [MAG ${d.effMAG}], 1m per hit; combine with Sprint to run across).`,
+        rollJs: `openAdeptPowerRollModal(${idx}, 'wall_up')`, rollLabel: 'Up Wall'
+      });
+    }
+  });
+  if (hasMatrixAccess) {
+    simple.push({ name: 'Matrix Simple Actions', cat: 'Matrix', desc: 'Send Message, Change Icon, Switch Interface Mode (AR ↔ VR), Invite Mark, or Jack Out.' });
+  }
+  if (isTechno || getEffectiveSkillRating('Compiling').rating > 0) {
+    simple.push({ name: 'Call / Command / Dismiss Sprite', cat: 'Matrix', desc: 'Call a registered sprite from standby, give a task, or dismiss it.' });
+  }
+
+  // ================= COMPLEX ACTIONS =================
+  complex.push({
+    name: 'Melee Attack', cat: 'Combat', isAttack: true,
+    desc: firstMelee ? `Strike with ${meleeWeaps.map(w => w.name).join(', ')} or Unarmed Combat.` : 'Make an Unarmed Combat melee attack.',
+    rollJs: firstMelee ? `openWeaponRollModal('${firstMelee.id}')` : `openSkillRollModal('Unarmed Combat')`,
+    rollLabel: firstMelee ? firstMelee.name : 'Unarmed'
+  });
+  complex.push({
+    name: 'Sprint', cat: 'Movement',
+    desc: `Increase Run rate (${d.run}m) by +${(charState.metatype === 'Dwarf' || charState.metatype === 'Troll') ? 1 : 2}m per Running + STR [Phys] hit.`,
+    rollJs: `openSprintRoll()`, rollLabel: `Sprint (${getSkillDicePool('Running', useWound, true).pool}d)`
+  });
+  if (burstOrFaGuns.length > 0) {
+    complex.push({
+      name: 'Fire Semi-Auto Burst / Long Burst / Full-Auto', cat: 'Combat', isAttack: true,
+      desc: 'SA Burst (3 rds, -2 Def), Long Burst (6 rds, -5 Def), Full-Auto (10 rds, -9 Def), or Suppressive Fire (20 rds).',
+      rollJs: `openWeaponRollModal('${burstOrFaGuns[0].id}')`, rollLabel: burstOrFaGuns[0].name
+    });
+  }
+  if (bows.length > 0) {
+    complex.push({
+      name: 'Load and Fire Bow', cat: 'Combat', isAttack: true,
+      desc: `Nock an arrow and fire ${bows[0].name} in a single Complex Action.`,
+      rollJs: `openWeaponRollModal('${bows[0].id}')`, rollLabel: bows[0].name
+    });
+  }
+  if (complexReloadGuns.length > 0) {
+    complex.push({
+      name: 'Reload Weapon (Complex)', cat: 'Gear',
+      desc: `Insert ${agi} rounds (AGI) into internal mag (m)/cylinder (cy), 2 rds break-action (b), or swap drum (d)/belt: ${complexReloadGuns.map(w => w.name).join(', ')}.`
+    });
+  }
+  if (canCastSpells) {
+    complex.push({
+      name: 'Cast Spell', cat: 'Magic', isAttack: true,
+      desc: `Cast a spell at Force 1–${Math.max(6, d.effMAG * 2)} (Overcasting > F${d.effMAG} causes Physical Drain).`,
+      rollJs: charState.spells.length > 0 ? `openSpellRollModal(0)` : `openSkillRollModal('Spellcasting')`,
+      rollLabel: `Spellcasting (${getSkillDicePool('Spellcasting', useWound, true).pool}d)`
+    });
+  }
+  if (hasSummoning) {
+    complex.push({
+      name: 'Summon Spirit', cat: 'Magic',
+      desc: 'Summon a spirit of your tradition (Summoning + MAG [Force] vs. Force; Drain = 2× Spirit hits).',
+      rollJs: `openSkillRollModal('Summoning')`, rollLabel: `Summoning (${getSkillDicePool('Summoning', useWound, true).pool}d)`
+    });
+  }
+  if (hasBanishing) {
+    complex.push({
+      name: 'Banish Spirit', cat: 'Magic',
+      desc: 'Disrupt a spirit\'s services (Banishing + MAG [Astral] vs. Force; Drain = 2× Spirit hits).',
+      rollJs: `openSkillRollModal('Banishing')`, rollLabel: `Banishing (${getSkillDicePool('Banishing', useWound, true).pool}d)`
+    });
+  }
+  if (canAstralProject) {
+    complex.push({ name: 'Astral Projection', cat: 'Magic', desc: 'Leave your physical body and project into Astral Space (Astral Init: ' + d.astralInit + ').' });
+  }
+  if (hasControlRig) {
+    complex.push({ name: 'Rigger Jump In', cat: 'Vehicle', desc: 'Jump into a rigger-adapted vehicle or drone via your Control Rig.' });
+  }
+  if (hasVehicles || hasGunnery) {
+    complex.push({
+      name: 'Fire Mounted / Vehicle Weapon', cat: 'Vehicle', isAttack: true,
+      desc: 'Fire a weapon mounted on a vehicle or drone using Gunnery.',
+      rollJs: `openSkillRollModal('Gunnery')`, rollLabel: `Gunnery (${getSkillDicePool('Gunnery', useWound, true).pool}d)`
+    });
+  }
+  if (hasCyberdeck || isTechno) {
+    complex.push({
+      name: 'Matrix Hacking / Combat Actions', cat: 'Matrix',
+      desc: 'Hack on the Fly, Brute Force, Data Spike, Matrix Perception, Edit File, Crack File, Spoof Command, Hide, Reboot, Trace Icon.',
+      rollJs: `openSkillRollModal('Hacking')`, rollLabel: `Hacking (${getSkillDicePool('Hacking', useWound, true).pool}d)`
+    });
+  }
+  if (isTechno) {
+    complex.push({
+      name: 'Thread Complex Form', cat: 'Matrix',
+      desc: 'Thread a Resonance Complex Form (Software + RES [Level]; Fading resisted with WIL + RES).',
+      rollJs: charState.complexForms.length > 0 ? `openComplexFormRollModal(0)` : `openSkillRollModal('Software')`,
+      rollLabel: 'Thread'
+    });
+    if (getEffectiveSkillRating('Compiling').rating > 0) {
+      complex.push({
+        name: 'Compile Sprite', cat: 'Matrix',
+        desc: 'Compile a Sprite from the Resonance (Compiling + RES [Level] vs. Level).',
+        rollJs: `openSkillRollModal('Compiling')`, rollLabel: `Compiling (${getSkillDicePool('Compiling', useWound, true).pool}d)`
+      });
+    }
+  }
+  complex.push({ name: 'Use Skill', cat: 'Social / Misc', desc: 'Use any general Active or Knowledge skill requiring focused effort.' });
+
+  // ================= INTERRUPT ACTIONS =================
+  interrupt.push({
+    name: 'Full Defense', cat: 'Combat', cost: 10,
+    desc: `Add Willpower (+${getAttrTotal('WIL')}) to all Defense tests for the rest of the Combat Turn (Total: ${d.fullDefense}d).`,
+    rollJs: `openDerivedRollModal('fullDefense')`, rollLabel: `Full Def (${d.fullDefense}d)`
+  });
+  if (hasGymnastics) {
+    const gR = getEffectiveSkillRating('Gymnastics').rating;
+    interrupt.push({
+      name: 'Dodge', cat: 'Combat', cost: 5,
+      desc: `Add Gymnastics (+${gR}) to Defense against one incoming attack (Total: ${d.defense + gR}d).`,
+      rollJs: `openQuickInterruptDefenseRoll('Dodge', 'Gymnastics')`, rollLabel: `Dodge (${d.defense + gR}d)`
+    });
+  }
+  if (hasUnarmed) {
+    const uR = getEffectiveSkillRating('Unarmed Combat').rating;
+    interrupt.push({
+      name: 'Block', cat: 'Combat', cost: 5,
+      desc: `Add Unarmed Combat (+${uR}) to Defense against one melee attack (Total: ${d.defense + uR}d).`,
+      rollJs: `openQuickInterruptDefenseRoll('Block', 'Unarmed Combat')`, rollLabel: `Block (${d.defense + uR}d)`
+    });
+  }
+  if (parrySkill) {
+    const pR = getEffectiveSkillRating(parrySkill).rating;
+    interrupt.push({
+      name: `Parry (${parrySkill})`, cat: 'Combat', cost: 5,
+      desc: `Add ${parrySkill} (+${pR}) to Defense against one melee attack with a ready melee weapon (Total: ${d.defense + pR}d).`,
+      rollJs: `openQuickInterruptDefenseRoll('Parry', '${parrySkill}')`, rollLabel: `Parry (${d.defense + pR}d)`
+    });
+  }
+  const mpIdx = charState.adeptPowers.findIndex(p => p.name === 'Missile Parry');
+  if (mpIdx >= 0) {
+    const mpLvl = Number(charState.adeptPowers[mpIdx].level) || 1;
+    interrupt.push({
+      name: `Missile Parry ${mpLvl}`, cat: 'Adept', cost: 5,
+      desc: `With 1 empty hand, add +${mpLvl} to Defense vs. slow projectiles (net hits catch it).`,
+      rollJs: `openAdeptPowerRollModal(${mpIdx}, 'missile_parry')`, rollLabel: `Parry (${d.defense + mpLvl}d)`
+    });
+  }
+  interrupt.push({ name: 'Hit the Dirt', cat: 'Movement', cost: 5, desc: 'Drop prone immediately to avoid Suppressive Fire (no REA + Edge test needed).' });
+  interrupt.push({
+    name: 'Intercept', cat: 'Combat', cost: 5,
+    desc: 'Make a melee attack against an opponent moving past you within Reach (1m + Reach).',
+    rollJs: firstMelee ? `openWeaponRollModal('${firstMelee.id}')` : `openSkillRollModal('Unarmed Combat')`,
+    rollLabel: 'Attack'
+  });
+  if (hasMatrixAccess) {
+    interrupt.push({
+      name: 'Full Matrix Defense', cat: 'Matrix', cost: 10,
+      desc: `Add Willpower (+${getAttrTotal('WIL')}) to all Matrix Defense tests against Attack actions for the rest of the Combat Turn (SR5 p. 240).`
+    });
+  }
+
+  return { free, simple, complex, interrupt };
+}
+
+function renderActionsTab() {
+  const container = document.getElementById('tab-actions');
+  if (!container) return;
+  const d = calcDerivedStats();
+  const at = getActionTracker();
+  const tr = getInitTracker();
+  const hasInit = !!(tr.type && tr.score !== null && tr.score !== undefined);
+  const actions = getCharacterActions();
+
+  const allList = [...actions.free, ...actions.simple, ...actions.complex, ...actions.interrupt];
+  const catOrder = ['Combat', 'Movement', 'Gear', 'Magic', 'Adept', 'Matrix', 'Vehicle', 'Social / Misc'];
+  const presentCats = catOrder.filter(c => allList.some(a => a.cat === c));
+  if (uiFilters.actionCat !== 'All' && !presentCats.includes(uiFilters.actionCat)) {
+    uiFilters.actionCat = 'All';
+  }
+  const activeCat = uiFilters.actionCat || 'All';
+  const q = (uiFilters.actionSearch || '').trim().toLowerCase();
+
+  const filterFn = (a) => {
+    if (activeCat !== 'All' && a.cat !== activeCat) return false;
+    if (q && !(a.name.toLowerCase().includes(q) || a.desc.toLowerCase().includes(q) || a.cat.toLowerCase().includes(q))) return false;
+    return true;
+  };
+
+  const simpLeft = at.complexUsed ? 0 : Math.max(0, 2 - (at.simpleUsed || 0));
+  const complexAvail = !at.complexUsed && (at.simpleUsed || 0) === 0;
+  const initTypeLbl = tr.type === 'astralInit' ? 'Astral' : (tr.type === 'vrInit' ? 'Matrix VR' : 'Physical');
+  const prevScore = (hasInit && tr.history && tr.history.length > 0) ? tr.history[tr.history.length - 1] : null;
+  const canReset = hasInit && tr.initialScore !== null && tr.initialScore !== undefined && Number(tr.initialScore) !== Number(tr.score);
+
+  const initBarHtml = hasInit ? `
+    <div class="card" style="border-color:var(--cyan);">
+      <div class="card-header" style="margin-bottom:8px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span class="card-title">Active Initiative (${initTypeLbl})</span>
+          <span class="badge ${Number(tr.score) <= 0 ? 'rose' : 'cyan'}" style="font-size:14px;">${tr.score}</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="danger sm" onclick="nextInitiativePassAndRefresh()">Next Pass (-10) &amp; Refresh</button>
+          <button type="button" class="amber sm" onclick="adjustInitTracker('${tr.type}', -5)">-5</button>
+          ${prevScore !== null ? `<button type="button" class="sm" onclick="undoInitTracker('${tr.type}')">↩ Undo → ${prevScore}</button>` : ''}
+          ${canReset ? `<button type="button" class="sm" onclick="resetInitTracker('${tr.type}')">↺ Reset → ${tr.initialScore}</button>` : ''}
+          <button type="button" class="sm" onclick="clearInitTracker()">Clear</button>
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);">Synced live with your Character Sheet Initiative tile, Roll History, and Wound/Booster modifiers.</div>
+    </div>` : `
+    <div class="card">
+      <div class="card-header" style="margin-bottom:0;padding-bottom:0;border-bottom:none;">
+        <div>
+          <span class="card-title">Initiative</span>
+          <span class="mono" style="font-size:12px;color:var(--text-muted);margin-left:8px;">Physical: ${d.initBase} + ${d.initDice}D6</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="primary sm" onclick="rollInitTracker('init')">🎲 Roll Physical Init</button>
+          ${getMagicOption().attr === 'MAG' ? `<button type="button" class="sm" onclick="rollInitTracker('astralInit')">🎲 Astral</button>` : ''}
+          ${(d.livingPersona || d.deckMatrixInit) ? `<button type="button" class="sm" onclick="rollInitTracker('vrInit','cold')">🎲 VR Cold</button><button type="button" class="sm" onclick="rollInitTracker('vrInit','hot')">🎲 VR Hot</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+
+  const renderGroup = (key, title, badgeCls, items, typeKind) => {
+    const shown = items.filter(filterFn);
+    if (shown.length === 0) return '';
+    const collapsed = !!(uiFilters.collapsedActionGroups && uiFilters.collapsedActionGroups[key]);
+    const canSpendGroup = typeKind === 'free' ? true
+      : (typeKind === 'simple' ? simpLeft > 0
+      : (typeKind === 'complex' ? complexAvail : true));
+
+    const rowsHtml = shown.map(a => {
+      const safeName = a.name.replace(/'/g, "\\'");
+      const costNum = a.cost || 0;
+      const hasEnoughInit = (typeKind !== 'interrupt') || !hasInit || (Number(tr.score) >= costNum);
+      const canSpend = canSpendGroup && hasEnoughInit;
+      const useLbl = typeKind === 'interrupt' ? `-${costNum} Init` : 'Use';
+      return `<div class="action-row">
+        <div class="action-row-main">
+          <div class="action-row-title">
+            <span>${esc(a.name)}</span>
+            <span class="badge muted">${esc(a.cat)}</span>
+            ${a.isAttack ? '<span class="badge rose">Attack</span>' : ''}
+            ${typeKind === 'interrupt' ? `<span class="badge amber">-${costNum} Init</span>` : ''}
+          </div>
+          <div class="action-row-desc">${esc(a.desc)}</div>
+        </div>
+        <div class="action-row-btns">
+          ${a.extraBtn || ''}
+          ${a.rollJs ? `<button type="button" class="success sm" onclick="${a.rollJs}">🎲 ${esc(a.rollLabel || 'Roll')}</button>` : ''}
+          <button type="button" class="${typeKind === 'interrupt' ? 'amber' : 'primary'} sm" ${!canSpend ? 'disabled' : ''} onclick="spendActionSlot('${typeKind}', '${safeName}', ${!!a.isAttack}, ${costNum})">${useLbl}</button>
+        </div>
+      </div>`;
+    }).join('');
+
+    return `<div class="card">
+      <div class="card-header collapsible-hdr" style="margin-bottom:${collapsed ? '0' : '10px'};padding-bottom:${collapsed ? '0' : '8px'};border-bottom:${collapsed ? 'none' : '1px solid var(--border)'};" onclick="toggleActionGroupCollapse('${key}')">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="card-title">${collapsed ? '▸' : '▾'} ${title}</span>
+          <span class="badge ${badgeCls}">${shown.length}</span>
+        </div>
+        <span style="font-size:11px;color:var(--text-muted);">${collapsed ? 'Tap to expand' : 'Tap to collapse'}</span>
+      </div>
+      ${collapsed ? '' : `<div class="action-list">${rowsHtml}</div>`}
+    </div>`;
+  };
+
+  const activeType = uiFilters.actionType || 'all';
+  const groupsHtml = [
+    (activeType === 'all' || activeType === 'free') ? renderGroup('free', 'Free Actions (1 / Action Phase)', 'cyan', actions.free, 'free') : '',
+    (activeType === 'all' || activeType === 'simple') ? renderGroup('simple', 'Simple Actions (2 / Action Phase)', 'emerald', actions.simple, 'simple') : '',
+    (activeType === 'all' || activeType === 'complex') ? renderGroup('complex', 'Complex Actions (1 / Action Phase)', 'violet', actions.complex, 'complex') : '',
+    (activeType === 'all' || activeType === 'interrupt') ? renderGroup('interrupt', 'Interrupt Actions (Cost Initiative)', 'amber', actions.interrupt, 'interrupt') : ''
+  ].join('');
+
+  const activeSearchId = (document.activeElement && document.activeElement.id === 'action-search-input');
+  const selPos = activeSearchId ? document.activeElement.selectionStart : null;
+
+  container.innerHTML = `
+    ${initBarHtml}
+
+    <div class="card">
+      <div class="card-header" style="margin-bottom:10px;">
+        <span class="card-title">Action Phase Tracker</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="sm" onclick="resetActionEconomy()">↺ Refresh Actions</button>
+        </div>
+      </div>
+
+      <div class="action-slot-bar">
+        <button type="button" class="action-slot-pill ${at.freeUsed ? 'spent' : 'avail'}" title="Tap to toggle Free Action" onclick="toggleFreeActionSlot()">
+          Free: ${at.freeUsed ? 'Used' : '1 Left'}
+        </button>
+        <button type="button" class="action-slot-pill ${simpLeft >= 2 ? 'avail' : (simpLeft === 1 ? 'partial' : 'spent')}" title="Tap to toggle Simple slot 1" onclick="toggleSimpleSlot(1)">
+          Simple 1: ${(at.complexUsed || at.simpleUsed >= 1) ? 'Used' : 'Ready'}
+        </button>
+        <button type="button" class="action-slot-pill ${simpLeft >= 2 ? 'avail' : (simpLeft === 1 ? 'avail' : 'spent')}" title="Tap to toggle Simple slot 2" onclick="toggleSimpleSlot(2)">
+          Simple 2: ${(at.complexUsed || at.simpleUsed >= 2) ? 'Used' : 'Ready'}
+        </button>
+        <button type="button" class="action-slot-pill ${complexAvail ? 'avail' : 'spent'}" title="Tap to toggle Complex Action (uses both Simple slots)" onclick="toggleComplexSlot()">
+          Complex: ${complexAvail ? 'Available' : 'Unavailable'}
+        </button>
+        ${at.attackUsed ? `<span class="badge rose">Attack Used (1/Phase)</span>` : ''}
+        ${at.fullDefenseActive ? `<span class="badge emerald">Full Defense Active (+${getAttrTotal('WIL')}d)</span>` : ''}
+        ${at.fullMatrixDefActive ? `<span class="badge cyan">Full Matrix Def Active (+${getAttrTotal('WIL')}d)</span>` : ''}
+      </div>
+
+      <div class="chip-strip" style="margin-bottom:6px;">
+        <button type="button" class="sm ${activeType === 'all' ? 'primary' : ''}" onclick="uiFilters.actionType='all'; renderActionsTab()">All Types</button>
+        <button type="button" class="sm ${activeType === 'free' ? 'primary' : ''}" onclick="uiFilters.actionType='free'; renderActionsTab()">Free (${actions.free.length})</button>
+        <button type="button" class="sm ${activeType === 'simple' ? 'primary' : ''}" onclick="uiFilters.actionType='simple'; renderActionsTab()">Simple (${actions.simple.length})</button>
+        <button type="button" class="sm ${activeType === 'complex' ? 'primary' : ''}" onclick="uiFilters.actionType='complex'; renderActionsTab()">Complex (${actions.complex.length})</button>
+        <button type="button" class="sm ${activeType === 'interrupt' ? 'amber' : ''}" onclick="uiFilters.actionType='interrupt'; renderActionsTab()">Interrupt (${actions.interrupt.length})</button>
+      </div>
+
+      <div class="chip-strip" style="margin-bottom:8px;">
+        <button type="button" class="sm ${activeCat === 'All' ? 'primary' : ''}" onclick="uiFilters.actionCat='All'; renderActionsTab()">All (${allList.length})</button>
+        ${presentCats.map(c => {
+          const cnt = allList.filter(a => a.cat === c).length;
+          return `<button type="button" class="sm ${activeCat === c ? 'primary' : ''}" onclick="uiFilters.actionCat='${c}'; renderActionsTab()">${esc(c)} (${cnt})</button>`;
+        }).join('')}
+      </div>
+
+      <div class="filter-bar" style="margin-bottom:0;">
+        <input type="search" id="action-search-input" placeholder="Search available actions..." value="${esc(uiFilters.actionSearch || '')}" oninput="uiFilters.actionSearch=this.value; renderActionsTab()">
+        <button type="button" class="sm" onclick="setAllActionGroupsCollapsed(true)">Collapse All</button>
+        <button type="button" class="sm" onclick="setAllActionGroupsCollapsed(false)">Expand All</button>
+      </div>
+    </div>
+
+    ${groupsHtml || '<div class="card" style="color:var(--text-dim);font-size:13px;">No actions match your current filter.</div>'}
+  `;
+
+  if (activeSearchId) {
+    const sEl = document.getElementById('action-search-input');
+    if (sEl) {
+      sEl.focus();
+      if (selPos !== null) sEl.setSelectionRange(selPos, selPos);
+    }
+  }
 }
 
 function getInitTracker() {
@@ -6859,6 +7925,7 @@ function setInitTrackerScore(type, val) {
   const history = (prev.type === type && prev.score !== null && prev.score !== undefined) ? [...prev.history, Number(prev.score)].slice(-12) : [];
   const initialScore = (prev.type === type && prev.initialScore !== null && prev.initialScore !== undefined) ? prev.initialScore : parsed;
   charState.initTracker = { type, score: parsed, lastEffBase: effBase, lastInitDice: diceCount, initialScore, history };
+  charState.actionTracker = { freeUsed: false, simpleUsed: 0, complexUsed: false, attackUsed: false, fullDefenseActive: false, fullMatrixDefActive: false };
   renderAll();
 }
 
@@ -7612,6 +8679,11 @@ function openDetailPopup(kind, ref) {
           </div>
         </div>` : ''}
         ${aOpts ? `<div class="popup-edit-row"><span>Selection</span>${renderChoiceSelect(aOpts, p.target, `setAdeptPowerTarget(${idx}, this.value)`, p.name === 'Improved Potential' ? ' Limit' : '')}</div>` : ''}
+        ${(() => {
+          const rOpts = getAdeptPowerRollOptions(p);
+          if (rOpts.length === 0) return '';
+          return `<div class="popup-edit-actions" style="margin-bottom:4px;">${rOpts.map(o => `<button type="button" class="success sm" style="flex:1;" onclick="closeDetailPopup(); openAdeptPowerRollModal(${idx}, '${o.id}')">🎲 ${esc(o.btnLabel)}</button>`).join('')}</div>`;
+        })()}
         <div class="popup-edit-actions">
           ${actKind === 'attrBoost' ? `<button type="button" class="primary sm" onclick="closeDetailPopup(); openAdeptPowerModal('${safeKey}')">${act ? 'Edit Boost' : 'Activate Boost'}</button>` : ''}
           ${actKind && actKind !== 'attrBoost' ? `<button type="button" class="${act ? 'amber' : 'primary'} sm" onclick="toggleActiveAdeptPower('${safeKey}')">${act ? 'Deactivate' : 'Activate'}</button>` : ''}
@@ -12116,7 +13188,14 @@ function renderFullSheetTab() {
                   return `<tr class="drag-item" data-drag-list="adeptPowers" data-drag-key="${pIdx}">
                     <td><strong class="tap-item" title="Tap for power details &amp; edit" onclick="openDetailPopup('adept', ${pIdx})">${esc(p.name)}${p.perLevel?' '+p.level:''}${p.target?` [${esc(p.target)}]`:''}</strong>${badgeHtml}</td>
                     <td class="center mono">${(p.cost*p.level).toFixed(2)}</td>
-                    <td style="font-size:11px">${p.name === 'Attribute Boost' ? `<strong>Roll ${d.effMAG + (Number(p.level)||1)}d</strong> (MAG+Lvl) • ` : ''}${esc(p.desc)}</td>
+                    <td style="font-size:11px">${(() => {
+                      const rOpts = getAdeptPowerRollOptions(p);
+                      const pills = rOpts.length > 0
+                        ? `<div class="no-print" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:3px;">${rOpts.map(o => `<span class="roll-pill" style="font-size:11px;font-weight:700;color:var(--emerald);background:var(--emerald-dim);border:1px solid rgba(16,185,129,0.35);" title="Tap to roll ${esc(o.btnLabel)}" onclick="openAdeptPowerRollModal(${pIdx}, '${o.id}')">🎲 ${esc(o.shortLabel)}</span>`).join('')}</div>`
+                        : '';
+                      const printHint = p.name === 'Attribute Boost' ? `<span class="print-only"><strong>Roll ${d.effMAG + (Number(p.level)||1)}d</strong> (MAG+Lvl) • </span>` : '';
+                      return pills + printHint + esc(p.desc);
+                    })()}</td>
                     ${actionCell}
                   </tr>`;
                 }).join('')}
