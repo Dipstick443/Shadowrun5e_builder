@@ -1730,7 +1730,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v43</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v44</div>
       </div>
     </div>
   </div>
@@ -2125,7 +2125,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v43';
+const APP_VERSION = 'v44';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxNegQuality: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -2434,7 +2434,7 @@ const ADEPT_POWERS = [
   { name: 'Astral Perception', cost: 1.0, perLevel: false, desc: 'Perceive astral space as a Simple Action.' },
   { name: 'Attribute Boost', cost: 0.25, perLevel: true, desc: 'Boost AGI, BOD, REA, or STR (+1/hit, max +4) via Simple Action.' },
   { name: 'Combat Sense', cost: 0.5, perLevel: true, desc: '+1 die per level to Defense tests & Surprise.' },
-  { name: 'Critical Strike', cost: 0.5, perLevel: false, desc: '+1 DV to Unarmed Combat attacks.' },
+  { name: 'Critical Strike', cost: 0.5, perLevel: false, desc: '+1 DV to attacks with one chosen melee skill.' },
   { name: 'Danger Sense', cost: 0.25, perLevel: true, desc: '+1 die per level to Surprise tests.' },
   { name: 'Enhanced Accuracy', cost: 0.25, perLevel: false, desc: '+1 Accuracy for one chosen Combat skill.' },
   { name: 'Enhanced Perception', cost: 0.5, perLevel: true, desc: '+1 die per level to Perception & Assensing.' },
@@ -3142,11 +3142,22 @@ function clampStatsToLimits() {
   const eMax = getAttrMax('EDG');
   charState.attributes.EDG = Math.max(eMin, Math.min(eMax, Number(charState.attributes.EDG) || eMin));
 
-  // Clamp skills to chargen/career max
+  // Clamp skills, skill groups, and knowledge skills to chargen/career max
+  const maxCommon = charState.mode === 'career' ? 12 : 6;
+  Object.keys(charState.skillGroups || {}).forEach(gId => {
+    if ((Number(charState.skillGroups[gId]) || 0) > maxCommon) {
+      charState.skillGroups[gId] = maxCommon;
+    }
+  });
   Object.keys(charState.skills).forEach(sName => {
     const maxS = getSkillMax(sName);
     if (charState.skills[sName] && charState.skills[sName].rating > maxS) {
       charState.skills[sName].rating = maxS;
+    }
+  });
+  (charState.knowledgeSkills || []).forEach(ks => {
+    if (!ks.native && (Number(ks.rating) || 0) > maxCommon) {
+      ks.rating = maxCommon;
     }
   });
 }
@@ -3765,8 +3776,11 @@ function calcQualityCosts() {
 }
 
 function calcContactCosts() {
-  // Uses NATURAL unaugmented CHA per SR5 p. 95
-  const natCHA = Number(charState.attributes.CHA) || 1;
+  // Uses NATURAL unaugmented CharGen CHA per SR5 p. 95 (locked in Career Mode)
+  const lockAttrs = (charState.mode === 'career' && charState.chargenLock && charState.chargenLock.attributes)
+    ? charState.chargenLock.attributes
+    : charState.attributes;
+  const natCHA = Number(lockAttrs.CHA) || 1;
   const freePoints = natCHA * (charState.campaignLevel === 'prime' ? 6 : 3);
   const totalPoints = charState.contacts.reduce((s, c) => s + (Number(c.conn) || 1) + (Number(c.loy) || 1), 0);
   const karmaSpent = Math.max(0, totalPoints - freePoints);
@@ -6197,7 +6211,7 @@ function openDetailPopup(kind, ref) {
       ${makeStat('Source', eff.source || 'Untrained')}
     </div>`);
     if (!blocked) {
-      parts.push(`<div class="kv-row"><span>Pool Breakdown</span><strong class="mono" style="font-size:12px;color:var(--emerald);text-align:right;">${esc(breakdown.join(' + '))} = ${pool.pool}d${eff.spec ? ` (${pool.pool + 2}d spec)` : ''}</strong></div>`);
+      parts.push(`<div class="kv-row"><span>Pool Breakdown</span><strong class="mono" style="font-size:12px;color:var(--emerald);text-align:right;">${esc(breakdown.join(' + '))} = ${pool.pool}d${(eff.spec && !pool.noSpec) ? ` (${pool.pool + 2}d spec)` : ''}</strong></div>`);
     }
     if (sName === 'Counterspelling' && eff.rating > 0 && !blocked) {
       parts.push(`<div class="kv-row"><span>Spell Defense / Dispelling</span><strong class="mono" style="font-size:12px;color:var(--violet);">+${eff.rating}d (max ${d.effMAG} targets) / ${pool.text}</strong></div>`);
@@ -8695,13 +8709,7 @@ function getWeaponComputedStats(weapon, applyWound = false, applySustain = false
   }
 
   // In SR5, Laser Sight and Smartgun System Acc bonuses do not stack; take the higher.
-  // Standard integral Laser/Smartgun is already reflected in the weapon's base statblock (e.g. 5(6) or 5(7)),
-  // so only apply an extra Acc bonus if an added attachment exceeds the standard one.
-  let effectiveOpticAcc = Math.max(laserAcc, smartAcc);
-  if (stdHasSmartgun) effectiveOpticAcc = 0;
-  else if (stdHasLaser && effectiveOpticAcc <= 1) effectiveOpticAcc = 0;
-  const totalAccBonus = effectiveOpticAcc + otherAcc;
-
+  // Built-in optic bonuses are already reflected in parenthetical base accuracy (e.g. 5(6) or 5(7)).
   const allStdMods = getWeaponAllStandardMods(weapon);
   const removedStdLaser = allStdMods.some(m => /laser sight/i.test(m)) && !stdHasLaser;
   const removedStdStock = allStdMods.some(m => /folding stock/i.test(m)) && !stdMods.some(m => /folding stock/i.test(m));
@@ -8709,20 +8717,33 @@ function getWeaponComputedStats(weapon, applyWound = false, applySustain = false
   // Compute display Accuracy
   let accDisplay = weapon.acc || '—';
   let accModified = false;
-  if (removedStdLaser && weapon.acc && weapon.acc !== 'Phys' && weapon.acc !== '—') {
-    const baseNumMatch = String(weapon.acc).match(/^(\d+)/);
-    if (baseNumMatch) {
-      accDisplay = baseNumMatch[1];
+  if (weapon.acc === 'Phys') {
+    if (otherAcc > 0) {
+      accDisplay = `Phys+${otherAcc}`;
       accModified = true;
     }
-  }
-  if (totalAccBonus > 0 && weapon.acc && weapon.acc !== 'Phys' && weapon.acc !== '—') {
+  } else if (weapon.acc && weapon.acc !== '—') {
     const baseNumMatch = String(weapon.acc).match(/^(\d+)/);
+    const parenMatch = String(weapon.acc).match(/\((\d+)\)/);
     if (baseNumMatch) {
       const baseAcc = parseInt(baseNumMatch[1], 10);
-      const newAcc = baseAcc + totalAccBonus;
-      accDisplay = `${baseAcc} (${newAcc})`;
-      accModified = true;
+      const rawStdOptic = parenMatch ? Math.max(0, parseInt(parenMatch[1], 10) - baseAcc) : 0;
+      const stdOpticBonus = removedStdLaser ? 0 : rawStdOptic;
+      const attachedOpticBonus = Math.max(laserAcc, smartAcc);
+      const effectiveOpticBonus = Math.max(stdOpticBonus, attachedOpticBonus);
+      const baseWithOther = baseAcc + otherAcc;
+      const totalWithOptic = baseWithOther + effectiveOpticBonus;
+
+      if (removedStdLaser || attachedOpticBonus > stdOpticBonus || otherAcc > 0) {
+        if (effectiveOpticBonus > 0) {
+          accDisplay = `${baseWithOther} (${totalWithOptic})`;
+        } else if (otherAcc > 0) {
+          accDisplay = `${baseAcc} (${baseWithOther})`;
+        } else {
+          accDisplay = `${baseAcc}`;
+        }
+        accModified = true;
+      }
     }
   }
 
