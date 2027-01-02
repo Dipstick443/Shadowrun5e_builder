@@ -1950,7 +1950,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v70</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v71</div>
       </div>
     </div>
   </div>
@@ -1973,8 +1973,8 @@
       <button class="tab-btn" data-tab="priority">1. Setup</button>
       <button class="tab-btn active" data-tab="sheet">2. Sheet</button>
       <button class="tab-btn" data-tab="actions" id="tab-btn-actions">3. Actions</button>
-      <button class="tab-btn" data-tab="rolls" id="tab-btn-rolls">4. Roll History</button>
-      <button class="tab-btn" data-tab="reference" id="tab-btn-reference">5. Reference</button>
+      <button class="tab-btn" data-tab="reference" id="tab-btn-reference">4. Reference</button>
+      <button class="tab-btn" data-tab="rolls" id="tab-btn-rolls">5. Roll History</button>
     </nav>
   </div>
 </div>
@@ -1989,11 +1989,11 @@
   <!-- TAB 3: COMBAT ACTIONS & INITIATIVE -->
   <section id="tab-actions" class="tab-panel"></section>
 
-  <!-- TAB 4: ROLL HISTORY & DICE ROLLER -->
-  <section id="tab-rolls" class="tab-panel"></section>
-
-  <!-- TAB 5: PLAYER QUICK REFERENCE -->
+  <!-- TAB 4: PLAYER QUICK REFERENCE -->
   <section id="tab-reference" class="tab-panel"></section>
+
+  <!-- TAB 5: ROLL HISTORY & DICE ROLLER -->
+  <section id="tab-rolls" class="tab-panel"></section>
 </main>
 
 <!-- UNIFIED EDIT DRAWER OVERLAY (Hosts Attributes, Skills, Magic, Qualities, Gear, Nuyen, Contacts) -->
@@ -2446,7 +2446,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v70';
+const APP_VERSION = 'v71';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxNegQuality: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
