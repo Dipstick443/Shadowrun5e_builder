@@ -1324,8 +1324,13 @@
   /* Tappable item detail popup affordance */
   .tap-item {
     cursor: pointer;
+    display: inline-block;
     border-bottom: 1px dotted rgba(148, 163, 184, 0.45);
     transition: color 0.12s, border-color 0.12s;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
   }
   .tap-item:hover {
     color: var(--cyan);
@@ -1334,6 +1339,10 @@
   .tap-tile {
     cursor: pointer;
     transition: border-color 0.14s, background 0.14s;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
   }
   .tap-tile:hover {
     border-color: var(--cyan);
@@ -1713,6 +1722,10 @@
     align-items: center;
     justify-content: center;
     gap: 3px;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: manipulation;
   }
   .roll-pill:hover {
     background: var(--emerald-dim);
@@ -1894,7 +1907,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v67</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v68</div>
       </div>
     </div>
   </div>
@@ -2386,7 +2399,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v67';
+const APP_VERSION = 'v68';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxNegQuality: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -4050,6 +4063,53 @@ function migrateCharacterState(c) {
           g.attachedSlot = pick;
           if (pick) usedSlotsByW[wid].add(pick);
         }
+      }
+    });
+  }
+  // Keep saved catalog descriptions & RAW metadata synced with latest catalog updates
+  if (Array.isArray(merged.adeptPowers)) {
+    merged.adeptPowers.forEach(p => {
+      if (!p || !p.name) return;
+      const cat = ADEPT_POWERS.find(x => x.name === p.name);
+      if (cat) {
+        p.desc = cat.desc;
+        p.perLevel = !!cat.perLevel;
+        p.cost = cat.cost;
+      }
+    });
+  }
+  if (Array.isArray(merged.spells)) {
+    merged.spells.forEach(s => {
+      if (!s || !s.name) return;
+      const cat = SPELL_CATALOG.find(x => x.name === s.name);
+      if (cat) {
+        s.desc = cat.desc;
+        s.drain = cat.drain;
+        s.type = cat.type;
+        s.range = cat.range;
+        s.dur = cat.dur;
+        s.cat = cat.cat;
+      }
+    });
+  }
+  if (Array.isArray(merged.complexForms)) {
+    merged.complexForms.forEach(cf => {
+      if (!cf || !cf.name) return;
+      const cat = COMPLEX_FORMS.find(x => x.name === cf.name);
+      if (cat) {
+        cf.desc = cat.desc;
+        cf.target = cat.target;
+        cf.dur = cat.dur;
+        cf.fv = cat.fv;
+      }
+    });
+  }
+  if (Array.isArray(merged.qualities)) {
+    merged.qualities.forEach(q => {
+      if (!q || !q.name) return;
+      const cat = QUALITIES_CATALOG.find(x => x.name === q.name);
+      if (cat) {
+        q.desc = cat.desc;
       }
     });
   }
@@ -14063,7 +14123,7 @@ function renderFullSheetTab() {
           <tbody>
             ${ownedSkills.length===0 ? '<tr><td colspan="4" class="center" style="color:var(--text-dim)">No active skills ranked.</td></tr>' :
               ownedSkills.map(s => `<tr>
-                <td><strong class="tap-item" title="Tap for skill breakdown &amp; edit" onclick="openDetailPopup('skill', '${s.name.replace(/'/g,"\\'")}')">${s.name}</strong></td>
+                <td><strong class="tap-item" role="button" tabindex="0" title="Tap for skill breakdown &amp; edit" onclick="openDetailPopup('skill', '${s.name.replace(/'/g,"\\'")}')">${s.name}</strong></td>
                 <td class="center mono">${s.rating}</td>
                 <td class="center mono" style="color:var(--emerald);font-weight:700"><span class="roll-pill" title="Tap to roll ${esc(s.name)}" onclick="openSkillRollModal('${s.name.replace(/'/g,"\'")}')">🎲 ${s.poolText}</span></td>
                 <td style="font-size:11px;color:var(--text-muted)">${s.spec ? 'Spec: '+esc(s.spec) : s.source}${s.name === 'Counterspelling' ? ` • Spell Def: +${s.rating}d (${d.effMAG} targets) / Dispel: ${s.poolText}` : ''}</td>
