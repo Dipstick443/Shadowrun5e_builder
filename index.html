@@ -1874,6 +1874,49 @@
     background: var(--bg-input);
     border-color: var(--border-bright);
   }
+  /* v70 Quick Reference Tab */
+  .ref-sec-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .ref-sec-hdr:hover .card-title { color: #67e8f9; }
+  .ref-sub-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--cyan);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin: 10px 0 5px;
+  }
+  .ref-sub-title:first-child { margin-top: 0; }
+  .ref-note-box {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.45;
+    margin-bottom: 8px;
+  }
+  .ref-live-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 10px;
+    background: var(--cyan-dim);
+    border: 1px solid rgba(34, 211, 238, 0.35);
+    border-radius: 6px;
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+  .ref-tbl td, .ref-tbl th { padding: 5px 8px; font-size: 12px; }
+
   @media screen and (max-width: 720px) {
     .action-row { flex-direction: column; align-items: stretch; gap: 6px; }
     .action-row-btns { justify-content: flex-start; }
@@ -1907,7 +1950,7 @@
         <button class="sm" onclick="openJsonModal()" title="Export, import, or copy/paste character JSON">Import / Export JSON</button>
         <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importCharacter(event)">
         <button class="danger sm" onclick="closeMobileMenu(); deleteRosterChar()" title="Delete current runner from roster">Delete</button>
-        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v69</div>
+        <div id="menu-app-version" style="font-size:11px;color:var(--text-dim);text-align:center;padding-top:4px;border-top:1px solid var(--border);font-family:var(--mono);">Build v70</div>
       </div>
     </div>
   </div>
@@ -1931,6 +1974,7 @@
       <button class="tab-btn active" data-tab="sheet">2. Sheet</button>
       <button class="tab-btn" data-tab="actions" id="tab-btn-actions">3. Actions</button>
       <button class="tab-btn" data-tab="rolls" id="tab-btn-rolls">4. Roll History</button>
+      <button class="tab-btn" data-tab="reference" id="tab-btn-reference">5. Reference</button>
     </nav>
   </div>
 </div>
@@ -1947,6 +1991,9 @@
 
   <!-- TAB 4: ROLL HISTORY & DICE ROLLER -->
   <section id="tab-rolls" class="tab-panel"></section>
+
+  <!-- TAB 5: PLAYER QUICK REFERENCE -->
+  <section id="tab-reference" class="tab-panel"></section>
 </main>
 
 <!-- UNIFIED EDIT DRAWER OVERLAY (Hosts Attributes, Skills, Magic, Qualities, Gear, Nuyen, Contacts) -->
@@ -2399,7 +2446,7 @@
    SHADOWRUN 5TH EDITION CORE RULEBOOK DATA
    ============================================================================ */
 
-const APP_VERSION = 'v69';
+const APP_VERSION = 'v70';
 
 const CAMPAIGN_LEVELS = {
   standard: { label: 'Standard Runner', startKarma: 25, maxNegQuality: 25, maxKarmaToNuyen: 10, maxAvail: 12, maxDR: 6, resources: { A: 450000, B: 275000, C: 140000, D: 50000, E: 6000 } },
@@ -3250,7 +3297,9 @@ let uiFilters = {
   actionCat: 'All',
   actionSearch: '',
   collapsedActionGroups: {},
-  actionPicks: {}
+  actionPicks: {},
+  refSearch: '',
+  collapsedRefSections: {}
 };
 let pendingBuyGear = null;
 let pendingSellGearId = null;
@@ -5505,6 +5554,7 @@ window.addEventListener('storage', (e) => {
         else if (activeTab === 'priority') renderPriorityTab();
         else if (activeTab === 'actions') renderActionsTab();
         else if (activeTab === 'rolls') renderRollHistoryTab();
+        else if (activeTab === 'reference') renderReferenceTab();
         if (activeDrawer) renderDrawerPanel(activeDrawer);
         showToast('Synced updates from another open tab.');
       }
@@ -5802,6 +5852,7 @@ function renderAll() {
     else if (activeTab === 'priority') renderPriorityTab();
     else if (activeTab === 'actions') renderActionsTab();
     else if (activeTab === 'rolls') renderRollHistoryTab();
+    else if (activeTab === 'reference') renderReferenceTab();
     if (activeDrawer) renderDrawerPanel(activeDrawer);
     refreshDetailPopupIfOpen();
   });
@@ -5991,7 +6042,7 @@ function switchToTab(tabName) {
     return;
   }
   closeEditDrawer();
-  activeTab = (tabName === 'priority' || tabName === 'rolls' || tabName === 'actions') ? tabName : 'sheet';
+  activeTab = (tabName === 'priority' || tabName === 'rolls' || tabName === 'actions' || tabName === 'reference') ? tabName : 'sheet';
   syncMainTabClasses();
   const activeBtn = document.querySelector(`#nav-tabs .tab-btn[data-tab="${activeTab}"]`);
   if (activeBtn) activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
@@ -7801,6 +7852,585 @@ function renderRollHistoryTab() {
 /* ============================================================================
    TAB 3: COMBAT ACTIONS & INITIATIVE PASS ECONOMY
    ============================================================================ */
+
+
+/* ============================================================================
+   TAB 5: PLAYER QUICK REFERENCE (SR5 CORE RULEBOOK)
+   ============================================================================ */
+
+function isRefSectionCollapsed(secId, defaultCollapsed) {
+  if (uiFilters.refSearch && uiFilters.refSearch.trim() !== '') return false;
+  if (uiFilters.collapsedRefSections && Object.prototype.hasOwnProperty.call(uiFilters.collapsedRefSections, secId)) {
+    return !!uiFilters.collapsedRefSections[secId];
+  }
+  return !!defaultCollapsed;
+}
+
+function toggleRefSection(secId, defaultCollapsed) {
+  if (!uiFilters.collapsedRefSections) uiFilters.collapsedRefSections = {};
+  const cur = isRefSectionCollapsed(secId, defaultCollapsed);
+  uiFilters.collapsedRefSections[secId] = !cur;
+  renderReferenceTab();
+}
+
+function setAllRefSections(collapsed) {
+  uiFilters.collapsedRefSections = {
+    combat: collapsed,
+    edge: collapsed,
+    tests: collapsed,
+    healing: collapsed,
+    magic: collapsed,
+    matrix: collapsed,
+    misc: collapsed
+  };
+  renderReferenceTab();
+}
+
+function setRefSearch(val) {
+  uiFilters.refSearch = val || '';
+  renderReferenceTab();
+  const inp = document.getElementById('ref-search-input');
+  if (inp) {
+    inp.focus();
+    const len = inp.value.length;
+    try { inp.setSelectionRange(len, len); } catch(_) {}
+  }
+}
+
+function jumpToRefSection(secId) {
+  if (!uiFilters.collapsedRefSections) uiFilters.collapsedRefSections = {};
+  uiFilters.collapsedRefSections[secId] = false;
+  renderReferenceTab();
+  setTimeout(() => {
+    const el = document.getElementById('ref-sec-' + secId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.classList.remove('sec-flash');
+      void el.offsetWidth;
+      el.classList.add('sec-flash');
+    }
+  }, 20);
+}
+
+function openRefQuickRoll(kind) {
+  const d = calcDerivedStats();
+  const useWound = !!charState.applyWoundModToSheet;
+  const wound = useWound ? d.woundMod : 0;
+  const sust = getSustainedInfo().penalty;
+  const BOD = getAttrTotal('BOD');
+  const WIL = getAttrTotal('WIL');
+  const REA = getAttrTotal('REA');
+  const INT = getAttrTotal('INT');
+
+  if (kind === 'surprise') {
+    const csP = charState.adeptPowers.find(p => p.name === 'Combat Sense');
+    const dsP = charState.adeptPowers.find(p => p.name === 'Danger Sense');
+    const hasCP = charState.qualities.some(q => q.name === 'Combat Paralysis');
+    const csLvl = csP ? (Number(csP.level) || 1) : 0;
+    const dsLvl = dsP ? (Number(dsP.level) || 1) : 0;
+    const spellCS = d.spellDefense || 0;
+    const bonus = csLvl + dsLvl + spellCS + (hasCP ? -3 : 0);
+    const notes = [`REA ${REA} + INT ${INT}`];
+    if (csLvl) notes.push(`Combat Sense +${csLvl}`);
+    if (dsLvl) notes.push(`Danger Sense +${dsLvl}`);
+    if (spellCS) notes.push(`Combat Sense Spell +${spellCS}`);
+    if (hasCP) notes.push('Combat Paralysis -3');
+    openDiceRollModal({
+      label: 'Surprise Test',
+      subtitle: `${notes.join(', ')} • Threshold 3 (SR5 p. 192)`,
+      basePool: Math.max(0, REA + INT + bonus + wound + sust),
+      limit: '',
+      limitLabel: 'No Limit'
+    });
+  } else if (kind === 'deadman') {
+    openDiceRollModal({
+      label: "Dead Man's Trigger",
+      subtitle: `BOD ${BOD} + WIL ${WIL} (Threshold 3; spend 1 Edge first, SR5 p. 197)`,
+      basePool: Math.max(0, BOD + WIL),
+      limit: '',
+      limitLabel: 'No Limit'
+    });
+  } else if (kind === 'recovStun') {
+    const qh = charState.qualities.some(q => q.name === 'Quick Healer') ? 2 : 0;
+    const rhP = charState.adeptPowers.find(p => p.name === 'Rapid Healing');
+    const rh = rhP ? (Number(rhP.level) || 1) : 0;
+    const notes = [`BOD ${BOD} + WIL ${WIL}`];
+    if (qh) notes.push('Quick Healer +2');
+    if (rh) notes.push(`Rapid Healing +${rh}`);
+    openDiceRollModal({
+      label: 'Natural Stun Recovery (1 hr)',
+      subtitle: `${notes.join(', ')} • Extended Test, 1 box/hit (SR5 p. 207)`,
+      basePool: Math.max(0, BOD + WIL + qh + rh),
+      limit: '',
+      limitLabel: 'No Limit'
+    });
+  } else if (kind === 'recovPhys') {
+    const qh = charState.qualities.some(q => q.name === 'Quick Healer') ? 2 : 0;
+    const rhP = charState.adeptPowers.find(p => p.name === 'Rapid Healing');
+    const rh = rhP ? (Number(rhP.level) || 1) : 0;
+    const notes = [`BOD × 2 (${BOD * 2})`];
+    if (qh) notes.push('Quick Healer +2');
+    if (rh) notes.push(`Rapid Healing +${rh}`);
+    openDiceRollModal({
+      label: 'Natural Physical Recovery (1 day)',
+      subtitle: `${notes.join(', ')} • Extended Test, Stun must be 0 first (SR5 p. 207)`,
+      basePool: Math.max(0, BOD * 2 + qh + rh),
+      limit: '',
+      limitLabel: 'No Limit'
+    });
+  }
+}
+
+function renderReferenceTab() {
+  const d = calcDerivedStats();
+  const mOpt = getMagicOption();
+  const isAwakened = mOpt.attr === 'MAG';
+  const hasDeck = charState.gear.some(g => g.cat === 'Electronics' && g.sub === 'Cyberdeck');
+  const hasRig = charState.gear.some(g => g.cat === 'Augmentations' && /control rig/i.test(g.name || ''));
+  const isMatrixUser = (mOpt.id === 'technomancer') || hasDeck || hasRig;
+
+  const BOD = getAttrTotal('BOD');
+  const WIL = getAttrTotal('WIL');
+  const STR = getAttrTotal('STR');
+  const REA = getAttrTotal('REA');
+  const INT = getAttrTotal('INT');
+  const baseRC = 1 + Math.ceil(STR / 3);
+  const sprintStep = charState.metatype === 'Dwarf' ? 1 : 2;
+  const curEdge = getCurrentEdge();
+  const maxEdge = Number(charState.attributes.EDG) || 1;
+  const qh = charState.qualities.some(q => q.name === 'Quick Healer') ? 2 : 0;
+  const rhP = charState.adeptPowers.find(p => p.name === 'Rapid Healing');
+  const rh = rhP ? (Number(rhP.level) || 1) : 0;
+  const stunRecovPool = BOD + WIL + qh + rh;
+  const physRecovPool = BOD * 2 + qh + rh;
+  const firstAidPool = getSkillDicePool('First Aid', !!charState.applyWoundModToSheet, true);
+  const assensingPool = getSkillDicePool('Assensing', !!charState.applyWoundModToSheet, true);
+  const runningPool = getSkillDicePool('Running', !!charState.applyWoundModToSheet, true);
+  const percPool = getSkillDicePool('Perception', !!charState.applyWoundModToSheet, true);
+  const csP = charState.adeptPowers.find(p => p.name === 'Combat Sense');
+  const dsP = charState.adeptPowers.find(p => p.name === 'Danger Sense');
+  const hasCP = charState.qualities.some(q => q.name === 'Combat Paralysis');
+  const surprisePool = Math.max(0, REA + INT + (csP ? (Number(csP.level)||1) : 0) + (dsP ? (Number(dsP.level)||1) : 0) + (d.spellDefense||0) + (hasCP ? -3 : 0) + (charState.applyWoundModToSheet ? d.woundMod : 0) + getSustainedInfo().penalty);
+
+  const sections = [
+    {
+      id: 'combat',
+      title: '1. Combat & Defense Modifiers',
+      badge: 'pp. 174–195',
+      defaultCollapsed: false,
+      keywords: 'combat ranged melee defense cover prone running recoil firing modes ss sa bf fa suppressive environmental visibility light glare wind range smartlink low-light thermographic ultrasound flare called shot vitals knockdown shake up reach',
+      body: `
+        <div class="ref-live-strip">
+          <span><strong>Your Base Recoil Comp:</strong> <span class="mono" style="color:var(--cyan);">1 + ⌈STR ${STR}/3⌉ = ${baseRC}</span> (+ Weapon RC)</span>
+          <span style="color:var(--text-muted)">•</span>
+          <span><strong>Defense:</strong> <span class="mono" style="color:var(--emerald);">${d.defense}d</span> (Full: <span class="mono">${d.fullDefense}d</span>)</span>
+          <span style="color:var(--text-muted)">•</span>
+          <span><strong>Soak:</strong> <span class="mono">${d.soak}d</span></span>
+        </div>
+
+        <div class="ref-sub-title">Firing Modes, Recoil &amp; Defense Penalties (pp. 175, 180)</div>
+        <div class="table-wrap">
+          <table class="ref-tbl">
+            <thead><tr><th>Mode</th><th>Action</th><th class="center">Rounds</th><th class="center">Def Mod</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td><strong>SS</strong> (Single Shot)</td><td>Simple</td><td class="center mono">1</td><td class="center mono">0</td><td>No progressive recoil</td></tr>
+              <tr><td><strong>SA</strong> (Semi-Auto)</td><td>Simple</td><td class="center mono">1</td><td class="center mono">0</td><td>Standard single shot</td></tr>
+              <tr><td><strong>SA Burst (SB)</strong></td><td>Complex</td><td class="center mono">3</td><td class="center mono">-2</td><td>Semi-auto rapid fire</td></tr>
+              <tr><td><strong>BF</strong> (Short Burst)</td><td>Simple</td><td class="center mono">3</td><td class="center mono">-2</td><td>Burst-fire weapons</td></tr>
+              <tr><td><strong>Long Burst (LB)</strong></td><td>Complex</td><td class="center mono">6</td><td class="center mono">-5</td><td>Burst-fire weapons</td></tr>
+              <tr><td><strong>FA</strong> (Simple)</td><td>Simple</td><td class="center mono">6</td><td class="center mono">-5</td><td>Full-auto weapons</td></tr>
+              <tr><td><strong>FA</strong> (Complex)</td><td>Complex</td><td class="center mono">10</td><td class="center mono">-9</td><td>Full-auto spray</td></tr>
+              <tr><td><strong>Suppressive Fire</strong></td><td>Complex</td><td class="center mono">20</td><td class="center mono">REA+EDG</td><td>10m cone; targets take -hits to actions; REA+EDG vs hits or take base DV</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="ref-note-box" style="margin-top:6px;">
+          <strong>Progressive Recoil (p. 175):</strong> Every bullet fired past your total Recoil Compensation (<span class="mono">1 + ⌈STR/3⌉ + Weapon RC</span>) imposes <strong>-1 die</strong> (Heavy Weapons take <strong>-2</strong> per bullet). Recoil accumulates across Action Phases until you take a Phase without firing.
+        </div>
+
+        <div class="grid-2" style="gap:10px;">
+          <div>
+            <div class="ref-sub-title">Ranged Attacker Modifiers (p. 176)</div>
+            <table class="ref-tbl">
+              <tbody>
+                <tr><td>Wireless Smartgun</td><td class="right mono" style="color:var(--emerald)">+1 / +2 (imp)</td></tr>
+                <tr><td>Take Aim (per Simple Action)</td><td class="right mono" style="color:var(--emerald)">+1d &amp; +1 Acc</td></tr>
+                <tr><td>Firing from moving vehicle</td><td class="right mono" style="color:var(--rose)">-2</td></tr>
+                <tr><td>Attacker running</td><td class="right mono" style="color:var(--rose)">-2</td></tr>
+                <tr><td>Off-hand weapon (no Ambidex.)</td><td class="right mono" style="color:var(--rose)">-2</td></tr>
+                <tr><td>Firing from cover w/ imaging</td><td class="right mono" style="color:var(--rose)">-3</td></tr>
+                <tr><td>Attacker in melee combat</td><td class="right mono" style="color:var(--rose)">-3</td></tr>
+                <tr><td>Called Shot (+Free Action)</td><td class="right mono" style="color:var(--rose)">-4</td></tr>
+                <tr><td>Blind Fire</td><td class="right mono" style="color:var(--rose)">-6</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <div class="ref-sub-title">Defender Modifiers (p. 189)</div>
+            <table class="ref-tbl">
+              <tbody>
+                <tr><td>Good Cover (&gt;50% obscured)</td><td class="right mono" style="color:var(--emerald)">+4</td></tr>
+                <tr><td>Inside moving vehicle</td><td class="right mono" style="color:var(--emerald)">+3</td></tr>
+                <tr><td>Partial Cover (25–50% obscured)</td><td class="right mono" style="color:var(--emerald)">+2</td></tr>
+                <tr><td>Defender running</td><td class="right mono" style="color:var(--emerald)">+2</td></tr>
+                <tr><td>Receiving a melee charge</td><td class="right mono" style="color:var(--emerald)">+1</td></tr>
+                <tr><td>Defended vs previous attacks</td><td class="right mono" style="color:var(--rose)">-1 / attack</td></tr>
+                <tr><td>Defender prone (melee / &lt;20m)</td><td class="right mono" style="color:var(--rose)">-2</td></tr>
+                <tr><td>Area-effect attack</td><td class="right mono" style="color:var(--rose)">-2</td></tr>
+                <tr><td>In melee, shot at from range</td><td class="right mono" style="color:var(--rose)">-3</td></tr>
+                <tr><td>Unaware of attack</td><td class="right mono" style="color:var(--rose)">No Defense</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid-2" style="gap:10px;margin-top:6px;">
+          <div>
+            <div class="ref-sub-title">Melee Modifiers (p. 186)</div>
+            <table class="ref-tbl">
+              <tbody>
+                <tr><td>Charging attack / Superior position</td><td class="right mono" style="color:var(--emerald)">+2</td></tr>
+                <tr><td>Touch-only attack</td><td class="right mono" style="color:var(--emerald)">+2</td></tr>
+                <tr><td>Opponent prone / Friends in melee</td><td class="right mono" style="color:var(--emerald)">+1</td></tr>
+                <tr><td>Attacker prone</td><td class="right mono" style="color:var(--rose)">-1</td></tr>
+                <tr><td>Net Reach difference</td><td class="right mono">±1 Def / Reach</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <div class="ref-sub-title">Common Called Shots (Free Action, -4d, p. 195)</div>
+            <table class="ref-tbl">
+              <tbody>
+                <tr><td><strong>Vitals</strong></td><td>+2 DV to attack</td></tr>
+                <tr><td><strong>Shake Up</strong></td><td>Target loses -5 Initiative Score on hit</td></tr>
+                <tr><td><strong>Knockdown</strong></td><td>Net hits + STR &gt; Phys Limit knocks prone</td></tr>
+                <tr><td><strong>Disarm</strong></td><td>Target drops weapon (net hits &gt; STR)</td></tr>
+                <tr><td><strong>Bypass Armor</strong></td><td>-Armor rating dice to ignore worn armor</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="ref-sub-title">Environmental Modifiers (p. 175)</div>
+        <div class="table-wrap">
+          <table class="ref-tbl">
+            <thead><tr><th>Visibility</th><th>Light / Glare</th><th>Wind</th><th>Range</th><th class="center">Mod</th></tr></thead>
+            <tbody>
+              <tr><td>Clear</td><td>Full Light / No Glare</td><td>None / Breeze</td><td>Short</td><td class="center mono">0</td></tr>
+              <tr><td>Light Rain/Fog/Smoke</td><td>Partial Light / Weak Glare</td><td>Light Winds</td><td>Medium</td><td class="center mono">-1</td></tr>
+              <tr><td>Mod. Rain/Fog/Smoke</td><td>Dim Light / Mod. Glare</td><td>Moderate Winds</td><td>Long</td><td class="center mono">-3</td></tr>
+              <tr><td>Heavy Rain/Fog/Smoke</td><td>Total Dark / Blinding Glare</td><td>Strong Winds</td><td>Extreme</td><td class="center mono">-6</td></tr>
+              <tr><td colspan="4"><strong>Two or more conditions tied at the -6 row</strong></td><td class="center mono" style="color:var(--rose);font-weight:700">-10</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="ref-note-box" style="margin-top:6px;">
+          <strong>Rule:</strong> Apply ONLY the single worst modifier — if 2+ tie at the worst tier, bump up 1 row.<br>
+          <strong>Compensation:</strong> <em>Low-Light</em> = Partial/Dim → Full Light • <em>Thermographic</em> = Vis &amp; Light up 1 row • <em>Ultrasound (&le;50m)</em> = Vis up 1 row, ignore Light • <em>Flare Comp</em> = Glare up 2 rows • <em>Image Mag</em> = Range up 1 row • <em>Smartlink</em> = Wind up 1 row.
+        </div>
+      `
+    },
+    {
+      id: 'edge',
+      title: '2. Edge Cheat Sheet',
+      badge: 'pp. 56–57',
+      defaultCollapsed: false,
+      keywords: 'edge push the limit second chance seize the initiative blitz close call dead mans trigger burning edge smackdown not dead yet glitch regain refresh',
+      body: `
+        <div class="ref-live-strip" style="justify-content:space-between;">
+          <span><strong>Your Edge Pool:</strong> <span class="mono" style="color:var(--cyan);font-size:14px;">${curEdge} / ${maxEdge}</span></span>
+          <span style="display:inline-flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="sm" onclick="openRefQuickRoll('deadman')">🎲 Dead Man's Trigger (${BOD + WIL}d)</button>
+            <button type="button" class="primary sm" ${curEdge >= maxEdge ? 'disabled' : ''} onclick="refreshEdge()">↻ Refresh Edge</button>
+          </span>
+        </div>
+        <div class="table-wrap">
+          <table class="ref-tbl">
+            <thead><tr><th>Spend 1 Edge (Max 1 per test)</th><th>Effect</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Push the Limit</strong></td><td>Add Edge rating (+${maxEdge}d) before or after roll, <strong>Rule of Six</strong> (6s explode), and <strong>ignore Limits</strong>. (If used after roll, only Edge dice explode.)</td></tr>
+              <tr><td><strong>Second Chance</strong></td><td>Re-roll all dice that did not score a hit. No Rule of Six, Limit still applies, and cannot negate an initial glitch.</td></tr>
+              <tr><td><strong>Seize the Initiative</strong></td><td>Act first in the Initiative order for the entire Combat Turn (all Initiative Passes).</td></tr>
+              <tr><td><strong>Blitz</strong></td><td>Roll the maximum <strong>5D6</strong> Initiative Dice for this Combat Turn.</td></tr>
+              <tr><td><strong>Close Call</strong></td><td>Negate a Glitch, or downgrade a Critical Glitch to a normal Glitch (still 0 hits).</td></tr>
+              <tr><td><strong>Dead Man's Trigger</strong></td><td>Before falling unconscious/dying (if Init &ge; 1): roll <strong>BOD + WIL (3)</strong> to take one final action.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="ref-note-box" style="margin-top:8px;">
+          <strong>Burning 1 Permanent Edge (p. 57):</strong> <em>Smackdown</em> = automatic success with 4 net hits (cannot be resisted) • <em>Not Dead Yet</em> = survive a fatal attack/event with 1 box remaining before death.<br>
+          <strong>Regaining Edge:</strong> +1 Edge after 8 hrs restful sleep &amp; a meal, enduring a Critical Glitch without Close Call, or heroic/clever roleplaying.
+        </div>
+      `
+    },
+    {
+      id: 'tests',
+      title: '3. Tests, Thresholds & Glitches',
+      badge: 'pp. 45–49, 192',
+      defaultCollapsed: false,
+      keywords: 'threshold difficulty easy average hard very hard extreme extended test interval teamwork defaulting glitch critical glitch surprise ambush',
+      body: `
+        <div class="ref-live-strip" style="justify-content:space-between;">
+          <span><strong>Surprise Test (Threshold 3):</strong> <span class="mono" style="color:var(--emerald);">${surprisePool}d</span> (REA + INT + bonuses)</span>
+          <button type="button" class="primary sm" onclick="openRefQuickRoll('surprise')">🎲 Roll Surprise (${surprisePool}d)</button>
+        </div>
+        <div class="grid-2" style="gap:10px;">
+          <div>
+            <div class="ref-sub-title">Simple Test Thresholds (p. 45)</div>
+            <table class="ref-tbl">
+              <tbody>
+                <tr><td>Easy</td><td class="right mono">1</td></tr>
+                <tr><td>Average</td><td class="right mono">2</td></tr>
+                <tr><td>Hard</td><td class="right mono">3</td></tr>
+                <tr><td>Very Hard</td><td class="right mono">4</td></tr>
+                <tr><td>Extreme</td><td class="right mono">5+</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <div class="ref-sub-title">Extended Tests (p. 48)</div>
+            <table class="ref-tbl">
+              <tbody>
+                <tr><td>Easy / Average / Hard</td><td class="right mono">6 / 12 / 18</td></tr>
+                <tr><td>Very Hard / Extreme</td><td class="right mono">24 / 30+</td></tr>
+                <tr><td>Dice Pool Decay</td><td class="right mono">-1d / roll</td></tr>
+                <tr><td>Glitch on Extended</td><td class="right mono">-1D6 hits</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="ref-note-box" style="margin-top:8px;">
+          <strong>Glitch:</strong> More than half of dice rolled show <strong>1</strong> (e.g., 4+ ones on 7 dice). <strong>Critical Glitch:</strong> Glitch + <strong>0 hits</strong>.<br>
+          <strong>Defaulting (p. 53):</strong> Roll <span class="mono">Attribute - 1</span> if untrained (impossible on non-defaultable skills).<br>
+          <strong>Teamwork Test (p. 49):</strong> Assistants roll first; each hit adds <strong>+1 die</strong> to leader's pool (max +leader's Skill Rating) and <strong>+1 to leader's Limit</strong> (if at least 1 hit scored).<br>
+          <strong>Surprise (p. 192):</strong> Roll <span class="mono">REA + INT</span> (Threshold 3). Surprised characters cannot take Interrupts against or target anyone who beat their Surprise hits on Turn 1.
+        </div>
+      `
+    },
+    {
+      id: 'healing',
+      title: '4. Damage, Healing & Recovery',
+      badge: 'pp. 169–172, 205–209',
+      defaultCollapsed: false,
+      keywords: 'damage wound modifier stun physical overflow bleeding stabilize first aid medicine heal natural recovery knockdown gel rounds platelet medkit',
+      body: `
+        <div class="ref-live-strip" style="justify-content:space-between;">
+          <span><strong>Monitors:</strong> Phys <span class="mono">${charState.condition.phys||0}/${d.physBoxes}</span> • Stun <span class="mono">${charState.condition.stun||0}/${d.stunBoxes}</span> • Ovfl <span class="mono">${charState.condition.overflow||0}/${d.overflow}</span> • Wound <span class="mono" style="color:${d.woundMod<0?'var(--rose)':'var(--emerald)'}">${d.woundMod}</span></span>
+          <span style="display:inline-flex;gap:5px;flex-wrap:wrap;">
+            <button type="button" class="sm" onclick="openRefQuickRoll('recovStun')">🎲 Stun Recov (${stunRecovPool}d)</button>
+            <button type="button" class="sm" onclick="openRefQuickRoll('recovPhys')">🎲 Phys Recov (${physRecovPool}d)</button>
+            ${firstAidPool.text !== 'N/A' ? `<button type="button" class="sm" onclick="openSkillRollModal('First Aid')">🎲 First Aid (${esc(firstAidPool.text)})</button>` : ''}
+          </span>
+        </div>
+        <div class="ref-note-box">
+          <strong>Wound Modifiers:</strong> -1 per ${d.woundStep} boxes on each track (applies to Initiative &amp; most tests, NOT Damage/Drain/Toxin Resistance).<br>
+          <strong>Overflow &amp; Bleeding (p. 170, 209):</strong> Excess Stun spills <strong>2-for-1</strong> into Physical. Excess Physical spills <strong>1-for-1</strong> into Overflow; unstabilized runners take <strong>1 Overflow box every ${BOD} min</strong> and die past <strong>${d.overflow}</strong> boxes.<br>
+          <strong>Knockdown (p. 194):</strong> Single hit dealing <strong>&gt; Physical Limit (${d.physLimit})</strong> boxes after soak (or <strong>10+</strong> boxes) knocks you prone. Gel rounds lower effective Phys Limit by 2.<br>
+          <strong>Healing Stacking Order (p. 205):</strong> 1) <strong>First Aid</strong> (within 1 hr, Thresh 2, max heal = Rating; <em>blocked after Heal spell</em>) → 2) <strong>Heal Spell</strong> (once per wound set, Essence penalty, Phys only, no Drain) → 3) <strong>Medicine</strong> (adds hits as bonus dice to Natural Recovery).<br>
+          <strong>Natural Recovery (p. 207):</strong> Stun = <span class="mono">BOD + WIL</span> (1 hr Extended). Physical = <span class="mono">BOD × 2</span> (1 day Extended; Stun must be 0 first). Glitch doubles time; Crit Glitch adds +1D3 damage.
+        </div>
+        <div class="ref-sub-title">Healing &amp; First Aid Modifiers (p. 207)</div>
+        <table class="ref-tbl">
+          <tbody>
+            <tr><td>Wireless Medkit / Autodoc</td><td class="right mono" style="color:var(--emerald)">+Rating (dice &amp; Limit)</td></tr>
+            <tr><td>Indoors (Avg) / Street (Poor) / Combat (Bad) / Terrible</td><td class="right mono" style="color:var(--rose)">-1 / -2 / -3 / -4</td></tr>
+            <tr><td>Improvised Supplies / No Supplies</td><td class="right mono" style="color:var(--rose)">-1 / -3</td></tr>
+            <tr><td>Patient Awakened or Emerged / Uncooperative / Remote</td><td class="right mono" style="color:var(--rose)">-2</td></tr>
+            <tr><td>Patient has Implants (per 2 full Essence lost)</td><td class="right mono" style="color:var(--rose)">-1</td></tr>
+            <tr><td>Stabilize Dying Patient (First Aid or Medicine + LOG)</td><td class="right mono">Threshold 3</td></tr>
+          </tbody>
+        </table>
+      `
+    },
+    {
+      id: 'magic',
+      title: '5. Magic & Astral',
+      badge: isAwakened ? 'Awakened • pp. 278–315' : 'pp. 278–315',
+      defaultCollapsed: !isAwakened,
+      keywords: 'magic astral spellcasting overcasting drain conjuring summoning spirits services assensing aura table object resistance foci background count',
+      body: `
+        ${isAwakened ? `<div class="ref-live-strip" style="justify-content:space-between;">
+          <span><strong>MAG:</strong> <span class="mono" style="color:var(--violet);">${d.effMAG}</span> • <strong>Astral Init:</strong> <span class="mono">${d.astralInit}</span> • <strong>Astral Limit:</strong> <span class="mono">${d.astralLimit}</span> • <strong>Max Force:</strong> <span class="mono">${d.effMAG * 2}</span></span>
+          ${assensingPool.text !== 'N/A' ? `<button type="button" class="primary sm" onclick="openSkillRollModal('Assensing')">🎲 Assensing (${esc(assensingPool.text)})</button>` : ''}
+        </div>` : ''}
+        <div class="ref-note-box">
+          <strong>Spellcasting &amp; Overcasting (p. 281):</strong> Choose Force up to <span class="mono">MAG × 2</span>. Roll <span class="mono">Spellcasting + MAG [Force]</span>. Drain (min 2 DV) is <strong>Physical only if post-limit hits &gt; MAG</strong>; otherwise Stun. Direct Combat spells bypass armor (net hits = damage); Indirect spells deal <span class="mono">Force + net hits</span> with <span class="mono">AP -Force</span>.<br>
+          <strong>Conjuring Drain (p. 300):</strong> Summoning/Banishing Drain = <strong>2 × Spirit's hits</strong> (min 2 DV); Physical if Spirit Force &gt; MAG.
+        </div>
+        <div class="grid-2" style="gap:10px;">
+          <div>
+            <div class="ref-sub-title">Assensing Hits Table (p. 313)</div>
+            <table class="ref-tbl">
+              <thead><tr><th class="center">Hits</th><th>Information Gained</th></tr></thead>
+              <tbody>
+                <tr><td class="center mono">1</td><td>General health, emotional state, Mundane vs. Awakened</td></tr>
+                <tr><td class="center mono">2</td><td>Cyberware presence/location, class of magic, recognize known aura</td></tr>
+                <tr><td class="center mono">3</td><td>Alphaware, relative ESS/MAG/Force, general maladies, astral signatures</td></tr>
+                <tr><td class="center mono">4</td><td>Bioware/Betaware, exact ESS/MAG/Force, general cause of signature</td></tr>
+                <tr><td class="center mono">5+</td><td>Deltaware/nanotech, exact disease/toxin diagnosis, detect Technomancer</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <div class="ref-sub-title">Object Resistance Table (p. 295)</div>
+            <table class="ref-tbl">
+              <thead><tr><th>Object Type</th><th class="right">Dice</th></tr></thead>
+              <tbody>
+                <tr><td>Natural / Unrefined (wood, stone, soil)</td><td class="right mono">3</td></tr>
+                <tr><td>Manufactured Low-Tech (brick, leather, simple metal)</td><td class="right mono">6</td></tr>
+                <tr><td>Processed / Mid-Tech (plastics, alloys, firearms)</td><td class="right mono">9</td></tr>
+                <tr><td>High-Tech (computers, drones, vehicles, optics)</td><td class="right mono">15+</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `
+    },
+    {
+      id: 'matrix',
+      title: '6. Matrix & Rigging',
+      badge: isMatrixUser ? 'Matrix/Rigger • pp. 228–270' : 'pp. 228–270',
+      defaultCollapsed: !isMatrixUser,
+      keywords: 'matrix rigging decker technomancer marks overwatch score convergence 40 noise distance spam static zone dumpshock ar vr cold-sim hot-sim control rig jump in',
+      body: `
+        ${(d.livingPersona || d.deckMatrixInit) ? `<div class="ref-live-strip">
+          ${d.livingPersona ? `<span><strong>Living Persona:</strong> A${d.livingPersona.attack}/S${d.livingPersona.sleaze}/D${d.livingPersona.dataProcessing}/F${d.livingPersona.firewall} (DR ${d.livingPersona.deviceRating}) • Cold <span class="mono">${d.livingPersona.coldInit}</span> • Hot <span class="mono">${d.livingPersona.hotInit}</span></span>` : ''}
+          ${d.deckMatrixInit ? `<span><strong>${esc(d.deckMatrixInit.deckName)}:</strong> Cold <span class="mono">${d.deckMatrixInit.cold}</span> • Hot <span class="mono">${d.deckMatrixInit.hot}</span></span>` : ''}
+        </div>` : ''}
+        <div class="ref-note-box">
+          <strong>Marks (p. 236):</strong> 1 Mark = Edit File, Snoop, Control Device (Free/Simple) • 2 Marks = Trace Icon, Control Device (Complex) • 3 Marks = Format/Reboot Device, Control Device (full).<br>
+          <strong>Overwatch Score &amp; Convergence (p. 231):</strong> Attack/Sleaze actions add target's defense hits to OS (+2D6 every 15 min). At <strong>OS 40</strong>: GOD deals <strong>12 DV Matrix damage</strong>, forces Reboot/Dumpshock, and reports your physical location.<br>
+          <strong>User Modes &amp; Dumpshock (p. 229):</strong> Hot-Sim grants <strong>+2 dice</strong> to Matrix actions. Forced dump causes <strong>6S</strong> (Cold-Sim) or <strong>6P</strong> (Hot-Sim) resisted with <span class="mono">WIL + Firewall</span>.<br>
+          <strong>Control Rig Jump-In (p. 266):</strong> Adds Rating to Vehicle/Gunnery dice, Handling &amp; Speed, and reduces Vehicle Test thresholds by Rating (min 1).
+        </div>
+        <div class="grid-2" style="gap:10px;">
+          <div>
+            <div class="ref-sub-title">Distance Noise (p. 231)</div>
+            <table class="ref-tbl">
+              <tbody>
+                <tr><td>Direct Connection / &le;100m</td><td class="right mono">0</td></tr>
+                <tr><td>101m – 1 km</td><td class="right mono">1</td></tr>
+                <tr><td>1 – 10 km</td><td class="right mono">3</td></tr>
+                <tr><td>10 – 100 km</td><td class="right mono">5</td></tr>
+                <tr><td>&gt; 100 km</td><td class="right mono">8</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <div class="ref-sub-title">Spam &amp; Static Zones (p. 231)</div>
+            <table class="ref-tbl">
+              <tbody>
+                <tr><td>Downtown / Abandoned Bldg</td><td class="right mono">1</td></tr>
+                <tr><td>Sprawl Center / Barrens</td><td class="right mono">2</td></tr>
+                <tr><td>Major Event / Rural / Heavy Storm</td><td class="right mono">3</td></tr>
+                <tr><td>Commercial City / Wilderness</td><td class="right mono">4</td></tr>
+                <tr><td>Commercial Sprawl / Satellite-only</td><td class="right mono">5</td></tr>
+                <tr><td>Emergency / Cave / Deep Ruin</td><td class="right mono">6</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `
+    },
+    {
+      id: 'misc',
+      title: '7. Movement, Perception & Social',
+      badge: 'pp. 134–140, 161, 172, 418',
+      defaultCollapsed: false,
+      keywords: 'movement walk run sprint jump falling damage perception thresholds modifiers social attitude result legwork buying fencing gear contact street sale',
+      body: `
+        <div class="ref-live-strip" style="justify-content:space-between;">
+          <span><strong>Move:</strong> Walk <span class="mono">${d.walk}m</span> / Run <span class="mono">${d.run}m</span> / Sprint <span class="mono">+${sprintStep}m/hit</span> • <strong>Lift/Carry:</strong> <span class="mono">${d.liftKg}/${d.carryKg}kg</span></span>
+          <span style="display:inline-flex;gap:5px;flex-wrap:wrap;">
+            ${runningPool.text !== 'N/A' ? `<button type="button" class="sm" onclick="openSkillRollModal('Running')">🎲 Sprint (${esc(runningPool.text)})</button>` : ''}
+            ${percPool.text !== 'N/A' ? `<button type="button" class="sm" onclick="openSkillRollModal('Perception')">🎲 Perception (${esc(percPool.text)})</button>` : ''}
+          </span>
+        </div>
+        <div class="grid-2" style="gap:10px;">
+          <div>
+            <div class="ref-sub-title">Perception Thresholds &amp; Mods (p. 135–136)</div>
+            <table class="ref-tbl">
+              <tbody>
+                <tr><td>Obvious / Loud (gunfire, neon)</td><td class="right mono">Thresh 1</td></tr>
+                <tr><td>Normal (conversation, silenced shot)</td><td class="right mono">Thresh 2</td></tr>
+                <tr><td>Obscured / Small (whisper, dropped item)</td><td class="right mono">Thresh 3</td></tr>
+                <tr><td>Hidden / Silent (secret door, subvocal)</td><td class="right mono">Thresh 4</td></tr>
+                <tr><td>Actively looking / Stands out</td><td class="right mono" style="color:var(--emerald)">+3 / +2</td></tr>
+                <tr><td>Distracted / Not nearby / Far away</td><td class="right mono" style="color:var(--rose)">-2 / -2 / -3</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <div class="ref-sub-title">Social Modifiers (p. 140)</div>
+            <table class="ref-tbl">
+              <tbody>
+                <tr><td>Friendly / Neutral / Suspicious</td><td class="right mono">+2 / 0 / -1</td></tr>
+                <tr><td>Prejudiced / Hostile / Enemy</td><td class="right mono" style="color:var(--rose)">-2 / -3 / -4</td></tr>
+                <tr><td>Result: Advantageous / No Effect</td><td class="right mono">+1 / 0</td></tr>
+                <tr><td>Result: Annoying / Harmful / Disastrous</td><td class="right mono" style="color:var(--rose)">-1 / -2 / -4</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="ref-note-box" style="margin-top:8px;">
+          <strong>Falling Damage (p. 172):</strong> <strong>1P per meter</strong> fallen after the first 3m (<span class="mono">AP -4</span>, resisted with <span class="mono">BOD + Armor</span>). <span class="mono">Gymnastics + AGI [Phys]</span> hits reduce effective fall by 1m/hit.<br>
+          <strong>Selling / Fencing Gear (p. 418):</strong> Contact Fence pays <strong>5% × Loyalty</strong> • Street Sale (Negotiation) pays <strong>25% ± 5% per net hit</strong>.
+        </div>
+      `
+    }
+  ];
+
+  const q = (uiFilters.refSearch || '').trim().toLowerCase();
+  const visible = sections.filter(s => {
+    if (!q) return true;
+    const plain = (s.title + ' ' + s.keywords + ' ' + s.body.replace(/<[^>]+>/g, ' ')).toLowerCase();
+    return plain.includes(q);
+  });
+
+  const jumpChips = sections.map(s =>
+    `<button type="button" class="sm" onclick="jumpToRefSection('${s.id}')">${esc(s.title.replace(/^\d+\.\s*/, ''))}</button>`
+  ).join('');
+
+  const cardsHtml = visible.length === 0
+    ? `<div class="card" style="text-align:center;color:var(--text-dim);padding:24px;">No reference rules match "${esc(uiFilters.refSearch)}".</div>`
+    : visible.map(s => {
+        const collapsed = isRefSectionCollapsed(s.id, s.defaultCollapsed);
+        return `
+          <div class="card sheet-sec" id="ref-sec-${s.id}">
+            <div class="card-header ref-sec-hdr" style="${collapsed ? 'margin-bottom:0;padding-bottom:0;border-bottom:none;' : ''}" onclick="toggleRefSection('${s.id}', ${s.defaultCollapsed})">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span class="card-title">${esc(s.title)}</span>
+                <span class="badge muted">${esc(s.badge)}</span>
+              </div>
+              <span class="mono" style="color:var(--text-muted);font-size:12px;">${collapsed ? '▸ Show' : '▾ Hide'}</span>
+            </div>
+            ${collapsed ? '' : `<div>${s.body}</div>`}
+          </div>`;
+      }).join('');
+
+  document.getElementById('tab-reference').innerHTML = `
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <span class="card-title">SR5 Player Quick Reference</span>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">Searchable table lookup with live stats &amp; one-tap rolls for <strong>${esc(charState.profile.name || 'your runner')}</strong>.</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="sm" onclick="setAllRefSections(false)">Expand All</button>
+          <button type="button" class="sm" onclick="setAllRefSections(true)">Collapse All</button>
+        </div>
+      </div>
+      <div class="filter-bar" style="margin-bottom:8px;">
+        <input type="search" id="ref-search-input" placeholder="Search rules (e.g., cover, recoil, assensing, noise, heal, glitch)..." value="${esc(uiFilters.refSearch || '')}" oninput="setRefSearch(this.value)">
+        ${uiFilters.refSearch ? `<button type="button" class="sm" onclick="setRefSearch('')">Clear</button>` : ''}
+      </div>
+      <div class="chip-strip" style="margin-bottom:0;">
+        ${jumpChips}
+      </div>
+    </div>
+    ${cardsHtml}
+  `;
+}
 
 function getActionTracker() {
   if (!charState.actionTracker || typeof charState.actionTracker !== 'object') {
